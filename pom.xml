@@ -67,7 +67,7 @@
         <!-- shared .proto files, for the modules one level below the root -->
         <support.directory>${project.basedir}/../support</support.directory>
 
-        <protobuf.version>4.36.2</protobuf.version>
+        <protobuf.version>4.37.0</protobuf.version>
         <jackson3.version>3.3.0</jackson3.version>
         <jackson2.version>2.23.0</jackson2.version>
         <jmh.version>1.37</jmh.version>
