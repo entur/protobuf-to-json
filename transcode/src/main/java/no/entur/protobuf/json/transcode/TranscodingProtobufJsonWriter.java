@@ -21,6 +21,9 @@ import com.google.protobuf.Value;
 import com.google.protobuf.WireFormat;
 import com.google.protobuf.util.FieldMaskUtil;
 import com.google.protobuf.util.JsonFormat;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.Map;
 import no.entur.protobuf.json.AbstractProtobufJsonWriterBuilder;
 import no.entur.protobuf.json.ProtobufJsonWriter;
 import no.entur.protobuf.json.UnresolvedAny;
@@ -35,10 +38,6 @@ import no.entur.protobuf.json.plan.WellKnownType;
 import no.entur.protobuf.json.transcode.MessageFields.RepeatedFieldState;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.SerializableString;
-
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.util.Map;
 
 /**
  * {@linkplain ProtobufJsonWriter} which transcodes from the protobuf binary format: the message is serialized by its
@@ -62,7 +61,6 @@ import java.util.Map;
  * Use the {@linkplain #newBuilder() builder} for filtering (anonymize and prune paths, max string length and max size);
  * see {@linkplain FilteringTranscodingProtobufJsonWriter}.
  */
-
 public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> {
 
     public static Builder newBuilder() {
@@ -77,7 +75,6 @@ public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<Message
          * @param typeRegistry types for resolving google.protobuf.Any
          * @return this builder
          */
-
         public Builder withTypeRegistry(JsonFormat.TypeRegistry typeRegistry) {
             this.typeRegistry = typeRegistry;
             return this;
@@ -86,7 +83,6 @@ public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<Message
         /**
          * @return a filtering writer if any filter option is set, otherwise a plain writer
          */
-
         public ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> build() {
             JsonFilter filter = buildFilter();
             if (filter != null) {
@@ -110,7 +106,8 @@ public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<Message
         this(plans, typeRegistry, UnresolvedAny.FAIL);
     }
 
-    public TranscodingProtobufJsonWriter(Plans plans, JsonFormat.TypeRegistry typeRegistry, UnresolvedAny unresolvedAny) {
+    public TranscodingProtobufJsonWriter(
+            Plans plans, JsonFormat.TypeRegistry typeRegistry, UnresolvedAny unresolvedAny) {
         this.plans = plans;
         this.anyTypeResolver = new AnyTypeResolver(plans, typeRegistry, unresolvedAny);
     }
@@ -137,7 +134,6 @@ public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<Message
      * @return true, as the whole message is always written
      * @throws IOException if the message could not be written
      */
-
     public boolean write(Message message, JsonGenerator generator) throws IOException {
         MessagePlan plan = plans.get(message.getDescriptorForType());
         if (plan.wellKnownType != null) {
@@ -154,8 +150,8 @@ public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<Message
      *
      * @param typeUrl type url, for Any, or null
      */
-
-    public void writeMessage(byte[] bytes, int offset, int length, MessagePlan plan, JsonGenerator generator, String typeUrl)
+    public void writeMessage(
+            byte[] bytes, int offset, int length, MessagePlan plan, JsonGenerator generator, String typeUrl)
             throws IOException {
         generator.writeStartObject();
         if (typeUrl != null) {
@@ -171,7 +167,6 @@ public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<Message
     /**
      * Write fields until the end of the input (or the current limit), or until an end group tag.
      */
-
     private void writeFields(WireInput input, MessagePlan plan, JsonGenerator generator) throws IOException {
         MessageFields fields = new MessageFields(plan);
         for (int tag = input.readTag(); !WireInput.isEndOfFields(tag); tag = input.readTag()) {
@@ -190,7 +185,6 @@ public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<Message
     /**
      * @return the field with the number, or null if it must be skipped
      */
-
     private static FieldInfo selectField(MessageFields fields, int number, JsonGenerator generator) {
         if (fields.isCurrentRepeatedField(number)) {
             return fields.getRepeatedField();
@@ -214,7 +208,8 @@ public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<Message
 
     // ---- repeated and map fields ----
 
-    private void writeRepeatedField(WireInput input, int tag, FieldInfo field, MessageFields fields, JsonGenerator generator)
+    private void writeRepeatedField(
+            WireInput input, int tag, FieldInfo field, MessageFields fields, JsonGenerator generator)
             throws IOException {
         if (field.map) {
             writeMapEntry(input, field, fields, generator);
@@ -229,7 +224,8 @@ public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<Message
         }
     }
 
-    private void writeElement(WireInput input, FieldInfo field, MessageFields fields, JsonGenerator generator) throws IOException {
+    private void writeElement(WireInput input, FieldInfo field, MessageFields fields, JsonGenerator generator)
+            throws IOException {
         if (field.closedEnum) {
             int number = (int) input.readVarint();
             if (field.isKnownEnumNumber(number)) {
@@ -245,7 +241,6 @@ public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<Message
     /**
      * Start the array or object of a repeated or map field, if it is not started yet.
      */
-
     private static void startRepeatedField(FieldInfo field, MessageFields fields, JsonGenerator generator) {
         if (fields.isStarted()) {
             return;
@@ -262,7 +257,6 @@ public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<Message
     /**
      * End the array or object of the current repeated or map field, if there is one and it was started.
      */
-
     private static void endRepeatedField(MessageFields fields, JsonGenerator generator) {
         FieldInfo field = fields.getRepeatedField();
         if (field == null || !fields.isStarted()) {
@@ -279,8 +273,8 @@ public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<Message
      * Write a map entry. Entries with a key already written are skipped, so that no JSON key is written twice
      * (generated messages never have duplicate keys, but e.g. a {@linkplain com.google.protobuf.DynamicMessage} can).
      */
-
-    private void writeMapEntry(WireInput input, FieldInfo field, MessageFields fields, JsonGenerator generator) throws IOException {
+    private void writeMapEntry(WireInput input, FieldInfo field, MessageFields fields, JsonGenerator generator)
+            throws IOException {
         int limit = input.pushLimit(input.readLength());
         String key = JsonValues.defaultKey(field.mapKey);
         boolean valueRead = false;
@@ -303,7 +297,8 @@ public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<Message
         input.popLimit(limit);
     }
 
-    private void writeMapValue(WireInput input, int tag, FieldInfo field, String key, MessageFields fields, JsonGenerator generator)
+    private void writeMapValue(
+            WireInput input, int tag, FieldInfo field, String key, MessageFields fields, JsonGenerator generator)
             throws IOException {
         FieldInfo valueField = field.mapValue;
         if (valueField.closedEnum) {
@@ -331,7 +326,6 @@ public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<Message
     /**
      * Write a single (non-packed) value. The field name is already written.
      */
-
     private void writeValue(WireInput input, FieldInfo field, JsonGenerator generator) throws IOException {
         switch (field.type) {
             case MESSAGE -> writeMessageValue(input, field.getMessagePlan(), generator);
@@ -373,7 +367,6 @@ public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<Message
     /**
      * Write the default value of a field, e.g. for map entries without value.
      */
-
     public void writeDefault(FieldInfo field, JsonGenerator generator) throws IOException {
         switch (field.type) {
             case MESSAGE, GROUP -> {
@@ -396,33 +389,56 @@ public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<Message
 
     // ---- well-known types ----
 
-    public void writeWellKnown(WellKnownType type, byte[] bytes, int offset, int length, JsonGenerator generator) throws IOException {
+    public void writeWellKnown(WellKnownType type, byte[] bytes, int offset, int length, JsonGenerator generator)
+            throws IOException {
         switch (type) {
             case ANY -> writeAny(Any.parser().parseFrom(bytes, offset, length), generator);
             case TIMESTAMP -> writeTimestamp(Timestamp.parser().parseFrom(bytes, offset, length), generator);
             case DURATION -> writeDuration(Duration.parser().parseFrom(bytes, offset, length), generator);
-            case FIELD_MASK -> generator.writeString(FieldMaskUtil.toJsonString(FieldMask.parser().parseFrom(bytes, offset, length)));
+            case FIELD_MASK ->
+                generator.writeString(
+                        FieldMaskUtil.toJsonString(FieldMask.parser().parseFrom(bytes, offset, length)));
             case STRUCT -> writeStruct(Struct.parser().parseFrom(bytes, offset, length), generator);
             case VALUE -> writeValue(Value.parser().parseFrom(bytes, offset, length), generator);
             case LIST_VALUE -> writeListValue(ListValue.parser().parseFrom(bytes, offset, length), generator);
-            case BOOL_VALUE -> generator.writeBoolean(BoolValue.parser().parseFrom(bytes, offset, length).getValue());
-            case INT32_VALUE -> generator.writeNumber(Int32Value.parser().parseFrom(bytes, offset, length).getValue());
+            case BOOL_VALUE ->
+                generator.writeBoolean(
+                        BoolValue.parser().parseFrom(bytes, offset, length).getValue());
+            case INT32_VALUE ->
+                generator.writeNumber(
+                        Int32Value.parser().parseFrom(bytes, offset, length).getValue());
             case UINT32_VALUE -> {
-                int value = UInt32Value.parser().parseFrom(bytes, offset, length).getValue();
+                int value =
+                        UInt32Value.parser().parseFrom(bytes, offset, length).getValue();
                 generator.writeNumber(Integer.toUnsignedLong(value));
             }
-            case INT64_VALUE -> generator.writeString(Long.toString(Int64Value.parser().parseFrom(bytes, offset, length).getValue()));
+            case INT64_VALUE ->
+                generator.writeString(Long.toString(
+                        Int64Value.parser().parseFrom(bytes, offset, length).getValue()));
             case UINT64_VALUE -> {
-                long value = UInt64Value.parser().parseFrom(bytes, offset, length).getValue();
+                long value =
+                        UInt64Value.parser().parseFrom(bytes, offset, length).getValue();
                 generator.writeString(Long.toUnsignedString(value));
             }
-            case STRING_VALUE -> JsonValues.writeString(generator, StringValue.parser().parseFrom(bytes, offset, length).getValue());
+            case STRING_VALUE ->
+                JsonValues.writeString(
+                        generator,
+                        StringValue.parser().parseFrom(bytes, offset, length).getValue());
             case BYTES_VALUE -> {
-                byte[] value = BytesValue.parser().parseFrom(bytes, offset, length).getValue().toByteArray();
+                byte[] value = BytesValue.parser()
+                        .parseFrom(bytes, offset, length)
+                        .getValue()
+                        .toByteArray();
                 JsonValues.writeBase64(generator, value, 0, value.length);
             }
-            case FLOAT_VALUE -> JsonValues.writeFloat(generator, FloatValue.parser().parseFrom(bytes, offset, length).getValue());
-            case DOUBLE_VALUE -> JsonValues.writeDouble(generator, DoubleValue.parser().parseFrom(bytes, offset, length).getValue());
+            case FLOAT_VALUE ->
+                JsonValues.writeFloat(
+                        generator,
+                        FloatValue.parser().parseFrom(bytes, offset, length).getValue());
+            case DOUBLE_VALUE ->
+                JsonValues.writeDouble(
+                        generator,
+                        DoubleValue.parser().parseFrom(bytes, offset, length).getValue());
         }
     }
 

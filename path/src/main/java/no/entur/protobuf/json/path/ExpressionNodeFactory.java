@@ -13,7 +13,6 @@ import java.util.Map;
  * <br><br>
  * Ported from json-log-filter (Apache-2.0).
  */
-
 class ExpressionNodeFactory {
 
     ExpressionNode toExpressionNode(String[] expressions, FilterType[] types) {
@@ -79,7 +78,6 @@ class ExpressionNodeFactory {
      * </pre>
      * so a wildcard leaf covers its siblings as a whole.
      */
-
     private static void applyWildcardsToSiblings(ExpressionNode root) {
         List<ExpressionNode> nodes = Collections.singletonList(root);
         while (!nodes.isEmpty()) {
@@ -121,7 +119,6 @@ class ExpressionNodeFactory {
      *
      * @return the remaining paths, shortest first
      */
-
     private static List<List<String>> removeCoveredPaths(Collection<List<String>> paths) {
         List<List<String>> shortestFirst = new ArrayList<>(paths);
         shortestFirst.sort((a, b) -> Integer.compare(a.size(), b.size()));

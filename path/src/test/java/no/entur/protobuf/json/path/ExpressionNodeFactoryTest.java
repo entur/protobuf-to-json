@@ -3,7 +3,6 @@ package no.entur.protobuf.json.path;
 import static com.google.common.truth.Truth.assertThat;
 
 import java.util.Arrays;
-
 import org.junit.jupiter.api.Test;
 
 // ported from json-log-filter
@@ -30,23 +29,19 @@ public class ExpressionNodeFactoryTest {
 
     @Test
     public void wildcard() {
-        assertThat(print("$.a.*.c.d", FilterType.ANON, "$.a.*.*.c", FilterType.PRUNE)).isEqualTo(
-                  "a\n"
-                + " *\n"
-                + "  c\n"
-                + "   d (ANON)\n"
-                + "   c (PRUNE)\n"
-                + "  *\n"
-                + "   c (PRUNE)");
+        assertThat(print("$.a.*.c.d", FilterType.ANON, "$.a.*.*.c", FilterType.PRUNE))
+                .isEqualTo("a\n" + " *\n" + "  c\n" + "   d (ANON)\n" + "   c (PRUNE)\n" + "  *\n" + "   c (PRUNE)");
     }
 
     @Test
     public void overlappingWildcards() {
         String[] sameLength = {"$.a.b.c.d.e", "$.a.*.*.*.f", "$.a.*.*.*.g"};
-        assertThat(create(sameLength, FilterType.ANON, FilterType.PRUNE, FilterType.ANON)).isNotNull();
+        assertThat(create(sameLength, FilterType.ANON, FilterType.PRUNE, FilterType.ANON))
+                .isNotNull();
 
         String[] sameLengthAndLastName = {"$.a.b.c.d.e.i", "$.a.*.*.*.e.i", "$.a.*.*.*.g.i"};
-        assertThat(create(sameLengthAndLastName, FilterType.ANON, FilterType.PRUNE, FilterType.ANON)).isNotNull();
+        assertThat(create(sameLengthAndLastName, FilterType.ANON, FilterType.PRUNE, FilterType.ANON))
+                .isNotNull();
 
         String[] differentLengths = {"$.a.*.*.*.*.e", "$.a.*.*.*.f"};
         assertThat(create(differentLengths, FilterType.ANON, FilterType.PRUNE)).isNotNull();
@@ -54,7 +49,8 @@ public class ExpressionNodeFactoryTest {
 
     @Test
     public void duplicateExpressions() {
-        assertThat(print("$.a.b.c", FilterType.ANON, "$.a.b.c", FilterType.PRUNE)).isEqualTo("a\n b\n  c (PRUNE)");
+        assertThat(print("$.a.b.c", FilterType.ANON, "$.a.b.c", FilterType.PRUNE))
+                .isEqualTo("a\n b\n  c (PRUNE)");
     }
 
     @Test
@@ -65,7 +61,8 @@ public class ExpressionNodeFactoryTest {
 
     @Test
     public void listVariant() {
-        ExpressionNode expressionNode = expressionNodeFactory.toExpressionNode(Arrays.asList("$.a.b.c"), Arrays.asList(FilterType.ANON));
+        ExpressionNode expressionNode =
+                expressionNodeFactory.toExpressionNode(Arrays.asList("$.a.b.c"), Arrays.asList(FilterType.ANON));
         assertThat(expressionNode.print()).isEqualTo("a\n b\n  c (ANON)");
     }
 
@@ -87,8 +84,10 @@ public class ExpressionNodeFactoryTest {
 
     @Test
     public void shorterPathCoversLongerPath() {
-        assertThat(print("$.user.address", FilterType.PRUNE, "$.user.address.zip", FilterType.ANON)).isEqualTo("user\n address (PRUNE)");
-        assertThat(print("$.user.address", FilterType.ANON, "$.user.address.zip", FilterType.PRUNE)).isEqualTo("user\n address (ANON)");
+        assertThat(print("$.user.address", FilterType.PRUNE, "$.user.address.zip", FilterType.ANON))
+                .isEqualTo("user\n address (PRUNE)");
+        assertThat(print("$.user.address", FilterType.ANON, "$.user.address.zip", FilterType.PRUNE))
+                .isEqualTo("user\n address (ANON)");
         assertThat(print("$.a.b", FilterType.ANON, "$.a.b", FilterType.PRUNE)).isEqualTo("a\n b (PRUNE)");
         assertThat(print("$.a.b", FilterType.PRUNE, "$.a.b", FilterType.ANON)).isEqualTo("a\n b (PRUNE)");
     }

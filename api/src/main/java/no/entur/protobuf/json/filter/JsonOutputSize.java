@@ -9,15 +9,13 @@ package no.entur.protobuf.json.filter;
  * <br><br>
  * Ported from json-log-filter (Apache-2.0).
  */
-
 public final class JsonOutputSize {
 
     public static final int TRUE = 4;
     public static final int FALSE = 5;
     public static final int NULL = 4;
 
-    private JsonOutputSize() {
-    }
+    private JsonOutputSize() {}
 
     /**
      * Size of a field name and the colon.
@@ -26,7 +24,6 @@ public final class JsonOutputSize {
      * @param utf8 true if writing UTF-8 bytes, false if characters
      * @return size
      */
-
     public static int getNameSize(CharSequence name, boolean utf8) {
         return getQuotedSize(name, utf8) + 1;
     }
@@ -42,7 +39,6 @@ public final class JsonOutputSize {
      * @param utf8  true if writing UTF-8 bytes, false if characters
      * @return size
      */
-
     public static int getQuotedSize(CharSequence value, boolean utf8) {
         return getQuotedSize(value, 0, value.length(), utf8, false);
     }
@@ -65,7 +61,6 @@ public final class JsonOutputSize {
      * @param escapeSurrogates true if surrogates are escaped in UTF-8 output
      * @return size
      */
-
     public static int getQuotedSize(CharSequence value, int start, int end, boolean utf8, boolean escapeSurrogates) {
         int size = end - start + 2;
         if (value instanceof String) {
@@ -113,7 +108,6 @@ public final class JsonOutputSize {
      * @param utf8   true if writing UTF-8 bytes, false if characters
      * @return size
      */
-
     public static int getQuotedUtf8Size(byte[] bytes, int offset, int length, boolean utf8) {
         int size = 2; // the quotes
         if (utf8) {
@@ -140,7 +134,6 @@ public final class JsonOutputSize {
      * @param utf8 true if writing UTF-8 bytes, false if characters
      * @return size
      */
-
     public static int getRawSize(CharSequence raw, boolean utf8) {
         int length = raw.length();
         int size = length;

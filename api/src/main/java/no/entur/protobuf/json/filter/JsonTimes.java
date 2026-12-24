@@ -5,7 +5,6 @@ package no.entur.protobuf.json.filter;
  * like protobuf's Timestamps and Durations (BSD-3-Clause) and JsonFormat do, but faster, and without allocating when formatting
  * into a buffer.
  */
-
 public final class JsonTimes {
 
     // like com.google.protobuf.util.Timestamps
@@ -25,15 +24,13 @@ public final class JsonTimes {
     private static final long SECONDS_PER_DAY = 86400L;
     private static final long DAYS_PER_ERA = 146097L; // 400 years
 
-    private JsonTimes() {
-    }
+    private JsonTimes() {}
 
     /**
      * @param seconds seconds since the epoch
      * @param nanos   nanos
      * @return true if the timestamp can be formatted
      */
-
     public static boolean isValidTimestamp(long seconds, int nanos) {
         if (seconds < TIMESTAMP_SECONDS_MIN || seconds > TIMESTAMP_SECONDS_MAX) {
             return false;
@@ -46,7 +43,6 @@ public final class JsonTimes {
      * @param nanos   nanos
      * @return true if the duration can be formatted: in range, and seconds and nanos do not have different signs
      */
-
     public static boolean isValidDuration(long seconds, int nanos) {
         if (seconds < -DURATION_SECONDS_MAX || seconds > DURATION_SECONDS_MAX) {
             return false;
@@ -71,7 +67,6 @@ public final class JsonTimes {
      * @param nanos   nanos
      * @return RFC 3339 date-time in UTC
      */
-
     public static String formatTimestamp(long seconds, int nanos) {
         char[] buffer = new char[MAX_TIMESTAMP_LENGTH];
         return new String(buffer, 0, formatTimestamp(seconds, nanos, buffer));
@@ -85,7 +80,6 @@ public final class JsonTimes {
      * @param buffer  buffer of at least {@linkplain #MAX_TIMESTAMP_LENGTH} characters
      * @return the length of the RFC 3339 date-time in UTC, written at the start of the buffer
      */
-
     public static int formatTimestamp(long seconds, int nanos, char[] buffer) {
         long days = Math.floorDiv(seconds, SECONDS_PER_DAY);
         int secondsOfDay = (int) Math.floorMod(seconds, SECONDS_PER_DAY);
@@ -102,7 +96,6 @@ public final class JsonTimes {
      * Write yyyy-MM-dd at the start of the buffer: the civil date from days since the epoch, in the proleptic Gregorian
      * calendar (Howard Hinnant's algorithm, in which years start in March).
      */
-
     private static void appendDate(char[] buffer, long daysSinceEpoch) {
         long days = daysSinceEpoch + 719468; // since 0000-03-01
         long era = Math.floorDiv(days, DAYS_PER_ERA);
@@ -132,7 +125,6 @@ public final class JsonTimes {
     /**
      * Write HH:mm:ss after the date and the T.
      */
-
     private static void appendTimeOfDay(char[] buffer, int secondsOfDay) {
         appendDigits(buffer, 11, secondsOfDay / 3600, 2);
         buffer[13] = ':';
@@ -148,7 +140,6 @@ public final class JsonTimes {
      * @param nanos   nanos, with the same sign as seconds
      * @return duration
      */
-
     public static String formatDuration(long seconds, int nanos) {
         char[] buffer = new char[MAX_DURATION_LENGTH];
         return new String(buffer, 0, formatDuration(seconds, nanos, buffer));
@@ -162,7 +153,6 @@ public final class JsonTimes {
      * @param buffer  buffer of at least {@linkplain #MAX_DURATION_LENGTH} characters
      * @return the length of the duration, written at the start of the buffer
      */
-
     public static int formatDuration(long seconds, int nanos, char[] buffer) {
         int length = 0;
         if (seconds < 0 || nanos < 0) {
@@ -188,7 +178,6 @@ public final class JsonTimes {
      *
      * @return the new length
      */
-
     private static int appendNanos(char[] buffer, int offset, int nanos) {
         if (nanos == 0) {
             return offset;

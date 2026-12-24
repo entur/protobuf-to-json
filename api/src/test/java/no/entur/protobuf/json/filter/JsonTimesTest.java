@@ -1,20 +1,21 @@
 package no.entur.protobuf.json.filter;
 
-import org.junit.jupiter.api.Test;
+import static com.google.common.truth.Truth.assertThat;
 
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.Random;
-
-import static com.google.common.truth.Truth.assertThat;
+import org.junit.jupiter.api.Test;
 
 public class JsonTimesTest {
 
     @Test
     public void timestamps() {
         assertThat(JsonTimes.formatTimestamp(0, 0)).isEqualTo("1970-01-01T00:00:00Z");
-        assertThat(JsonTimes.formatTimestamp(JsonTimes.TIMESTAMP_SECONDS_MIN, 0)).isEqualTo("0001-01-01T00:00:00Z");
-        assertThat(JsonTimes.formatTimestamp(JsonTimes.TIMESTAMP_SECONDS_MAX, 999999999)).isEqualTo("9999-12-31T23:59:59.999999999Z");
+        assertThat(JsonTimes.formatTimestamp(JsonTimes.TIMESTAMP_SECONDS_MIN, 0))
+                .isEqualTo("0001-01-01T00:00:00Z");
+        assertThat(JsonTimes.formatTimestamp(JsonTimes.TIMESTAMP_SECONDS_MAX, 999999999))
+                .isEqualTo("9999-12-31T23:59:59.999999999Z");
         assertThat(JsonTimes.formatTimestamp(1700000000, 120000000)).isEqualTo("2023-11-14T22:13:20.120Z");
         assertThat(JsonTimes.formatTimestamp(-1, 1000)).isEqualTo("1969-12-31T23:59:59.000001Z");
     }
@@ -22,7 +23,6 @@ public class JsonTimesTest {
     /**
      * java.time also writes 0, 3, 6 or 9 fraction digits.
      */
-
     @Test
     public void timestampsAreTheSameAsJavaTime() {
         Random random = new Random(1);
@@ -38,7 +38,6 @@ public class JsonTimesTest {
     /**
      * Nanoseconds which need 0, 3, 6 or 9 digits.
      */
-
     private static int randomNanos(Random random) {
         return switch (random.nextInt(4)) {
             case 0 -> 0;
@@ -50,9 +49,12 @@ public class JsonTimesTest {
 
     @Test
     public void timestampRange() {
-        assertThat(JsonTimes.isValidTimestamp(JsonTimes.TIMESTAMP_SECONDS_MIN, 0)).isTrue();
-        assertThat(JsonTimes.isValidTimestamp(JsonTimes.TIMESTAMP_SECONDS_MIN - 1, 0)).isFalse();
-        assertThat(JsonTimes.isValidTimestamp(JsonTimes.TIMESTAMP_SECONDS_MAX + 1, 0)).isFalse();
+        assertThat(JsonTimes.isValidTimestamp(JsonTimes.TIMESTAMP_SECONDS_MIN, 0))
+                .isTrue();
+        assertThat(JsonTimes.isValidTimestamp(JsonTimes.TIMESTAMP_SECONDS_MIN - 1, 0))
+                .isFalse();
+        assertThat(JsonTimes.isValidTimestamp(JsonTimes.TIMESTAMP_SECONDS_MAX + 1, 0))
+                .isFalse();
         assertThat(JsonTimes.isValidTimestamp(0, -1)).isFalse();
         assertThat(JsonTimes.isValidTimestamp(0, 1000000000)).isFalse();
     }

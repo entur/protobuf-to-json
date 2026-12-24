@@ -3,7 +3,6 @@ package no.entur.protobuf.json.stream;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.CodedOutputStream;
 import com.google.protobuf.MessageLite;
-
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -26,7 +25,6 @@ import java.util.Arrays;
  * </ul>
  * Each write method does the same: capture the value, or count its size and forward it.
  */
-
 final class InlineMessageSink implements CodedOutputStreamSink {
 
     private final AbstractJsonSink json;
@@ -101,7 +99,6 @@ final class InlineMessageSink implements CodedOutputStreamSink {
      * The same as {@linkplain CodedOutputStream#computeStringSizeNoTag(String)}, which reads the string one character at a time.
      * Encoding the string is faster, as the JDK does that with vector instructions.
      */
-
     private static int computeStringSizeNoTag(String value) {
         int length = value.getBytes(StandardCharsets.UTF_8).length;
         return CodedOutputStream.computeUInt32SizeNoTag(length) + length;
@@ -277,7 +274,9 @@ final class InlineMessageSink implements CodedOutputStreamSink {
             return;
         }
         if (isCounting()) {
-            position += CodedOutputStream.computeTagSize(fieldNumber) + CodedOutputStream.computeUInt32SizeNoTag(length) + length;
+            position += CodedOutputStream.computeTagSize(fieldNumber)
+                    + CodedOutputStream.computeUInt32SizeNoTag(length)
+                    + length;
         }
         if (!skipping) {
             json.writeByteArray(fieldNumber, value, offset, length);
@@ -575,7 +574,8 @@ final class InlineMessageSink implements CodedOutputStreamSink {
             json.writeMessage(fieldNumber, value);
             return;
         }
-        // the JSON sink lets the message write its fields to this sink, which counts some of the size, so set the position after it
+        // the JSON sink lets the message write its fields to this sink, which counts some of the size, so set the
+        // position after it
         int end = position + CodedOutputStream.computeMessageSize(fieldNumber, value);
         if (!skipping) {
             json.writeMessage(fieldNumber, value);

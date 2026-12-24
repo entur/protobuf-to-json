@@ -23,12 +23,6 @@ import com.google.protobuf.Timestamp;
 import com.google.protobuf.UInt32Value;
 import com.google.protobuf.UInt64Value;
 import com.google.protobuf.Value;
-import no.entur.protobuf.json.AbstractProtobufJsonWriterBuilder;
-import no.entur.protobuf.json.ProtobufJsonWriter;
-import no.entur.protobuf.json.UnresolvedAny;
-import no.entur.protobuf.json.filter.JsonFilter;
-import no.entur.protobuf.json.filter.JsonTimes;
-
 import java.io.IOException;
 import java.io.StringWriter;
 import java.io.UncheckedIOException;
@@ -36,6 +30,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import no.entur.protobuf.json.AbstractProtobufJsonWriterBuilder;
+import no.entur.protobuf.json.ProtobufJsonWriter;
+import no.entur.protobuf.json.UnresolvedAny;
+import no.entur.protobuf.json.filter.JsonFilter;
+import no.entur.protobuf.json.filter.JsonTimes;
 
 /**
  * Writes protobuf lite messages as JSON, like JsonFormat does for full protobuf messages
@@ -58,7 +57,6 @@ import java.util.Objects;
  * Use the {@linkplain #newBuilder() builder} for filtering (anonymize and prune paths, max string length and max size);
  * see {@linkplain FilteringLiteProtobufJsonWriter}. Implementations are thread-safe.
  */
-
 public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> {
 
     static final JsonFactory JSON_FACTORY = new JsonFactory();
@@ -82,7 +80,6 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
          * @param defaultInstance a message of the type
          * @return this builder
          */
-
         public Builder withAnyType(String typeUrl, MessageLite defaultInstance) {
             // the whole type url, if there is no slash
             String typeName = typeUrl.substring(typeUrl.lastIndexOf('/') + 1);
@@ -93,7 +90,6 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
         /**
          * @return a filtering writer if any filter option is set, otherwise a plain writer
          */
-
         public ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> build() {
             Map<String, MessageLite> types = new HashMap<>();
             for (LiteWellKnownType type : LiteWellKnownType.values()) {
@@ -144,7 +140,8 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
         return writeAsString(this, message);
     }
 
-    static String writeAsString(ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> writer, MessageLiteOrBuilder message) {
+    static String writeAsString(
+            ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> writer, MessageLiteOrBuilder message) {
         StringWriter output = new StringWriter(estimateSize(message));
         try (JsonGenerator generator = JSON_FACTORY.createGenerator(output)) {
             writer.write(message, generator);
@@ -168,7 +165,8 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
         return ((MessageLite.Builder) message).buildPartial();
     }
 
-    private void writeMessage(Object message, LiteMessagePlan plan, JsonGenerator generator, boolean utf8, String typeUrl)
+    private void writeMessage(
+            Object message, LiteMessagePlan plan, JsonGenerator generator, boolean utf8, String typeUrl)
             throws IOException {
         generator.writeStartObject();
         if (typeUrl != null) {
@@ -179,7 +177,8 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
         generator.writeEndObject();
     }
 
-    private void writeFields(Object message, LiteMessagePlan plan, JsonGenerator generator, boolean utf8) throws IOException {
+    private void writeFields(Object message, LiteMessagePlan plan, JsonGenerator generator, boolean utf8)
+            throws IOException {
         for (LiteFieldInfo field : plan.fields) {
             switch (field.kind) {
                 case SINGULAR: {
@@ -208,7 +207,8 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
         }
     }
 
-    private static void writeSingularEnum(Object message, LiteFieldInfo field, JsonGenerator generator) throws IOException {
+    private static void writeSingularEnum(Object message, LiteFieldInfo field, JsonGenerator generator)
+            throws IOException {
         int number = getEnumNumber(field, message);
         if (!field.hasPresence() && number == 0) {
             return;
@@ -221,7 +221,8 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
         }
     }
 
-    private void writeRepeated(Object message, LiteFieldInfo field, JsonGenerator generator, boolean utf8) throws IOException {
+    private void writeRepeated(Object message, LiteFieldInfo field, JsonGenerator generator, boolean utf8)
+            throws IOException {
         List<?> elements = (List<?>) LiteJsonValues.invoke(field.getter, message);
         if (elements.isEmpty()) {
             return;
@@ -240,7 +241,8 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
         generator.writeEndArray();
     }
 
-    private void writeMap(Object message, LiteFieldInfo field, JsonGenerator generator, boolean utf8) throws IOException {
+    private void writeMap(Object message, LiteFieldInfo field, JsonGenerator generator, boolean utf8)
+            throws IOException {
         Map<?, ?> map = (Map<?, ?>) LiteJsonValues.invoke(field.getter, message);
         if (map.isEmpty()) {
             return;
@@ -266,7 +268,6 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
      * Check whether the value of a field without presence is the default, so that it is not written.
      * Enum values are checked by their number.
      */
-
     static boolean isDefault(LiteFieldInfo field, Object value) {
         switch (field.valueType) {
             case INT:
@@ -293,7 +294,6 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
     /**
      * Number of the value of a singular enum field, also for unrecognized values (of open enums).
      */
-
     static int getEnumNumber(LiteFieldInfo field, Object message) {
         if (field.valueGetter != null) {
             return (Integer) LiteJsonValues.invoke(field.valueGetter, message);
@@ -310,7 +310,8 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
         }
     }
 
-    private void writeValue(JsonGenerator generator, LiteValueType type, Object value, LiteEnumNames enumNames, boolean utf8)
+    private void writeValue(
+            JsonGenerator generator, LiteValueType type, Object value, LiteEnumNames enumNames, boolean utf8)
             throws IOException {
         switch (type) {
             case INT:
@@ -375,7 +376,8 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
 
     // ---- well-known types ----
 
-    private void writeWellKnown(LiteWellKnownType type, MessageLite message, JsonGenerator generator, boolean utf8) throws IOException {
+    private void writeWellKnown(LiteWellKnownType type, MessageLite message, JsonGenerator generator, boolean utf8)
+            throws IOException {
         switch (type) {
             case ANY:
                 writeAny((Any) message, generator, utf8);
@@ -535,8 +537,8 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
      * @return a message of the type, or null if it is not registered
      * @throws InvalidProtocolBufferException if the type url is not valid
      */
-
-    static MessageLite findType(Map<String, MessageLite> anyTypes, String typeUrl) throws InvalidProtocolBufferException {
+    static MessageLite findType(Map<String, MessageLite> anyTypes, String typeUrl)
+            throws InvalidProtocolBufferException {
         return anyTypes.get(LiteJsonValues.getTypeName(typeUrl));
     }
 }

@@ -13,7 +13,10 @@ public class FilteringCodedOutputStreamProtobufJsonWriterTest extends AbstractFi
         StreamingAssertions.assertStreamWritersDoNotDelegate();
     }
 
-    private final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> unfiltered = CodedOutputStreamProtobufJsonWriter.newBuilder().withTypeRegistry(TestSupport.TYPE_REGISTRY).build();
+    private final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> unfiltered =
+            CodedOutputStreamProtobufJsonWriter.newBuilder()
+                    .withTypeRegistry(TestSupport.TYPE_REGISTRY)
+                    .build();
 
     @Override
     protected ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> unfiltered() {
@@ -22,6 +25,8 @@ public class FilteringCodedOutputStreamProtobufJsonWriterTest extends AbstractFi
 
     @Override
     protected ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> filtered(Filter filter) {
-        return filter.configure(CodedOutputStreamProtobufJsonWriter.newBuilder().withTypeRegistry(TestSupport.TYPE_REGISTRY)).build();
+        return filter.configure(
+                        CodedOutputStreamProtobufJsonWriter.newBuilder().withTypeRegistry(TestSupport.TYPE_REGISTRY))
+                .build();
     }
 }

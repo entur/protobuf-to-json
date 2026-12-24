@@ -8,7 +8,6 @@ import java.util.List;
  * <br><br>
  * Ported from json-log-filter (Apache-2.0).
  */
-
 class PathItemFactory {
 
     PathItem create(ExpressionNode root) {
@@ -60,8 +59,12 @@ class PathItemFactory {
         return multiPathItem;
     }
 
-    private PathItem createStarMulti(PathItem parent, List<ExpressionNode> namedChildren, List<String> keys,
-                                     ExpressionNode starChild, int level) {
+    private PathItem createStarMulti(
+            PathItem parent,
+            List<ExpressionNode> namedChildren,
+            List<String> keys,
+            ExpressionNode starChild,
+            int level) {
         StarMultiPathItem multiPathItem = new StarMultiPathItem(keys, level, parent);
         for (int i = 0; i < namedChildren.size(); i++) {
             multiPathItem.setNext(create(multiPathItem, namedChildren.get(i), level + 1), i);

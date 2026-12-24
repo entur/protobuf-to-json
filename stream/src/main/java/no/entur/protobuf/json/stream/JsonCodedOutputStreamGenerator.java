@@ -1,7 +1,10 @@
 package no.entur.protobuf.json.stream;
 
-import com.google.protobuf.CodedOutputStream;
+import static java.lang.constant.ConstantDescs.CD_void;
+import static java.lang.constant.ConstantDescs.INIT_NAME;
+import static java.lang.constant.ConstantDescs.MTD_void;
 
+import com.google.protobuf.CodedOutputStream;
 import java.lang.classfile.ClassBuilder;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.CodeBuilder;
@@ -15,10 +18,6 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.HashSet;
 import java.util.Set;
-
-import static java.lang.constant.ConstantDescs.CD_void;
-import static java.lang.constant.ConstantDescs.INIT_NAME;
-import static java.lang.constant.ConstantDescs.MTD_void;
 
 /**
  * Generates the subclass of {@linkplain CodedOutputStream} which forwards all writes to a {@linkplain CodedOutputStreamSink}, with
@@ -42,19 +41,19 @@ import static java.lang.constant.ConstantDescs.MTD_void;
  * {@linkplain CodedOutputStream} only has a private constructor, so the subclass is defined as a hidden class in its nest
  * ({@linkplain MethodHandles.Lookup.ClassOption#NESTMATE}).
  */
-
 final class JsonCodedOutputStreamGenerator {
 
-    private static final ClassDesc CLASS = ClassDesc.of(CodedOutputStream.class.getPackageName() + ".JsonCodedOutputStream");
+    private static final ClassDesc CLASS =
+            ClassDesc.of(CodedOutputStream.class.getPackageName() + ".JsonCodedOutputStream");
     private static final ClassDesc SUPERCLASS = ClassDesc.of(CodedOutputStream.class.getName());
     private static final ClassDesc SINK = ClassDesc.of(CodedOutputStreamSink.class.getName());
     private static final String SINK_FIELD = "sink";
 
-    private static final String LOOKUP_CLASS_NAME = CodedOutputStream.class.getPackageName() + ".JsonCodedOutputStreamLookup";
+    private static final String LOOKUP_CLASS_NAME =
+            CodedOutputStream.class.getPackageName() + ".JsonCodedOutputStreamLookup";
     private static final String LOOKUP_METHOD = "lookup";
 
-    private JsonCodedOutputStreamGenerator() {
-    }
+    private JsonCodedOutputStreamGenerator() {}
 
     /**
      * Generate the subclass.
@@ -62,13 +61,14 @@ final class JsonCodedOutputStreamGenerator {
      * @return the constructor, of type (CodedOutputStreamSink)CodedOutputStream
      * @throws IllegalStateException if this protobuf version has abstract methods which {@linkplain CodedOutputStreamSink} does not have
      */
-
     static MethodHandle defineConstructor() throws ReflectiveOperationException {
         checkAllAbstractMethodsAreForwarded();
 
         byte[] bytes = ClassFile.of().build(CLASS, JsonCodedOutputStreamGenerator::generate);
-        MethodHandles.Lookup hidden = getLookup().defineHiddenClass(bytes, true, MethodHandles.Lookup.ClassOption.NESTMATE);
-        return hidden.findConstructor(hidden.lookupClass(), MethodType.methodType(void.class, CodedOutputStreamSink.class))
+        MethodHandles.Lookup hidden =
+                getLookup().defineHiddenClass(bytes, true, MethodHandles.Lookup.ClassOption.NESTMATE);
+        return hidden.findConstructor(
+                        hidden.lookupClass(), MethodType.methodType(void.class, CodedOutputStreamSink.class))
                 .asType(MethodType.methodType(CodedOutputStream.class, CodedOutputStreamSink.class));
     }
 
@@ -95,17 +95,21 @@ final class JsonCodedOutputStreamGenerator {
         builder.withSuperclass(SUPERCLASS).withFlags(ClassFile.ACC_PUBLIC | ClassFile.ACC_FINAL);
         builder.withField(SINK_FIELD, SINK, ClassFile.ACC_PRIVATE | ClassFile.ACC_FINAL);
 
-        builder.withMethodBody(INIT_NAME, MethodTypeDesc.of(CD_void, SINK), ClassFile.ACC_PUBLIC, code -> code
-                .aload(0)
-                .invokespecial(SUPERCLASS, INIT_NAME, MTD_void) // private constructor, accessible for nestmates
-                .aload(0)
-                .aload(1)
-                .putfield(CLASS, SINK_FIELD, SINK)
-                .return_());
+        builder.withMethodBody(
+                INIT_NAME,
+                MethodTypeDesc.of(CD_void, SINK),
+                ClassFile.ACC_PUBLIC,
+                code -> code.aload(0)
+                        .invokespecial(SUPERCLASS, INIT_NAME, MTD_void) // private constructor, accessible for nestmates
+                        .aload(0)
+                        .aload(1)
+                        .putfield(CLASS, SINK_FIELD, SINK)
+                        .return_());
 
         for (Method method : CodedOutputStreamSink.class.getMethods()) {
             MethodTypeDesc type = MethodTypeDesc.ofDescriptor(getDescriptor(method));
-            builder.withMethodBody(method.getName(), type, ClassFile.ACC_PUBLIC, code -> forwardToSink(code, method, type));
+            builder.withMethodBody(
+                    method.getName(), type, ClassFile.ACC_PUBLIC, code -> forwardToSink(code, method, type));
         }
     }
 
@@ -126,7 +130,8 @@ final class JsonCodedOutputStreamGenerator {
     }
 
     private static String getDescriptor(Method method) {
-        return MethodType.methodType(method.getReturnType(), method.getParameterTypes()).toMethodDescriptorString();
+        return MethodType.methodType(method.getReturnType(), method.getParameterTypes())
+                .toMethodDescriptorString();
     }
 
     // ---- access to the protobuf package ----
@@ -139,7 +144,6 @@ final class JsonCodedOutputStreamGenerator {
      *
      * @return lookup on {@linkplain CodedOutputStream} with full privilege access
      */
-
     static MethodHandles.Lookup getLookup() throws ReflectiveOperationException {
         MethodHandles.Lookup lookup = MethodHandles.privateLookupIn(CodedOutputStream.class, MethodHandles.lookup());
         if (lookup.hasFullPrivilegeAccess()) {
@@ -171,15 +175,22 @@ final class JsonCodedOutputStreamGenerator {
         ClassDesc methodHandles = MethodHandles.class.describeConstable().orElseThrow();
         MethodTypeDesc type = MethodTypeDesc.of(lookup);
         // package-private, so it only provides lookups to code which already has access to the package
-        return ClassFile.of().build(ClassDesc.of(LOOKUP_CLASS_NAME), builder -> builder
-                .withFlags(ClassFile.ACC_FINAL | ClassFile.ACC_SUPER)
-                .withMethodBody(LOOKUP_METHOD, type, ClassFile.ACC_STATIC, code -> code
-                        .invokestatic(methodHandles, "lookup", type)
-                        .areturn()));
+        return ClassFile.of()
+                .build(
+                        ClassDesc.of(LOOKUP_CLASS_NAME),
+                        builder -> builder.withFlags(ClassFile.ACC_FINAL | ClassFile.ACC_SUPER)
+                                .withMethodBody(
+                                        LOOKUP_METHOD,
+                                        type,
+                                        ClassFile.ACC_STATIC,
+                                        code -> code.invokestatic(methodHandles, "lookup", type)
+                                                .areturn()));
     }
 
-    private static MethodHandles.Lookup getProvidedLookup(MethodHandles.Lookup lookup, Class<?> provider) throws ReflectiveOperationException {
-        MethodHandle method = lookup.findStatic(provider, LOOKUP_METHOD, MethodType.methodType(MethodHandles.Lookup.class));
+    private static MethodHandles.Lookup getProvidedLookup(MethodHandles.Lookup lookup, Class<?> provider)
+            throws ReflectiveOperationException {
+        MethodHandle method =
+                lookup.findStatic(provider, LOOKUP_METHOD, MethodType.methodType(MethodHandles.Lookup.class));
         try {
             return (MethodHandles.Lookup) method.invoke();
         } catch (RuntimeException | Error e) {

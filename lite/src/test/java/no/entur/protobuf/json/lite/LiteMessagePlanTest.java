@@ -1,14 +1,13 @@
 package no.entur.protobuf.json.lite;
 
+import static com.google.common.truth.Truth.assertThat;
+
 import com.google.protobuf_test_messages.proto2.TestMessagesProto2.TestAllTypesProto2;
 import com.google.protobuf_test_messages.proto3.TestMessagesProto3.TestAllTypesProto3;
-import no.entur.protobuf.json.test.protobufjackson.JsonTestProto;
-import org.junit.jupiter.api.Test;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
-
-import static com.google.common.truth.Truth.assertThat;
+import no.entur.protobuf.json.test.protobufjackson.JsonTestProto;
+import org.junit.jupiter.api.Test;
 
 public class LiteMessagePlanTest {
 
@@ -84,7 +83,8 @@ public class LiteMessagePlanTest {
         expected.put(415, "fieldName15");
         expected.put(416, "fieldName16");
         expected.put(417, "fieldName17");
-        // known differences: a leading upper case letter cannot be told apart from the capitalization of the accessor names
+        // known differences: a leading upper case letter cannot be told apart from the capitalization of the accessor
+        // names
         expected.put(408, "fieldName8"); // JsonFormat: FieldName8
         expected.put(410, "fieldName10"); // JsonFormat: FieldName10
         expected.put(418, "fieldName18"); // JsonFormat: FieldName18

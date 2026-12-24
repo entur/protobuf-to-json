@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-
 import org.junit.jupiter.api.Test;
 
 public class PathFilterTest {
@@ -17,7 +16,6 @@ public class PathFilterTest {
      * Walk a document given as field names per level, i.e. a, b, c visits a at level 1, b at level 2 and c at level 3,
      * stepping like the writers do.
      */
-
     private static FilterType match(PathFilter filter, String... names) {
         PathMatcher matcher = filter.newMatcher();
         int last = names.length - 1;
@@ -34,7 +32,6 @@ public class PathFilterTest {
      * Walk to an object, given as the field names to it, and get the type of the paths which go on into it other than
      * through the given field names.
      */
-
     private static FilterType typeWithin(PathFilter filter, List<String> names, String... fieldNames) {
         PathMatcher matcher = filter.newMatcher();
         for (int i = 0; i < names.size(); i++) {
@@ -46,7 +43,6 @@ public class PathFilterTest {
     /**
      * The type of the paths which go on into the object at $.a.b, other than through @type and @value.
      */
-
     private static FilterType typeWithinAny(PathFilter filter) {
         return typeWithin(filter, Arrays.asList("a", "b"), ANY_FIELDS);
     }
@@ -65,12 +61,14 @@ public class PathFilterTest {
 
     @Test
     public void typeWithinIgnoresTheGivenFieldNames() {
-        assertThat(typeWithinAny(anonymize("$.a.b.@type", "$.a.b.@value.x", "$.a.c.x", "$.x"))).isNull();
+        assertThat(typeWithinAny(anonymize("$.a.b.@type", "$.a.b.@value.x", "$.a.c.x", "$.x")))
+                .isNull();
     }
 
     @Test
     public void typeWithinIgnoresPathsToOtherObjects() {
-        assertThat(typeWithin(anonymize("$.a.b.x"), Arrays.asList("a", "c"), ANY_FIELDS)).isNull();
+        assertThat(typeWithin(anonymize("$.a.b.x"), Arrays.asList("a", "c"), ANY_FIELDS))
+                .isNull();
     }
 
     @Test
@@ -95,8 +93,10 @@ public class PathFilterTest {
 
     @Test
     public void typeWithinTheRoot() {
-        assertThat(typeWithin(anonymize("$.x"), Collections.emptyList(), ANY_FIELDS)).isEqualTo(FilterType.ANON);
-        assertThat(typeWithin(anonymize("$.@value"), Collections.emptyList(), ANY_FIELDS)).isNull();
+        assertThat(typeWithin(anonymize("$.x"), Collections.emptyList(), ANY_FIELDS))
+                .isEqualTo(FilterType.ANON);
+        assertThat(typeWithin(anonymize("$.@value"), Collections.emptyList(), ANY_FIELDS))
+                .isNull();
     }
 
     @Test
@@ -106,7 +106,8 @@ public class PathFilterTest {
 
     @Test
     public void absoluteAndAnyPaths() {
-        PathFilter filter = PathFilter.create(Arrays.asList("$.a.b", "$..secret"), Collections.singletonList("$.c.*.d"));
+        PathFilter filter =
+                PathFilter.create(Arrays.asList("$.a.b", "$..secret"), Collections.singletonList("$.c.*.d"));
 
         assertThat(filter.hasAbsolutePaths()).isTrue();
         assertThat(filter.hasAnyPaths()).isTrue();

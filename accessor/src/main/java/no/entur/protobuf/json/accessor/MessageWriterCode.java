@@ -1,14 +1,14 @@
 package no.entur.protobuf.json.accessor;
 
+import static java.lang.constant.ConstantDescs.CD_Object;
+import static java.lang.constant.ConstantDescs.CD_boolean;
+import static java.lang.constant.ConstantDescs.CD_int;
+import static java.lang.constant.ConstantDescs.CD_void;
+import static java.lang.constant.ConstantDescs.INIT_NAME;
+import static java.lang.constant.ConstantDescs.MTD_void;
+
 import com.google.protobuf.ByteString;
 import com.google.protobuf.Message;
-import no.entur.protobuf.json.accessor.MessageAccessors.Field;
-import no.entur.protobuf.json.plan.FilteredJsonValues;
-import no.entur.protobuf.json.plan.MessagePlan.EnumNames;
-import no.entur.protobuf.json.plan.MessagePlan.FieldInfo;
-import tools.jackson.core.JsonGenerator;
-import tools.jackson.core.SerializableString;
-
 import java.lang.classfile.ClassBuilder;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.CodeBuilder;
@@ -24,13 +24,12 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-
-import static java.lang.constant.ConstantDescs.CD_Object;
-import static java.lang.constant.ConstantDescs.CD_boolean;
-import static java.lang.constant.ConstantDescs.CD_int;
-import static java.lang.constant.ConstantDescs.CD_void;
-import static java.lang.constant.ConstantDescs.INIT_NAME;
-import static java.lang.constant.ConstantDescs.MTD_void;
+import no.entur.protobuf.json.accessor.MessageAccessors.Field;
+import no.entur.protobuf.json.plan.FilteredJsonValues;
+import no.entur.protobuf.json.plan.MessagePlan.EnumNames;
+import no.entur.protobuf.json.plan.MessagePlan.FieldInfo;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.core.SerializableString;
 
 /**
  * The code of a generated writer: a class whose code reads each field with its accessor and writes it with the methods of
@@ -52,7 +51,6 @@ import static java.lang.constant.ConstantDescs.MTD_void;
  * inline the accessors into: void fields0(generator, message, writer), fields1 and so on, or
  * boolean fields0(values, message, anonymize, writer) for the filtering writer.
  */
-
 final class MessageWriterCode {
 
     /** fields per method */
@@ -77,8 +75,8 @@ final class MessageWriterCode {
     static final ClassDesc CD_Entry = desc(Map.Entry.class);
 
     /** links the call of the writer of another message type */
-    static final DirectMethodHandleDesc BOOTSTRAP = ConstantDescs.ofCallsiteBootstrap(
-            desc(MessageWriters.class), "bootstrap", ConstantDescs.CD_CallSite);
+    static final DirectMethodHandleDesc BOOTSTRAP =
+            ConstantDescs.ofCallsiteBootstrap(desc(MessageWriters.class), "bootstrap", ConstantDescs.CD_CallSite);
 
     final ClassDesc messageType;
 
@@ -95,7 +93,6 @@ final class MessageWriterCode {
      * @param accessors accessors of the message type
      * @param filtering whether to generate a filtering writer
      */
-
     MessageWriterCode(ClassDesc self, MessageAccessors accessors, boolean filtering) {
         this.self = self;
         this.accessors = accessors;
@@ -106,7 +103,6 @@ final class MessageWriterCode {
     /**
      * @return the constants the generated code loads from its class data; only complete after the class is generated
      */
-
     List<Object> getClassData() {
         return List.copyOf(constants);
     }
@@ -118,16 +114,20 @@ final class MessageWriterCode {
         } else {
             builder.withInterfaceSymbols(CD_MessageWriter);
         }
-        builder.withMethodBody(INIT_NAME, MTD_void, ClassFile.ACC_PUBLIC, code -> code
-                .aload(0)
-                .invokespecial(CD_Object, INIT_NAME, MTD_void)
-                .return_());
+        builder.withMethodBody(
+                INIT_NAME,
+                MTD_void,
+                ClassFile.ACC_PUBLIC,
+                code -> code.aload(0)
+                        .invokespecial(CD_Object, INIT_NAME, MTD_void)
+                        .return_());
         builder.withMethodBody("write", writeType(CD_Message), ClassFile.ACC_PUBLIC, this::emitInterfaceMethod);
 
         List<List<Field>> chunks = splitFields();
         int flags = ClassFile.ACC_PUBLIC | ClassFile.ACC_STATIC;
         if (filtering) {
-            builder.withMethodBody("write", writeType(messageType), flags, code -> emitFilteringWriteMethod(code, chunks));
+            builder.withMethodBody(
+                    "write", writeType(messageType), flags, code -> emitFilteringWriteMethod(code, chunks));
         } else {
             builder.withMethodBody("write", writeType(messageType), flags, code -> emitWriteMethod(code, chunks));
         }
@@ -136,7 +136,10 @@ final class MessageWriterCode {
         }
         for (int i = 0; i < chunks.size(); i++) {
             List<Field> chunk = chunks.get(i);
-            builder.withMethodBody("fields" + i, fieldsType(), ClassFile.ACC_PRIVATE | ClassFile.ACC_STATIC,
+            builder.withMethodBody(
+                    "fields" + i,
+                    fieldsType(),
+                    ClassFile.ACC_PRIVATE | ClassFile.ACC_STATIC,
                     code -> emitFieldsMethod(code, chunk));
         }
     }
@@ -158,7 +161,13 @@ final class MessageWriterCode {
 
     MethodTypeDesc writeType(ClassDesc message) {
         if (filtering) {
-            return MethodTypeDesc.of(CD_boolean, CD_FilteredJsonValues, CD_SerializableString, CD_int, message, CD_boolean,
+            return MethodTypeDesc.of(
+                    CD_boolean,
+                    CD_FilteredJsonValues,
+                    CD_SerializableString,
+                    CD_int,
+                    message,
+                    CD_boolean,
                     CD_FilteringWriter);
         }
         return MethodTypeDesc.of(CD_void, CD_JsonGenerator, CD_SerializableString, message, CD_Writer);
@@ -176,16 +185,25 @@ final class MessageWriterCode {
     /**
      * The interface method, which calls the static method.
      */
-
     private void emitInterfaceMethod(CodeBuilder code) {
         if (filtering) {
             // this, values, name, nameSize, message, anonymize, writer
-            code.aload(1).aload(2).iload(3).aload(4).checkcast(messageType).iload(5).aload(6)
+            code.aload(1)
+                    .aload(2)
+                    .iload(3)
+                    .aload(4)
+                    .checkcast(messageType)
+                    .iload(5)
+                    .aload(6)
                     .invokestatic(self, "write", writeType(messageType))
                     .ireturn();
         } else {
             // this, generator, name, message, writer
-            code.aload(1).aload(2).aload(3).checkcast(messageType).aload(4)
+            code.aload(1)
+                    .aload(2)
+                    .aload(3)
+                    .checkcast(messageType)
+                    .aload(4)
                     .invokestatic(self, "write", writeType(messageType))
                     .return_();
         }
@@ -196,8 +214,10 @@ final class MessageWriterCode {
         int name = 1;
         int message = 2;
         int writer = 3;
-        code.aload(generator).aload(name)
-                .invokestatic(CD_Values, "startObject", MethodTypeDesc.of(CD_void, CD_JsonGenerator, CD_SerializableString));
+        code.aload(generator)
+                .aload(name)
+                .invokestatic(
+                        CD_Values, "startObject", MethodTypeDesc.of(CD_void, CD_JsonGenerator, CD_SerializableString));
         if (isWrittenByOneMethod(chunks)) {
             FieldCodeEmitter emitter = new UnfilteredFieldCodeEmitter(this, code, generator, message, writer);
             chunks.forEach(emitter::emitFields);
@@ -219,19 +239,28 @@ final class MessageWriterCode {
         int anonymize = 4;
         int writer = 5;
         Label started = code.newLabel();
-        code.aload(values).aload(name).iload(nameSize)
-                .invokevirtual(CD_FilteredJsonValues, "startObject", MethodTypeDesc.of(CD_boolean, CD_SerializableString, CD_int))
+        code.aload(values)
+                .aload(name)
+                .iload(nameSize)
+                .invokevirtual(
+                        CD_FilteredJsonValues,
+                        "startObject",
+                        MethodTypeDesc.of(CD_boolean, CD_SerializableString, CD_int))
                 .ifne(started)
                 .iconst_0()
                 .ireturn()
                 .labelBinding(started);
         Label stop = code.newLabel();
         if (isWrittenByOneMethod(chunks)) {
-            FieldCodeEmitter emitter = new FilteringFieldCodeEmitter(this, code, values, message, anonymize, writer, stop);
+            FieldCodeEmitter emitter =
+                    new FilteringFieldCodeEmitter(this, code, values, message, anonymize, writer, stop);
             chunks.forEach(emitter::emitFields);
         } else {
             for (int i = 0; i < chunks.size(); i++) {
-                code.aload(values).aload(message).iload(anonymize).aload(writer)
+                code.aload(values)
+                        .aload(message)
+                        .iload(anonymize)
+                        .aload(writer)
                         .invokestatic(self, "fields" + i, fieldsType())
                         .ifeq(stop);
             }
@@ -252,11 +281,7 @@ final class MessageWriterCode {
             // values, message, anonymize, writer
             Label stop = code.newLabel();
             new FilteringFieldCodeEmitter(this, code, 0, 1, 2, 3, stop).emitFields(fields);
-            code.iconst_1()
-                    .ireturn()
-                    .labelBinding(stop)
-                    .iconst_0()
-                    .ireturn();
+            code.iconst_1().ireturn().labelBinding(stop).iconst_0().ireturn();
         } else {
             // generator, message, writer
             new UnfilteredFieldCodeEmitter(this, code, 0, 1, 2).emitFields(fields);
@@ -269,7 +294,6 @@ final class MessageWriterCode {
     /**
      * Load a constant from the class data.
      */
-
     void loadConstant(CodeBuilder code, Object value, ClassDesc type) {
         Integer index = constantIndexes.get(value);
         if (index == null) {

@@ -13,15 +13,13 @@ import com.google.protobuf.Syntax;
 import com.google.protobuf.Timestamp;
 import com.google.protobuf.TypeProto;
 import com.google.protobuf_test_messages.proto3.TestMessagesProto3.TestAllTypesProto3;
+import java.util.List;
 import no.entur.protobuf.json.test.protobufjackson.GithubApi.SearchResponse;
 import no.entur.protobuf.json.test.protobufjackson.GithubApi.User;
-
-import java.util.List;
 
 /**
  * Benchmark payloads, built in memory. The lite benchmarks and tests get them as files, see {@linkplain PayloadFiles}.
  */
-
 public class BenchmarkPayloads {
 
     public static final List<String> NAMES = List.of("small", "medium", "large", "xlarge", "xxlarge");
@@ -34,18 +32,20 @@ public class BenchmarkPayloads {
      * @param name small, medium or large
      * @return message
      */
-
     public static Message create(String name) {
         return switch (name) {
             // typical small request
-            case "small" -> TestAllTypesProto3.newBuilder()
-                    .setOptionalString("Hello world")
-                    .setOptionalInt32(42)
-                    .setOptionalInt64(1234567890123L)
-                    .setOptionalNestedEnum(TestAllTypesProto3.NestedEnum.BAR)
-                    .setOptionalTimestamp(Timestamp.newBuilder().setSeconds(1700000000).build())
-                    .setOptionalNestedMessage(TestAllTypesProto3.NestedMessage.newBuilder().setA(1))
-                    .build();
+            case "small" ->
+                TestAllTypesProto3.newBuilder()
+                        .setOptionalString("Hello world")
+                        .setOptionalInt32(42)
+                        .setOptionalInt64(1234567890123L)
+                        .setOptionalNestedEnum(TestAllTypesProto3.NestedEnum.BAR)
+                        .setOptionalTimestamp(
+                                Timestamp.newBuilder().setSeconds(1700000000).build())
+                        .setOptionalNestedMessage(
+                                TestAllTypesProto3.NestedMessage.newBuilder().setA(1))
+                        .build();
             // a typical API response: strings (mostly URLs), numbers, booleans, enums, timestamps and nested messages
             case "medium" -> createSearchResponse(REPOSITORIES.length);
             // many strings, enums and nested messages
@@ -59,9 +59,9 @@ public class BenchmarkPayloads {
 
     // owner, owner type, repository, language
     private static final String[][] REPOSITORIES = {
-            {"example-org", "Organization", "json-tools", "Java"},
-            {"jane-doe", "User", "protobuf-examples", "Kotlin"},
-            {"acme", "Organization", "log-encoder", "Go"},
+        {"example-org", "Organization", "json-tools", "Java"},
+        {"jane-doe", "User", "protobuf-examples", "Kotlin"},
+        {"acme", "Organization", "log-encoder", "Go"},
     };
 
     /**
@@ -69,7 +69,6 @@ public class BenchmarkPayloads {
      *
      * @return owner, owner type, repository and language
      */
-
     private static String[] repository(int i) {
         if (i < REPOSITORIES.length) {
             return REPOSITORIES[i];
@@ -83,11 +82,9 @@ public class BenchmarkPayloads {
      *
      * @param repositories number of repositories
      */
-
     private static SearchResponse createSearchResponse(int repositories) {
-        SearchResponse.Builder response = SearchResponse.newBuilder()
-                .setTotalCount(1234)
-                .setIncompleteResults(false);
+        SearchResponse.Builder response =
+                SearchResponse.newBuilder().setTotalCount(1234).setIncompleteResults(false);
         for (int i = 0; i < repositories; i++) {
             response.addItems(createItem(i));
         }
@@ -110,7 +107,8 @@ public class BenchmarkPayloads {
                 .setName(name)
                 .setFullName(login + "/" + name)
                 .setOwner(createUser(login, 1_000 + i * 4_321, User.Type.valueOf(repository[1])))
-                .setDescription("The " + name + " project: tools and examples for " + language + " developers, with documentation")
+                .setDescription("The " + name + " project: tools and examples for " + language
+                        + " developers, with documentation")
                 .setFork(i % 3 == 2)
                 .setCreatedAt(Timestamp.newBuilder().setSeconds(created))
                 .setUpdatedAt(Timestamp.newBuilder().setSeconds(created + 98_765_432L))
@@ -213,7 +211,10 @@ public class BenchmarkPayloads {
                 .setSyntax(Syntax.SYNTAX_PROTO3)
                 .setSourceContext(SourceContext.newBuilder().setFileName("google/protobuf/descriptor.proto"));
         List<FileDescriptor> files = List.of(
-                DescriptorProtos.getDescriptor(), StructProto.getDescriptor(), TypeProto.getDescriptor(), ApiProto.getDescriptor());
+                DescriptorProtos.getDescriptor(),
+                StructProto.getDescriptor(),
+                TypeProto.getDescriptor(),
+                ApiProto.getDescriptor());
         for (FileDescriptor file : files) {
             for (Descriptor descriptor : file.getMessageTypes()) {
                 builder.addOneofs(descriptor.getFullName());

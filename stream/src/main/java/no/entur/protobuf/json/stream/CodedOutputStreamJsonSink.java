@@ -1,6 +1,7 @@
 package no.entur.protobuf.json.stream;
 
 import com.google.protobuf.Message;
+import java.io.IOException;
 import no.entur.protobuf.json.plan.JsonValues;
 import no.entur.protobuf.json.plan.MessagePlan.FieldInfo;
 import no.entur.protobuf.json.plan.MessagePlan.Plans;
@@ -8,12 +9,9 @@ import no.entur.protobuf.json.plan.WellKnownType;
 import no.entur.protobuf.json.transcode.TranscodingProtobufJsonWriter;
 import tools.jackson.core.JsonGenerator;
 
-import java.io.IOException;
-
 /**
  * Writes all values as JSON, without filtering.
  */
-
 final class CodedOutputStreamJsonSink extends AbstractJsonSink {
 
     private final TranscodingProtobufJsonWriter transcoder;

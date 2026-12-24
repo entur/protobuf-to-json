@@ -17,32 +17,34 @@ import com.google.protobuf.Timestamp;
 import com.google.protobuf.Value;
 import com.google.protobuf.util.JsonFormat;
 import com.google.protobuf_test_messages.proto3.TestMessagesProto3.TestAllTypesProto3;
-import no.entur.protobuf.json.test.protobufjackson.JsonTestProto;
-
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import no.entur.protobuf.json.test.protobufjackson.JsonTestProto;
 
 /**
  * Fills messages with random (but valid) values, for comparing with JsonFormat.
  */
-
 public class RandomMessages {
 
     /**
      * @return the types of the google.protobuf.Any values of the random messages, the benchmark payloads and the
      * protobuf-jackson test messages
      */
-
     public static JsonFormat.TypeRegistry createTypeRegistry() {
         return JsonFormat.TypeRegistry.newBuilder()
                 .add(TestAllTypesProto3.getDescriptor())
                 .add(JsonTestProto.TestAllTypes.getDescriptor())
                 .add(List.of(
-                        Int32Value.getDescriptor(), StringValue.getDescriptor(),
-                        Timestamp.getDescriptor(), Duration.getDescriptor(), FieldMask.getDescriptor(),
-                        Struct.getDescriptor(), Value.getDescriptor(), ListValue.getDescriptor(),
+                        Int32Value.getDescriptor(),
+                        StringValue.getDescriptor(),
+                        Timestamp.getDescriptor(),
+                        Duration.getDescriptor(),
+                        FieldMask.getDescriptor(),
+                        Struct.getDescriptor(),
+                        Value.getDescriptor(),
+                        ListValue.getDescriptor(),
                         Any.getDescriptor()))
                 .build();
     }
@@ -125,10 +127,11 @@ public class RandomMessages {
 
     private Message message(Descriptor type, Message.Builder builder, int depth) {
         switch (type.getFullName()) {
-            case "google.protobuf.Timestamp" -> builder.mergeFrom(Timestamp.newBuilder()
-                    .setSeconds(random.nextLong(-62135596800L, 253402300799L))
-                    .setNanos(randomNanos())
-                    .build());
+            case "google.protobuf.Timestamp" ->
+                builder.mergeFrom(Timestamp.newBuilder()
+                        .setSeconds(random.nextLong(-62135596800L, 253402300799L))
+                        .setNanos(randomNanos())
+                        .build());
             case "google.protobuf.Duration" -> builder.mergeFrom(randomDuration());
             case "google.protobuf.FieldMask" -> builder.mergeFrom(randomFieldMask());
             case "google.protobuf.Struct" -> builder.mergeFrom(randomStruct(depth));

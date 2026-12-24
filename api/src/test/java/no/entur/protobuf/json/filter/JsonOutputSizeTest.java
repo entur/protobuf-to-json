@@ -8,9 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
-
 import org.junit.jupiter.api.Test;
-
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.ObjectWriteContext;
 import tools.jackson.core.json.JsonFactory;
@@ -18,7 +16,6 @@ import tools.jackson.core.json.JsonFactory;
 /**
  * The size calculations must match what the Jackson 2 and Jackson 3 generators write, with default settings.
  */
-
 public class JsonOutputSizeTest {
 
     private static final JsonFactory JACKSON3 = new JsonFactory();
@@ -32,19 +29,25 @@ public class JsonOutputSizeTest {
             assertSize(value, JsonOutputSize.getQuotedSize(value, true), jackson3Bytes(g -> g.writeString(value)));
             assertSize(value, JsonOutputSize.getQuotedSize(value, false), jackson3Chars(g -> g.writeString(value)));
             assertSize(value, JsonOutputSize.getQuotedSize(value, false), jackson2Chars(g -> g.writeString(value)));
-            assertSize(value, JsonOutputSize.getQuotedSize(chars, 0, chars.length, true), jackson3Bytes(g -> g.writeString(value)));
+            assertSize(
+                    value,
+                    JsonOutputSize.getQuotedSize(chars, 0, chars.length, true),
+                    jackson3Bytes(g -> g.writeString(value)));
         }
     }
 
     /**
      * Jackson 2 escapes surrogates when writing strings as UTF-8, unless configured to combine them.
      */
-
     @Test
     public void stringsWithEscapedSurrogates() throws Exception {
         for (String value : randomStrings()) {
-            assertSize(value, JsonOutputSize.getQuotedSize(value, true, true), jackson2Bytes(g -> g.writeString(value)));
-            assertSize(value, JsonOutputSize.getQuotedSize(value, true, false), jackson2CombinedBytes(g -> g.writeString(value)));
+            assertSize(
+                    value, JsonOutputSize.getQuotedSize(value, true, true), jackson2Bytes(g -> g.writeString(value)));
+            assertSize(
+                    value,
+                    JsonOutputSize.getQuotedSize(value, true, false),
+                    jackson2CombinedBytes(g -> g.writeString(value)));
         }
     }
 
@@ -97,10 +100,24 @@ public class JsonOutputSizeTest {
     @Test
     public void numbersAroundPowersOfTenAndLimits() throws Exception {
         long[] values = {
-                0, 1, -1, 9, 10, -10, 99, 100,
-                Integer.MAX_VALUE, Integer.MIN_VALUE, 1L + Integer.MAX_VALUE,
-                9_999_999_999L, 10_000_000_000L, 123_456_789_012_345_678L, -999_999_999_999_999_999L,
-                Long.MAX_VALUE, Long.MIN_VALUE, Long.MIN_VALUE + 1
+            0,
+            1,
+            -1,
+            9,
+            10,
+            -10,
+            99,
+            100,
+            Integer.MAX_VALUE,
+            Integer.MIN_VALUE,
+            1L + Integer.MAX_VALUE,
+            9_999_999_999L,
+            10_000_000_000L,
+            123_456_789_012_345_678L,
+            -999_999_999_999_999_999L,
+            Long.MAX_VALUE,
+            Long.MIN_VALUE,
+            Long.MIN_VALUE + 1
         };
         for (long value : values) {
             assertSize(Long.toString(value), JsonOutputSize.getSize(value), jackson3Chars(g -> g.writeNumber(value)));
@@ -114,7 +131,10 @@ public class JsonOutputSizeTest {
             long value = random.nextLong() >> random.nextInt(64);
             assertSize(Long.toString(value), JsonOutputSize.getSize(value), jackson3Chars(g -> g.writeNumber(value)));
             int intValue = (int) value;
-            assertSize(Integer.toString(intValue), JsonOutputSize.getSize(intValue), jackson2Chars(g -> g.writeNumber(intValue)));
+            assertSize(
+                    Integer.toString(intValue),
+                    JsonOutputSize.getSize(intValue),
+                    jackson2Chars(g -> g.writeNumber(intValue)));
         }
     }
 

@@ -3,14 +3,13 @@ package no.entur.protobuf.json.lite;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.SerializableString;
 import com.google.protobuf.ByteString;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import no.entur.protobuf.json.filter.FilterContext;
 import no.entur.protobuf.json.filter.JsonFilter;
 import no.entur.protobuf.json.filter.JsonOutputSize;
 import no.entur.protobuf.json.filter.MaxStringLength;
 import no.entur.protobuf.json.path.FilterType;
-
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 
 /**
  * Writes JSON values for a single filtered write, with a Jackson 2 generator. Every token is checked with the
@@ -24,12 +23,12 @@ import java.nio.charset.StandardCharsets;
  * <br><br>
  * Not thread-safe.
  */
-
 final class FilteredJsonValues {
 
     // the fields of an unresolved google.protobuf.Any, which paths match as usual
     private static final String[] UNRESOLVED_ANY_NAMES = {
-            LiteProtobufJsonWriter.TYPE_NAME, LiteProtobufJsonWriter.UNRESOLVED_VALUE_NAME};
+        LiteProtobufJsonWriter.TYPE_NAME, LiteProtobufJsonWriter.UNRESOLVED_VALUE_NAME
+    };
 
     /** room for the number of characters removed */
     private static final int MAX_DIGITS = 10;
@@ -82,7 +81,6 @@ final class FilteredJsonValues {
     /**
      * @return size of the field name as written, or 0 if there is no max size
      */
-
     int getNameSize(LiteFieldInfo field) {
         if (sizing) {
             return field.getNameSize(utf8);
@@ -103,7 +101,6 @@ final class FilteredJsonValues {
      * @param anonymize whether all values of the current object are anonymized
      * @return prune, anonymize, or null
      */
-
     FilterType getFilterType(LiteFieldInfo field, boolean anonymize) {
         return getFilterType(field.jsonName, anonymize);
     }
@@ -124,7 +121,6 @@ final class FilteredJsonValues {
      *
      * @return prune, anonymize, or null
      */
-
     FilterType matchUnresolvedAny() {
         if (paths) {
             return context.matchOpaque(UNRESOLVED_ANY_NAMES);
@@ -199,7 +195,6 @@ final class FilteredJsonValues {
      * @param type filter type, not null
      * @return false if writing stopped
      */
-
     boolean writeFiltered(Object name, int nameSize, FilterType type) throws IOException {
         if (type == FilterType.PRUNE) {
             return writePruned(name, nameSize);
@@ -237,7 +232,6 @@ final class FilteredJsonValues {
     /**
      * Write the first characters of a string, and the truncate message.
      */
-
     private void writeKept(String value, int keep, int removed) throws IOException {
         char[] message = filter.getTruncateMessageChars();
         char[] buffer = getCharBuffer(keep + message.length + MAX_DIGITS);
@@ -249,7 +243,6 @@ final class FilteredJsonValues {
      * Write a string which is not text as is, as max string length does not apply to it: 64-bit integers, enum names,
      * timestamps, durations, and NaN and infinity.
      */
-
     boolean writeUntruncated(Object name, int nameSize, String value) throws IOException {
         if (sizing && !context.scalar(nameSize, context.getQuotedSize(value))) {
             return false;
@@ -262,7 +255,6 @@ final class FilteredJsonValues {
     /**
      * Write a pre-encoded string which is not text as is, e.g. an enum name.
      */
-
     boolean writeUntruncated(Object name, int nameSize, SerializableString value) throws IOException {
         if (sizing && !context.scalar(nameSize, context.getQuotedSize(value.getValue()))) {
             return false;
@@ -275,7 +267,6 @@ final class FilteredJsonValues {
     /**
      * Write bytes as base64. A truncated value only encodes the bytes which are kept.
      */
-
     boolean writeBase64(Object name, int nameSize, ByteString value) throws IOException {
         int base64Length = MaxStringLength.getBase64Length(value.size());
         // base64 is ASCII, so the string never needs escaping, and there are no surrogates
@@ -398,8 +389,8 @@ final class FilteredJsonValues {
     /**
      * Write an enum value, or anonymize it.
      */
-
-    boolean writeEnum(Object name, int nameSize, LiteEnumNames names, int number, boolean anonymize) throws IOException {
+    boolean writeEnum(Object name, int nameSize, LiteEnumNames names, int number, boolean anonymize)
+            throws IOException {
         if (anonymize) {
             return writeAnonymized(name, nameSize);
         }

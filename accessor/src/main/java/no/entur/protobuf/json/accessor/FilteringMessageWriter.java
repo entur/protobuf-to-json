@@ -1,17 +1,15 @@
 package no.entur.protobuf.json.accessor;
 
 import com.google.protobuf.Message;
+import java.io.IOException;
 import no.entur.protobuf.json.plan.FilteredJsonValues;
 import tools.jackson.core.SerializableString;
-
-import java.io.IOException;
 
 /**
  * Writes messages of one type as filtered JSON objects; implemented by the generated writers.
  * <br><br>
  * Internal; public only because the generated writers may be defined in the packages of the messages.
  */
-
 public interface FilteringMessageWriter {
 
     /**
@@ -26,7 +24,12 @@ public interface FilteringMessageWriter {
      * @return false if writing stopped because of max size
      * @throws IOException if writing fails
      */
-
-    boolean write(FilteredJsonValues values, SerializableString name, int nameSize, Message message, boolean anonymize,
-            FilteringAccessorProtobufJsonWriter writer) throws IOException;
+    boolean write(
+            FilteredJsonValues values,
+            SerializableString name,
+            int nameSize,
+            Message message,
+            boolean anonymize,
+            FilteringAccessorProtobufJsonWriter writer)
+            throws IOException;
 }

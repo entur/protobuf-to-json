@@ -2,16 +2,14 @@ package no.entur.protobuf.json.transcode;
 
 import com.google.protobuf.CodedInputStream;
 import com.google.protobuf.WireFormat;
+import java.io.IOException;
 import no.entur.protobuf.json.plan.JsonValues;
 import no.entur.protobuf.json.plan.MessagePlan.FieldInfo;
-
-import java.io.IOException;
 
 /**
  * Reads the binary format of a message, and gives access to the underlying bytes, so that strings, bytes and well-known
  * types can be written without copying them first.
  */
-
 final class WireInput {
 
     private static final int MAP_KEY_NUMBER = 1;
@@ -30,7 +28,6 @@ final class WireInput {
     /**
      * @return index in {@linkplain #bytes} of the next byte to read
      */
-
     int position() {
         return offset + stream.getTotalBytesRead();
     }
@@ -40,7 +37,6 @@ final class WireInput {
     /**
      * @return the next tag, or 0 at the end of the input (or of the current limit)
      */
-
     int readTag() throws IOException {
         return stream.readTag();
     }
@@ -48,7 +44,6 @@ final class WireInput {
     /**
      * @return true if there are no more fields in the message or group
      */
-
     static boolean isEndOfFields(int tag) {
         return tag == 0 || WireFormat.getTagWireType(tag) == WireFormat.WIRETYPE_END_GROUP;
     }
@@ -58,13 +53,13 @@ final class WireInput {
     }
 
     static boolean isMapValue(int tag, FieldInfo valueField) {
-        return WireFormat.getTagFieldNumber(tag) == MAP_VALUE_NUMBER && valueField.accepts(WireFormat.getTagWireType(tag));
+        return WireFormat.getTagFieldNumber(tag) == MAP_VALUE_NUMBER
+                && valueField.accepts(WireFormat.getTagWireType(tag));
     }
 
     /**
      * @return true if a repeated field with the given tag has its values packed: a length, then values without tags
      */
-
     static boolean isPacked(int tag, FieldInfo field) {
         return field.packable && WireFormat.getTagWireType(tag) == WireFormat.WIRETYPE_LENGTH_DELIMITED;
     }
@@ -115,7 +110,6 @@ final class WireInput {
     /**
      * Skip the value of a field whose tag was read.
      */
-
     void skipField(int tag) throws IOException {
         stream.skipField(tag);
     }
@@ -123,7 +117,6 @@ final class WireInput {
     /**
      * Skip a single value which is not a message or group. Its tag, if any, was read.
      */
-
     void skipScalar(FieldInfo field) throws IOException {
         switch (field.wireType) {
             case WireFormat.WIRETYPE_LENGTH_DELIMITED -> skipBytes(readLength());

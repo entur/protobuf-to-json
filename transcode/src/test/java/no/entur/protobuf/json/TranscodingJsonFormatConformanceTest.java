@@ -8,6 +8,8 @@ public class TranscodingJsonFormatConformanceTest extends AbstractJsonFormatConf
 
     @Override
     protected ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer() {
-        return TranscodingProtobufJsonWriter.newBuilder().withTypeRegistry(TestSupport.TYPE_REGISTRY).build();
+        return TranscodingProtobufJsonWriter.newBuilder()
+                .withTypeRegistry(TestSupport.TYPE_REGISTRY)
+                .build();
     }
 }

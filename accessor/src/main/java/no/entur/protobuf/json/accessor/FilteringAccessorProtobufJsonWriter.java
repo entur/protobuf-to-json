@@ -3,6 +3,8 @@ package no.entur.protobuf.json.accessor;
 import com.google.protobuf.Message;
 import com.google.protobuf.MessageOrBuilder;
 import com.google.protobuf.util.JsonFormat;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import no.entur.protobuf.json.ProtobufJsonWriter;
 import no.entur.protobuf.json.UnresolvedAny;
 import no.entur.protobuf.json.filter.JsonFilter;
@@ -12,15 +14,11 @@ import no.entur.protobuf.json.plan.ProtobufJsonWriterSupport;
 import no.entur.protobuf.json.transcode.FilteringTranscodingProtobufJsonWriter;
 import tools.jackson.core.JsonGenerator;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-
 /**
  * {@linkplain AccessorProtobufJsonWriter} with filtering (anonymize and prune paths, max string length and max size).
  * Pruned fields are not read, and writing stops at max size. The output is the same as for
  * {@linkplain FilteringTranscodingProtobufJsonWriter}.
  */
-
 public class FilteringAccessorProtobufJsonWriter implements ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> {
 
     final Plans plans = new Plans();
@@ -31,7 +29,8 @@ public class FilteringAccessorProtobufJsonWriter implements ProtobufJsonWriter<M
         this(typeRegistry, filter, UnresolvedAny.FAIL);
     }
 
-    protected FilteringAccessorProtobufJsonWriter(JsonFormat.TypeRegistry typeRegistry, JsonFilter filter, UnresolvedAny unresolvedAny) {
+    protected FilteringAccessorProtobufJsonWriter(
+            JsonFormat.TypeRegistry typeRegistry, JsonFilter filter, UnresolvedAny unresolvedAny) {
         this.filter = filter;
         this.transcoder = new FilteringTranscodingProtobufJsonWriter(plans, typeRegistry, filter, unresolvedAny);
     }

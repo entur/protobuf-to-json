@@ -2,6 +2,9 @@ package no.entur.protobuf.json.plan;
 
 import com.google.protobuf.CodedInputStream;
 import com.google.protobuf.UnsafeByteOperations;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import no.entur.protobuf.json.filter.JsonTimes;
 import no.entur.protobuf.json.plan.MessagePlan.EnumNames;
 import no.entur.protobuf.json.plan.MessagePlan.FieldInfo;
@@ -11,10 +14,6 @@ import tools.jackson.core.io.SerializedString;
 import tools.jackson.core.json.UTF8JsonGenerator;
 import tools.jackson.core.util.JsonGeneratorDelegate;
 
-import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
-
 /**
  * Write (scalar) field values from their wire format representation, using the
  * <a href="https://protobuf.dev/programming-guides/json/">ProtoJSON format</a>
@@ -22,7 +21,6 @@ import java.util.Base64;
  * <br><br>
  * Internal; shared by the JSON writer implementations.
  */
-
 public final class JsonValues {
 
     static final String NAN = "NaN";
@@ -39,8 +37,7 @@ public final class JsonValues {
 
     private static final ThreadLocal<char[]> STRING_BUFFERS = new ThreadLocal<>();
 
-    private JsonValues() {
-    }
+    private JsonValues() {}
 
     /**
      * Write a string. Jackson 3 generators write the characters of short strings one by one (with {@code charAt}), which is
@@ -49,7 +46,6 @@ public final class JsonValues {
      * @param generator target
      * @param value     string
      */
-
     public static void writeString(JsonGenerator generator, String value) {
         int length = value.length();
         if (length > MAX_BUFFERED_STRING_LENGTH) {
@@ -72,7 +68,6 @@ public final class JsonValues {
      * @param field field
      * @param raw value as on the wire (i.e. zigzag-encoded for sint32 and sint64)
      */
-
     public static void writeVarint(JsonGenerator generator, FieldInfo field, long raw) {
         switch (field.type) {
             case INT32 -> generator.writeNumber((int) raw);
@@ -129,7 +124,6 @@ public final class JsonValues {
      * @param infinity positive or negative infinity
      * @return how it is written
      */
-
     static String getInfinityName(double infinity) {
         if (infinity > 0) {
             return "Infinity";
@@ -157,7 +151,6 @@ public final class JsonValues {
      * @param seconds   seconds since the epoch
      * @param nanos     nanos
      */
-
     public static void writeTimestamp(JsonGenerator generator, long seconds, int nanos) {
         char[] buffer = new char[JsonTimes.MAX_TIMESTAMP_LENGTH];
         generator.writeString(buffer, 0, JsonTimes.formatTimestamp(seconds, nanos, buffer));
@@ -170,7 +163,6 @@ public final class JsonValues {
      * @param seconds   seconds
      * @param nanos     nanos
      */
-
     public static void writeDuration(JsonGenerator generator, long seconds, int nanos) {
         char[] buffer = new char[JsonTimes.MAX_DURATION_LENGTH];
         generator.writeString(buffer, 0, JsonTimes.formatDuration(seconds, nanos, buffer));
@@ -182,7 +174,6 @@ public final class JsonValues {
      * @param generator generator
      * @return true if UTF-8 strings can be written directly
      */
-
     public static boolean isUtf8(JsonGenerator generator) {
         while (generator instanceof JsonGeneratorDelegate delegate) {
             generator = delegate.delegate();
@@ -193,7 +184,6 @@ public final class JsonValues {
     /**
      * Write a string field from its UTF-8 bytes, without decoding if possible.
      */
-
     public static void writeUtf8(JsonGenerator generator, FieldInfo field, byte[] bytes, int offset, int length) {
         if (!isUtf8(generator) || isMalformed(field.validateUtf8, bytes, offset, length)) {
             // decoding replaces malformed input, like protobuf does when decoding to a String
@@ -207,9 +197,9 @@ public final class JsonValues {
      * @param validateUtf8 whether the bytes might not be valid UTF-8, see {@linkplain FieldInfo#validateUtf8}
      * @return true if the bytes are not valid UTF-8
      */
-
     static boolean isMalformed(boolean validateUtf8, byte[] bytes, int offset, int length) {
-        return validateUtf8 && !UnsafeByteOperations.unsafeWrap(bytes, offset, length).isValidUtf8();
+        return validateUtf8
+                && !UnsafeByteOperations.unsafeWrap(bytes, offset, length).isValidUtf8();
     }
 
     public static void writeBase64(JsonGenerator generator, byte[] bytes, int offset, int length) {
@@ -219,7 +209,8 @@ public final class JsonValues {
             // base64 never needs escaping
             generator.writeRawUTF8String(encoded.array(), encodedOffset, encoded.remaining());
         } else {
-            generator.writeString(new String(encoded.array(), encodedOffset, encoded.remaining(), StandardCharsets.ISO_8859_1));
+            generator.writeString(
+                    new String(encoded.array(), encodedOffset, encoded.remaining(), StandardCharsets.ISO_8859_1));
         }
     }
 

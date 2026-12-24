@@ -13,7 +13,10 @@ public class CodedOutputStreamProtobufJsonWriterTest extends AbstractProtobufJso
         StreamingAssertions.assertStreamWritersDoNotDelegate();
     }
 
-    private final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer = CodedOutputStreamProtobufJsonWriter.newBuilder().withTypeRegistry(TestSupport.TYPE_REGISTRY).build();
+    private final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer =
+            CodedOutputStreamProtobufJsonWriter.newBuilder()
+                    .withTypeRegistry(TestSupport.TYPE_REGISTRY)
+                    .build();
 
     @Override
     protected ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer() {

@@ -7,17 +7,16 @@ import com.google.protobuf.Message;
 import com.google.protobuf.MessageLite;
 import com.google.protobuf.UnsafeByteOperations;
 import com.google.protobuf.WireFormat;
-import no.entur.protobuf.json.plan.JsonValues;
-import no.entur.protobuf.json.plan.MessagePlan;
-import no.entur.protobuf.json.plan.MessagePlan.FieldInfo;
-import no.entur.protobuf.json.plan.MessagePlan.Plans;
-import no.entur.protobuf.json.plan.WellKnownType;
-
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
+import no.entur.protobuf.json.plan.JsonValues;
+import no.entur.protobuf.json.plan.MessagePlan;
+import no.entur.protobuf.json.plan.MessagePlan.FieldInfo;
+import no.entur.protobuf.json.plan.MessagePlan.Plans;
+import no.entur.protobuf.json.plan.WellKnownType;
 
 /**
  * Follows how a message's generated serialization code writes to a {@linkplain CodedOutputStream}, and finds the field each value
@@ -44,7 +43,6 @@ import java.util.Set;
  * <br><br>
  * Not thread-safe; create one instance per message.
  */
-
 abstract class AbstractJsonSink implements CodedOutputStreamSink {
 
     private static final int MAP_KEY = 1;
@@ -53,7 +51,6 @@ abstract class AbstractJsonSink implements CodedOutputStreamSink {
     /**
      * State of the array or object of a repeated or map field.
      */
-
     enum ContainerState {
         /** no value written yet */
         NOT_STARTED,
@@ -67,16 +64,15 @@ abstract class AbstractJsonSink implements CodedOutputStreamSink {
     /**
      * State of a message which is being written, or of a map entry.
      */
-
     static final class Frame {
         MessagePlan plan;
-        boolean anonymize;          // all values of the message are anonymized
-        int lastNumber;             // last field number
+        boolean anonymize; // all values of the message are anonymized
+        int lastNumber; // last field number
 
         // current repeated or map field
         FieldInfo container;
         ContainerState containerState;
-        Set<String> keys;           // keys of the current map field
+        Set<String> keys; // keys of the current map field
 
         // tag written, value to follow
         int pendingNumber;
@@ -84,17 +80,17 @@ abstract class AbstractJsonSink implements CodedOutputStreamSink {
 
         // length-delimited tag written, length to follow
         boolean expectLength;
-        FieldInfo lengthDelimited;  // null if skipped
+        FieldInfo lengthDelimited; // null if skipped
 
         // packed field
         FieldInfo packed;
-        int packedRemaining;        // remaining bytes
+        int packedRemaining; // remaining bytes
 
         // map entry
-        FieldInfo entry;            // the map field, or null if this is not a map entry
+        FieldInfo entry; // the map field, or null if this is not a map entry
         String key;
         boolean entryValueWritten;
-        boolean entryInline;        // written as tag, length, key and value, rather than as a message
+        boolean entryInline; // written as tag, length, key and value, rather than as a message
 
         void reset(MessagePlan plan, FieldInfo entry, boolean anonymize) {
             this.plan = plan;
@@ -151,7 +147,6 @@ abstract class AbstractJsonSink implements CodedOutputStreamSink {
      *
      * @return true if the value should be written; false if it is skipped, or was replaced
      */
-
     abstract boolean startValue(FieldInfo field);
 
     /**
@@ -159,7 +154,6 @@ abstract class AbstractJsonSink implements CodedOutputStreamSink {
      *
      * @return true if the message should be written; false if it is skipped, or was replaced
      */
-
     abstract boolean startMessageValue(FieldInfo field);
 
     /**
@@ -169,7 +163,6 @@ abstract class AbstractJsonSink implements CodedOutputStreamSink {
      *
      * @return true if the value should be written; false if it is skipped, or was replaced
      */
-
     abstract boolean startEntryValue();
 
     /**
@@ -178,19 +171,16 @@ abstract class AbstractJsonSink implements CodedOutputStreamSink {
      *
      * @return true if the message should be written; false if it is skipped, or was replaced
      */
-
     abstract boolean startEntryMessageValue();
 
     /**
      * Write the current map entry with the default value of its type.
      */
-
     abstract void writeDefaultEntry(FieldInfo valueField) throws IOException;
 
     /**
      * @return true if the fields of the object should be written, false if writing stopped
      */
-
     abstract boolean startObject();
 
     abstract void endObject();
@@ -198,7 +188,6 @@ abstract class AbstractJsonSink implements CodedOutputStreamSink {
     /**
      * End the array or object of a repeated or map field, if it was started.
      */
-
     abstract void endContainer(FieldInfo field, ContainerState state);
 
     abstract void writeVarintValue(FieldInfo field, long value);
@@ -260,7 +249,6 @@ abstract class AbstractJsonSink implements CodedOutputStreamSink {
     /**
      * The message with the map field of the current map entry.
      */
-
     final Frame getEntryParent() {
         return frames[depth - 1];
     }
@@ -272,7 +260,6 @@ abstract class AbstractJsonSink implements CodedOutputStreamSink {
      *
      * @return the field, or null if the value should be skipped
      */
-
     private FieldInfo select(int number, int wireType) {
         FieldInfo field = frame.container;
         if (field == null || field.number != number) {
@@ -320,7 +307,6 @@ abstract class AbstractJsonSink implements CodedOutputStreamSink {
     /**
      * Protobuf keeps unknown values of closed enums as unknown fields, so they are not written.
      */
-
     private static boolean isUnknownClosedEnumValue(FieldInfo field, long value) {
         return field.closedEnum && !field.isKnownEnumNumber((int) value);
     }
@@ -344,7 +330,6 @@ abstract class AbstractJsonSink implements CodedOutputStreamSink {
      *
      * @return the key, or null if an entry with the same key was already written
      */
-
     final String takeNewKey() {
         String key = frame.key;
         if (key == null) {
@@ -360,7 +345,6 @@ abstract class AbstractJsonSink implements CodedOutputStreamSink {
      * Called after a map entry value was handled. Entries written inline always end with the value (see MapEntryLite), so the entry
      * is then complete.
      */
-
     private void endEntryValue() {
         frame.entryValueWritten = true;
         if (frame.entryInline) {
@@ -371,7 +355,6 @@ abstract class AbstractJsonSink implements CodedOutputStreamSink {
     /**
      * Complete a map entry without value, which was written inline.
      */
-
     private void endInlineEntry() throws IOException {
         if (frame.entryInline) {
             writeMissingEntryValue();
@@ -551,7 +534,6 @@ abstract class AbstractJsonSink implements CodedOutputStreamSink {
     /**
      * Write a bytes value, or a string which is not decoded yet.
      */
-
     @Override
     public final void writeBytes(int fieldNumber, ByteString value) {
         if (skippedGroups > 0) {
@@ -673,7 +655,6 @@ abstract class AbstractJsonSink implements CodedOutputStreamSink {
     /**
      * Called for a length-delimited tag; the length follows.
      */
-
     private void startLengthDelimited(int fieldNumber) {
         frame.expectLength = true;
         if (isMapEntry()) {
@@ -686,7 +667,6 @@ abstract class AbstractJsonSink implements CodedOutputStreamSink {
     /**
      * Called for the length after a length-delimited tag; the content follows.
      */
-
     private void startContent(int length) throws IOException {
         frame.expectLength = false;
         FieldInfo field = frame.lengthDelimited;
@@ -702,7 +682,8 @@ abstract class AbstractJsonSink implements CodedOutputStreamSink {
             frame.packed = field;
             frame.packedRemaining = length;
         } else {
-            throw new IllegalStateException("Field " + field.descriptor.getFullName() + " written as a tag, a length and raw bytes");
+            throw new IllegalStateException(
+                    "Field " + field.descriptor.getFullName() + " written as a tag, a length and raw bytes");
         }
     }
 
@@ -726,7 +707,6 @@ abstract class AbstractJsonSink implements CodedOutputStreamSink {
     /**
      * Called when all fields of an inline message were written.
      */
-
     final void endInlineMessage() throws IOException {
         endMessage();
     }
@@ -736,7 +716,6 @@ abstract class AbstractJsonSink implements CodedOutputStreamSink {
      *
      * @param bytes the message in the binary format
      */
-
     final void writeInlineWellKnown(byte[] bytes) throws IOException {
         writeWellKnownValue(inlineWellKnownType, bytes);
     }
@@ -811,7 +790,6 @@ abstract class AbstractJsonSink implements CodedOutputStreamSink {
     /**
      * Called by writeBoolNoTag.
      */
-
     @Override
     public final void write(byte value) {
         if (skippedGroups > 0) {
@@ -891,9 +869,11 @@ abstract class AbstractJsonSink implements CodedOutputStreamSink {
     }
 
     // ---- raw bytes ----
-    // Not used by protobuf for fields: generated code and the reflection-based serialization (MessageReflection, FieldSet,
+    // Not used by protobuf for fields: generated code and the reflection-based serialization (MessageReflection,
+    // FieldSet,
     // UnknownFieldSet) write no field data through these methods, only user code does (e.g. via writeRawBytes or
-    // UnsafeByteOperations.unsafeWriteTo). Fail rather than drop the data silently. CodedOutputStreamConventions checks how
+    // UnsafeByteOperations.unsafeWriteTo). Fail rather than drop the data silently. CodedOutputStreamConventions checks
+    // how
     // protobuf writes fields when a writer is created.
 
     @Override
@@ -922,10 +902,12 @@ abstract class AbstractJsonSink implements CodedOutputStreamSink {
     }
 
     private static IllegalStateException unhandled(String method) {
-        return new IllegalStateException("Raw bytes written by CodedOutputStream." + method + " cannot be written as JSON");
+        return new IllegalStateException(
+                "Raw bytes written by CodedOutputStream." + method + " cannot be written as JSON");
     }
 
-    // ---- MessageSet extensions and unknown fields of MessageSets, which are skipped like other extensions and unknown fields ----
+    // ---- MessageSet extensions and unknown fields of MessageSets, which are skipped like other extensions and unknown
+    // fields ----
 
     @Override
     public final void writeMessageSetExtension(int fieldNumber, MessageLite value) {

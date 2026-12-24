@@ -7,7 +7,6 @@ import no.entur.protobuf.json.path.FilterType;
  * <br><br>
  * Ported from json-log-filter (Apache-2.0).
  */
-
 public class AnyPathFilter {
 
     public final String pathString;

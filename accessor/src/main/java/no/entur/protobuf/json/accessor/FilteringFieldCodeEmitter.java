@@ -1,14 +1,5 @@
 package no.entur.protobuf.json.accessor;
 
-import no.entur.protobuf.json.accessor.MessageAccessors.Field;
-import no.entur.protobuf.json.accessor.MessageAccessors.Kind;
-
-import java.lang.classfile.CodeBuilder;
-import java.lang.classfile.Label;
-import java.lang.classfile.TypeKind;
-import java.lang.constant.DynamicCallSiteDesc;
-import java.lang.constant.MethodTypeDesc;
-
 import static java.lang.constant.ConstantDescs.CD_String;
 import static java.lang.constant.ConstantDescs.CD_boolean;
 import static java.lang.constant.ConstantDescs.CD_int;
@@ -22,11 +13,18 @@ import static no.entur.protobuf.json.accessor.MessageWriterCode.CD_SerializableS
 import static no.entur.protobuf.json.accessor.MessageWriterCode.CD_Values;
 import static no.entur.protobuf.json.accessor.MessageWriterCode.desc;
 
+import java.lang.classfile.CodeBuilder;
+import java.lang.classfile.Label;
+import java.lang.classfile.TypeKind;
+import java.lang.constant.DynamicCallSiteDesc;
+import java.lang.constant.MethodTypeDesc;
+import no.entur.protobuf.json.accessor.MessageAccessors.Field;
+import no.entur.protobuf.json.accessor.MessageAccessors.Kind;
+
 /**
  * Emits the code for the fields of a filtering writer. The emitted code jumps to the stop label if writing stopped because of
  * max size.
  */
-
 final class FilteringFieldCodeEmitter extends FieldCodeEmitter {
 
     // slots of the parameters
@@ -43,7 +41,13 @@ final class FilteringFieldCodeEmitter extends FieldCodeEmitter {
     private int entryAction = NOT_ALLOCATED;
     private int key = NOT_ALLOCATED;
 
-    FilteringFieldCodeEmitter(MessageWriterCode writerCode, CodeBuilder code, int values, int message, int anonymize, int writer,
+    FilteringFieldCodeEmitter(
+            MessageWriterCode writerCode,
+            CodeBuilder code,
+            int values,
+            int message,
+            int anonymize,
+            int writer,
             Label stop) {
         super(writerCode, code, message);
         this.values = values;
@@ -60,7 +64,8 @@ final class FilteringFieldCodeEmitter extends FieldCodeEmitter {
         if (field.kind == Kind.MESSAGE || field.kind == Kind.WELL_KNOWN) {
             // anonymized messages keep their structure
             filterStructure(field, skip);
-            writeFilteredValue(field, () -> loadName(field), () -> loadNameSize(field), loadValue, () -> code.iload(action));
+            writeFilteredValue(
+                    field, () -> loadName(field), () -> loadNameSize(field), loadValue, () -> code.iload(action));
         } else {
             filterScalar(field, skip);
             writeFilteredValue(field, () -> loadName(field), () -> loadNameSize(field), loadValue, code::iconst_0);
@@ -80,9 +85,7 @@ final class FilteringFieldCodeEmitter extends FieldCodeEmitter {
         Label end = code.newLabel();
 
         loadCount(field);
-        code.istore(count)
-                .iload(count)
-                .ifeq(skip);
+        code.istore(count).iload(count).ifeq(skip);
 
         action = allocate(action, TypeKind.INT);
         Label stopInArray = code.newLabel();
@@ -94,10 +97,9 @@ final class FilteringFieldCodeEmitter extends FieldCodeEmitter {
                 .iload(index)
                 .iload(count)
                 .if_icmpge(end);
-        writeFilteredValue(field, code::aconst_null, code::iconst_0, () -> loadElement(field, index), () -> code.iload(action));
-        code.ifeq(stopInArray)
-                .iinc(index, 1)
-                .goto_(loop);
+        writeFilteredValue(
+                field, code::aconst_null, code::iconst_0, () -> loadElement(field, index), () -> code.iload(action));
+        code.ifeq(stopInArray).iinc(index, 1).goto_(loop);
         end("endArray", stopInArray, end);
         code.labelBinding(skip);
     }
@@ -127,9 +129,13 @@ final class FilteringFieldCodeEmitter extends FieldCodeEmitter {
         code.invokestatic(CD_Values, "keyName", MethodTypeDesc.of(CD_SerializableString, CD_String))
                 .astore(key);
         filterEntry(loop, stopInObject);
-        writeFilteredValue(field, () -> code.aload(key), this::loadKeySize, () -> loadEntryValue(field), () -> code.iload(entryAction));
-        code.ifeq(stopInObject)
-                .goto_(loop);
+        writeFilteredValue(
+                field,
+                () -> code.aload(key),
+                this::loadKeySize,
+                () -> loadEntryValue(field),
+                () -> code.iload(entryAction));
+        code.ifeq(stopInObject).goto_(loop);
         end("endObject", stopInObject, end);
         code.labelBinding(skip);
     }
@@ -139,7 +145,6 @@ final class FilteringFieldCodeEmitter extends FieldCodeEmitter {
     /**
      * Start the array or object of a repeated or map field. Jumps to stop if it was not started.
      */
-
     private void start(Field field, String method) {
         code.aload(values);
         loadName(field);
@@ -151,7 +156,6 @@ final class FilteringFieldCodeEmitter extends FieldCodeEmitter {
     /**
      * End an array or object, at the label for when writing stopped within it, and at the label for when it is complete.
      */
-
     private void end(String method, Label stopped, Label complete) {
         code.labelBinding(stopped)
                 .aload(values)
@@ -183,13 +187,15 @@ final class FilteringFieldCodeEmitter extends FieldCodeEmitter {
     /**
      * Filter a scalar field by path. Jumps to skip if the field was anonymized or pruned, and to stop if writing stopped.
      */
-
     private void filterScalar(Field field, Label skip) {
         Label write = code.newLabel();
         code.aload(values);
         loadFieldInfo(field);
         code.iload(anonymize)
-                .invokestatic(CD_Values, "filterScalar", MethodTypeDesc.of(CD_int, CD_FilteredJsonValues, CD_FieldInfo, CD_boolean))
+                .invokestatic(
+                        CD_Values,
+                        "filterScalar",
+                        MethodTypeDesc.of(CD_int, CD_FilteredJsonValues, CD_FieldInfo, CD_boolean))
                 .istore(action)
                 .iload(action)
                 .ifeq(write)
@@ -205,12 +211,14 @@ final class FilteringFieldCodeEmitter extends FieldCodeEmitter {
      * Otherwise the action is {@linkplain AccessorJsonValues#WRITE} or {@linkplain AccessorJsonValues#ANONYMIZE}, which is the
      * value of the anonymize parameter for the field's values.
      */
-
     private void filterStructure(Field field, Label skip) {
         code.aload(values);
         loadFieldInfo(field);
         code.iload(anonymize)
-                .invokestatic(CD_Values, "filterStructure", MethodTypeDesc.of(CD_int, CD_FilteredJsonValues, CD_FieldInfo, CD_boolean))
+                .invokestatic(
+                        CD_Values,
+                        "filterStructure",
+                        MethodTypeDesc.of(CD_int, CD_FilteredJsonValues, CD_FieldInfo, CD_boolean))
                 .istore(action)
                 .iload(action)
                 .loadConstant(AccessorJsonValues.DONE)
@@ -224,12 +232,14 @@ final class FilteringFieldCodeEmitter extends FieldCodeEmitter {
      * Filter the current map entry by path, like {@linkplain #filterStructure}. Jumps to next if the entry was pruned, and to
      * stopped if writing stopped.
      */
-
     private void filterEntry(Label next, Label stopped) {
         code.aload(values)
                 .aload(key)
                 .iload(action)
-                .invokestatic(CD_Values, "filterEntry", MethodTypeDesc.of(CD_int, CD_FilteredJsonValues, CD_SerializableString, CD_int))
+                .invokestatic(
+                        CD_Values,
+                        "filterEntry",
+                        MethodTypeDesc.of(CD_int, CD_FilteredJsonValues, CD_SerializableString, CD_int))
                 .istore(entryAction)
                 .iload(entryAction)
                 .loadConstant(AccessorJsonValues.DONE)
@@ -244,8 +254,8 @@ final class FilteringFieldCodeEmitter extends FieldCodeEmitter {
     /**
      * Write a filtered value: values, name, name size, value, anonymize (and writer). Leaves false on the stack if writing stopped.
      */
-
-    private void writeFilteredValue(Field field, Runnable loadName, Runnable loadNameSize, Runnable loadValue, Runnable loadAnonymize) {
+    private void writeFilteredValue(
+            Field field, Runnable loadName, Runnable loadNameSize, Runnable loadValue, Runnable loadAnonymize) {
         code.aload(values);
         loadName.run();
         loadNameSize.run();
@@ -254,29 +264,54 @@ final class FilteringFieldCodeEmitter extends FieldCodeEmitter {
                 loadValue.run();
                 loadAnonymize.run();
                 code.aload(writer)
-                        .invokedynamic(DynamicCallSiteDesc.of(BOOTSTRAP, "write", writerCode.writeType(desc(field.type))));
+                        .invokedynamic(
+                                DynamicCallSiteDesc.of(BOOTSTRAP, "write", writerCode.writeType(desc(field.type))));
             }
             case WELL_KNOWN -> {
                 loadValue.run();
                 loadAnonymize.run();
                 code.aload(writer)
-                        .invokestatic(CD_Values, AccessorJsonValues.getWriteMethodName(field.wellKnownType),
-                                MethodTypeDesc.of(CD_boolean, CD_FilteredJsonValues, CD_SerializableString, CD_int, desc(field.type),
-                                        CD_boolean, CD_FilteringWriter));
+                        .invokestatic(
+                                CD_Values,
+                                AccessorJsonValues.getWriteMethodName(field.wellKnownType),
+                                MethodTypeDesc.of(
+                                        CD_boolean,
+                                        CD_FilteredJsonValues,
+                                        CD_SerializableString,
+                                        CD_int,
+                                        desc(field.type),
+                                        CD_boolean,
+                                        CD_FilteringWriter));
             }
             case ENUM, CLOSED_ENUM -> {
                 writerCode.loadConstant(code, enumNames(field), CD_EnumNames);
                 loadValue.run();
                 loadAnonymize.run();
-                code.invokestatic(CD_Values, "writeEnum",
-                        MethodTypeDesc.of(CD_boolean, CD_FilteredJsonValues, CD_SerializableString, CD_int, CD_EnumNames, CD_int,
+                code.invokestatic(
+                        CD_Values,
+                        "writeEnum",
+                        MethodTypeDesc.of(
+                                CD_boolean,
+                                CD_FilteredJsonValues,
+                                CD_SerializableString,
+                                CD_int,
+                                CD_EnumNames,
+                                CD_int,
                                 CD_boolean));
             }
             default -> {
                 loadValue.run();
                 loadAnonymize.run();
-                code.invokestatic(CD_Values, scalarMethod(field.kind),
-                        MethodTypeDesc.of(CD_boolean, CD_FilteredJsonValues, CD_SerializableString, CD_int, valueDesc(field), CD_boolean));
+                code.invokestatic(
+                        CD_Values,
+                        scalarMethod(field.kind),
+                        MethodTypeDesc.of(
+                                CD_boolean,
+                                CD_FilteredJsonValues,
+                                CD_SerializableString,
+                                CD_int,
+                                valueDesc(field),
+                                CD_boolean));
             }
         }
     }

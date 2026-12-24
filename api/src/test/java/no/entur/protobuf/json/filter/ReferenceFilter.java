@@ -8,7 +8,6 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
@@ -50,11 +49,13 @@ import tools.jackson.core.json.JsonFactory;
  *     is always written.</li>
  * </ul>
  */
-
 public final class ReferenceFilter {
 
     public enum Kind {
-        START_OBJECT, END_OBJECT, START_ARRAY, END_ARRAY,
+        START_OBJECT,
+        END_OBJECT,
+        START_ARRAY,
+        END_ARRAY,
         /** a string value */
         STRING,
         /** any other value, written as is: numbers, booleans, null, and the anonymize and prune values */
@@ -68,14 +69,11 @@ public final class ReferenceFilter {
      * @param name  field name, or null if the token is not a field value
      * @param value value of a string or raw token
      */
-
-    public record Token(Kind kind, String name, String value) {
-    }
+    public record Token(Kind kind, String name, String value) {}
 
     /**
      * Writes tokens with a JSON generator, and measures the result in the unit of max size.
      */
-
     public interface Output {
 
         String write(List<Token> tokens);
@@ -84,7 +82,6 @@ public final class ReferenceFilter {
          * @param output written output
          * @return size, in characters or bytes
          */
-
         int size(String output);
     }
 
@@ -146,27 +143,23 @@ public final class ReferenceFilter {
      * @param message message
      * @return quoted and escaped message
      */
-
     public static String quote(String message) {
         return CHARS.write(List.of(new Token(Kind.STRING, null, message)));
     }
 
     // the parsed tree: ObjectValue, ArrayValue, String or RawValue
 
-    private record Field(String name, Object value) {
-    }
+    private record Field(String name, Object value) {}
 
-    private record ObjectValue(List<Field> fields) {
-    }
+    private record ObjectValue(List<Field> fields) {}
 
-    private record ArrayValue(List<Object> elements) {
-    }
+    private record ArrayValue(List<Object> elements) {}
 
-    private record RawValue(String raw) {
-    }
+    private record RawValue(String raw) {}
 
     private enum Type {
-        ANONYMIZE, PRUNE
+        ANONYMIZE,
+        PRUNE
     }
 
     // characters which are escaped as a backslash and a character, other control characters are escaped as 6 characters
@@ -196,9 +189,14 @@ public final class ReferenceFilter {
      * @param pruneRawJsonValue     prune value
      * @param truncateMessage       truncate message (not escaped)
      */
-
-    public ReferenceFilter(List<String> anonymizes, List<String> prunes, int maxStringLength, int maxSize,
-                           String anonymizeRawJsonValue, String pruneRawJsonValue, String truncateMessage) {
+    public ReferenceFilter(
+            List<String> anonymizes,
+            List<String> prunes,
+            int maxStringLength,
+            int maxSize,
+            String anonymizeRawJsonValue,
+            String pruneRawJsonValue,
+            String truncateMessage) {
         for (String expression : anonymizes) {
             add(expression, anonymizePaths, anonymizeAnyPaths);
         }
@@ -213,8 +211,14 @@ public final class ReferenceFilter {
     }
 
     public ReferenceFilter(List<String> anonymizes, List<String> prunes, int maxStringLength, int maxSize) {
-        this(anonymizes, prunes, maxStringLength, maxSize,
-                JsonFilter.DEFAULT_ANONYMIZE_RAW_JSON_VALUE, JsonFilter.DEFAULT_PRUNE_RAW_JSON_VALUE, JsonFilter.DEFAULT_TRUNCATE_MESSAGE);
+        this(
+                anonymizes,
+                prunes,
+                maxStringLength,
+                maxSize,
+                JsonFilter.DEFAULT_ANONYMIZE_RAW_JSON_VALUE,
+                JsonFilter.DEFAULT_PRUNE_RAW_JSON_VALUE,
+                JsonFilter.DEFAULT_TRUNCATE_MESSAGE);
     }
 
     private static void add(String expression, List<String[]> paths, Set<String> anyPaths) {
@@ -234,7 +238,6 @@ public final class ReferenceFilter {
      * @param output output, for measuring tokens
      * @return the filtered document, written to the output
      */
-
     public String process(String json, Output output) {
         return process(json, output, Set.of());
     }
@@ -247,7 +250,6 @@ public final class ReferenceFilter {
      * @param untruncated locations of strings which are not text, and so are never truncated
      * @return the filtered document, written to the output
      */
-
     public String process(String json, Output output, Set<List<Object>> untruncated) {
         return process(json, output, untruncated, Set.of());
     }
@@ -261,7 +263,6 @@ public final class ReferenceFilter {
      * @param unresolved  locations of unresolved google.protobuf.Any objects, whose payload can not be filtered by paths
      * @return the filtered document, written to the output
      */
-
     public String process(String json, Output output, Set<List<Object>> untruncated, Set<List<Object>> unresolved) {
         return output.write(filter(json, output, untruncated, unresolved));
     }
@@ -274,7 +275,6 @@ public final class ReferenceFilter {
      * @param untruncated locations of strings which are not text, and so are never truncated
      * @return the tokens of the filtered document
      */
-
     public List<Token> filter(String json, Output output, Set<List<Object>> untruncated) {
         return filter(json, output, untruncated, Set.of());
     }
@@ -288,7 +288,6 @@ public final class ReferenceFilter {
      * @param unresolved  locations of unresolved google.protobuf.Any objects, whose payload can not be filtered by paths
      * @return the tokens of the filtered document
      */
-
     public List<Token> filter(String json, Output output, Set<List<Object>> untruncated, Set<List<Object>> unresolved) {
         List<Token> tokens = tokens(json, untruncated, unresolved);
         if (maxSize == -1) {
@@ -305,7 +304,6 @@ public final class ReferenceFilter {
      * @param untruncated locations of strings which are not text, and so are never truncated
      * @return true if truncated
      */
-
     public boolean truncates(String json, Output output, Set<List<Object>> untruncated) {
         return truncates(json, output, untruncated, Set.of());
     }
@@ -319,7 +317,6 @@ public final class ReferenceFilter {
      * @param unresolved  locations of unresolved google.protobuf.Any objects, whose payload can not be filtered by paths
      * @return true if truncated
      */
-
     public boolean truncates(String json, Output output, Set<List<Object>> untruncated, Set<List<Object>> unresolved) {
         if (maxSize == -1) {
             return false;
@@ -372,8 +369,12 @@ public final class ReferenceFilter {
 
     // paths and max string length
 
-    private Object filter(Object value, List<String> path, List<Object> location, Set<List<Object>> untruncated,
-                          Set<List<Object>> unresolved) {
+    private Object filter(
+            Object value,
+            List<String> path,
+            List<Object> location,
+            Set<List<Object>> untruncated,
+            Set<List<Object>> unresolved) {
         if (value instanceof ObjectValue object) {
             return filterObject(object, path, location, untruncated, unresolved);
         }
@@ -391,8 +392,12 @@ public final class ReferenceFilter {
         return value;
     }
 
-    private ObjectValue filterObject(ObjectValue object, List<String> path, List<Object> location, Set<List<Object>> untruncated,
-                                     Set<List<Object>> unresolved) {
+    private ObjectValue filterObject(
+            ObjectValue object,
+            List<String> path,
+            List<Object> location,
+            Set<List<Object>> untruncated,
+            Set<List<Object>> unresolved) {
         // the payload of an unresolved Any is filtered if a path could have matched within it
         Type payloadType = null;
         if (unresolved.contains(location)) {
@@ -452,7 +457,6 @@ public final class ReferenceFilter {
      * The type of the paths which could have matched within the payload of an unresolved Any at the given path, had it been
      * resolved: then its fields would have been in the object, next to {@code @type}.
      */
-
     private Type matchWithin(List<String> path) {
         Type type = null;
         if (!pruneAnyPaths.isEmpty()) {
@@ -474,7 +478,6 @@ public final class ReferenceFilter {
      * the way, as that filters the whole value, or null if the path does not go on into the payload. A wildcard is followed
      * with a name which no other path names, as that is matched by the fewest paths.
      */
-
     private Type matchWithin(String[] expression, List<String> path) {
         int level = path.size();
         if (expression.length <= level || !matches(Arrays.copyOf(expression, level), path)) {
@@ -609,7 +612,6 @@ public final class ReferenceFilter {
     /**
      * Keeps the tokens which fit within the max size.
      */
-
     private static final class SizeLimiter {
 
         private final int maxSize;
@@ -618,6 +620,7 @@ public final class ReferenceFilter {
         private final List<Token> result = new ArrayList<>();
         /** the open objects and arrays, and whether they have elements yet */
         private final List<Boolean> open = new ArrayList<>();
+
         private long written = 0;
         private boolean stopped = false;
         /** depth within objects and arrays which are not written */
@@ -682,7 +685,6 @@ public final class ReferenceFilter {
          * @param reserve   size to reserve, in addition to the closing brackets of the open objects and arrays
          * @return true if added
          */
-
         private boolean addElement(Token token, int valueSize, int reserve) {
             if (stopped) {
                 return false;

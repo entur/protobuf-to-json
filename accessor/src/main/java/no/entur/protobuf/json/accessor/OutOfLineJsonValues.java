@@ -19,7 +19,6 @@ import java.lang.reflect.Modifier;
  * and are padded with no-op instructions to more than the size of methods the JIT inlines ({@code -XX:FreqInlineSize},
  * 325 bytes by default; with a larger value they are inlined again).
  */
-
 final class OutOfLineJsonValues {
 
     static final String NAME = AccessorJsonValues.class.getPackageName() + ".OutOfLineAccessorJsonValues";
@@ -30,8 +29,7 @@ final class OutOfLineJsonValues {
     /** the defined class */
     static final Class<?> CLASS = define();
 
-    private OutOfLineJsonValues() {
-    }
+    private OutOfLineJsonValues() {}
 
     private static Class<?> define() {
         ClassDesc self = ClassDesc.of(NAME);

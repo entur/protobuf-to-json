@@ -3,6 +3,8 @@ package no.entur.protobuf.json.stream;
 import com.google.protobuf.Message;
 import com.google.protobuf.MessageOrBuilder;
 import com.google.protobuf.util.JsonFormat;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import no.entur.protobuf.json.AbstractProtobufJsonWriterBuilder;
 import no.entur.protobuf.json.ProtobufJsonWriter;
 import no.entur.protobuf.json.UnresolvedAny;
@@ -12,9 +14,6 @@ import no.entur.protobuf.json.plan.MessagePlan.Plans;
 import no.entur.protobuf.json.plan.ProtobufJsonWriterSupport;
 import no.entur.protobuf.json.transcode.TranscodingProtobufJsonWriter;
 import tools.jackson.core.JsonGenerator;
-
-import java.io.IOException;
-import java.io.UncheckedIOException;
 
 /**
  * {@linkplain ProtobufJsonWriter} which lets a message's generated serialization code write JSON directly, via a
@@ -33,7 +32,6 @@ import java.io.UncheckedIOException;
  * Use the {@linkplain #newBuilder() builder} for filtering (anonymize and prune paths, max string length and max size);
  * see {@linkplain FilteringCodedOutputStreamProtobufJsonWriter}.
  */
-
 public class CodedOutputStreamProtobufJsonWriter implements ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> {
 
     public static Builder newBuilder() {
@@ -48,7 +46,6 @@ public class CodedOutputStreamProtobufJsonWriter implements ProtobufJsonWriter<M
          * @param typeRegistry types for resolving google.protobuf.Any
          * @return this builder
          */
-
         public Builder withTypeRegistry(JsonFormat.TypeRegistry typeRegistry) {
             this.typeRegistry = typeRegistry;
             return this;
@@ -57,7 +54,6 @@ public class CodedOutputStreamProtobufJsonWriter implements ProtobufJsonWriter<M
         /**
          * @return a filtering writer if any filter option is set, otherwise a plain writer
          */
-
         public ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> build() {
             JsonFilter filter = buildFilter();
             if (filter != null) {
@@ -84,8 +80,8 @@ public class CodedOutputStreamProtobufJsonWriter implements ProtobufJsonWriter<M
      * @param unresolvedAny how to write google.protobuf.Any values of types which are not in the registry
      * @param streaming     false to delegate to the transcoding writer
      */
-
-    CodedOutputStreamProtobufJsonWriter(JsonFormat.TypeRegistry typeRegistry, UnresolvedAny unresolvedAny, boolean streaming) {
+    CodedOutputStreamProtobufJsonWriter(
+            JsonFormat.TypeRegistry typeRegistry, UnresolvedAny unresolvedAny, boolean streaming) {
         this.transcoder = new TranscodingProtobufJsonWriter(plans, typeRegistry, unresolvedAny);
         this.streaming = streaming;
     }

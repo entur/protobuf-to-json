@@ -3,6 +3,14 @@ package no.entur.protobuf.json.benchmark;
 import com.google.protobuf.Message;
 import com.google.protobuf.MessageOrBuilder;
 import com.google.protobuf.util.JsonFormat;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.Random;
+import java.util.TreeMap;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 import no.entur.protobuf.json.ProtobufJsonWriter;
 import no.entur.protobuf.json.accessor.AccessorProtobufJsonWriter;
 import no.entur.protobuf.json.stream.CodedOutputStreamProtobufJsonWriter;
@@ -24,15 +32,6 @@ import org.openjdk.jmh.annotations.Warmup;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.json.JsonFactory;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.util.Map;
-import java.util.Random;
-import java.util.TreeMap;
-import java.util.concurrent.TimeUnit;
-import java.util.regex.Pattern;
-
 /**
  * Whether writing JSON slows down regular binary serialization of the same message types in the same JVM. The stream writer
  * runs the generated serialization code with its own CodedOutputStream, so the JIT sees one more CodedOutputStream type in that
@@ -43,7 +42,6 @@ import java.util.regex.Pattern;
  * The setup writes the message as JSON (if a JSON writer is used) as often as it serializes it to binary, like an application
  * which logs every message it sends.
  */
-
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
@@ -57,14 +55,12 @@ public class BinarySerializationBenchmark {
      * code (regular expressions, formatting and a TreeMap), for reference: binary serialization of the large payload is compiled
      * less well when the JVM does anything else.
      */
-
     @Param({"none", "unrelated", "stream", "transcode", "accessor", "curioswitch"})
     public String json;
 
     /**
      * How the message is serialized to binary: toByteArray, or writeTo an output stream (like gRPC).
      */
-
     @Param({"toByteArray", "writeTo"})
     public String binary;
 
@@ -87,9 +83,18 @@ public class BinarySerializationBenchmark {
             case "stream", "transcode", "accessor" -> {
                 JsonFormat.TypeRegistry typeRegistry = RandomMessages.createTypeRegistry();
                 ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer = switch (json) {
-                    case "stream" -> CodedOutputStreamProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry).build();
-                    case "transcode" -> TranscodingProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry).build();
-                    default -> AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry).build();
+                    case "stream" ->
+                        CodedOutputStreamProtobufJsonWriter.newBuilder()
+                                .withTypeRegistry(typeRegistry)
+                                .build();
+                    case "transcode" ->
+                        TranscodingProtobufJsonWriter.newBuilder()
+                                .withTypeRegistry(typeRegistry)
+                                .build();
+                    default ->
+                        AccessorProtobufJsonWriter.newBuilder()
+                                .withTypeRegistry(typeRegistry)
+                                .build();
                 };
                 yield () -> {
                     jsonOutput.reset();

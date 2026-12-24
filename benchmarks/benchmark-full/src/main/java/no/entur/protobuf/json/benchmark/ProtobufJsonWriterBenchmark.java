@@ -2,6 +2,9 @@ package no.entur.protobuf.json.benchmark;
 
 import com.google.protobuf.Message;
 import com.google.protobuf.MessageOrBuilder;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 import no.entur.protobuf.json.ProtobufJsonWriter;
 import no.entur.protobuf.json.accessor.AccessorProtobufJsonWriter;
 import no.entur.protobuf.json.jsonformat.JsonFormatProtobufJsonWriter;
@@ -25,16 +28,11 @@ import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.json.JsonFactory;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.util.concurrent.TimeUnit;
-
 /**
  * Compare JsonFormat and other libraries with the transcoding, stream and accessor writers, without filtering:
  * {@linkplain HubSpotJacksonDatatypeProtobuf} and {@linkplain CurioswitchProtobufJackson} (Jackson 2). All write the payloads like
  * JsonFormat does. Each benchmark writes a message as UTF-8 JSON to an output stream, via a JSON generator like a JSON log encoder does.
  */
-
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
@@ -55,8 +53,8 @@ public class ProtobufJsonWriterBenchmark {
 
     @State(Scope.Benchmark)
     public static class JsonFormatState {
-        final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer
-                = JsonFormatProtobufJsonWriter.create(RandomMessages.createTypeRegistry());
+        final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer =
+                JsonFormatProtobufJsonWriter.create(RandomMessages.createTypeRegistry());
     }
 
     @State(Scope.Benchmark)
@@ -68,9 +66,10 @@ public class ProtobufJsonWriterBenchmark {
 
     @State(Scope.Benchmark)
     public static class StreamState {
-        final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer = CodedOutputStreamProtobufJsonWriter.newBuilder()
-                .withTypeRegistry(RandomMessages.createTypeRegistry())
-                .build();
+        final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer =
+                CodedOutputStreamProtobufJsonWriter.newBuilder()
+                        .withTypeRegistry(RandomMessages.createTypeRegistry())
+                        .build();
     }
 
     @State(Scope.Benchmark)
@@ -104,7 +103,6 @@ public class ProtobufJsonWriterBenchmark {
      * @param message message
      * @throws IOException if the message could not be written
      */
-
     static void serializeToBinary(Message message) throws IOException {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         // fewer times for larger messages, which make more calls each time

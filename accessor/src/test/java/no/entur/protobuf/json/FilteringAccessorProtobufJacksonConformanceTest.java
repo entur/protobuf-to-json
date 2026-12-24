@@ -1,16 +1,15 @@
 package no.entur.protobuf.json;
 
+import static com.google.common.truth.Truth.assertThat;
+
 import com.google.protobuf.MessageOrBuilder;
 import no.entur.protobuf.json.accessor.AccessorProtobufJsonWriter;
 import no.entur.protobuf.json.accessor.FilteringAccessorProtobufJsonWriter;
 import tools.jackson.core.JsonGenerator;
 
-import static com.google.common.truth.Truth.assertThat;
-
 /**
  * The filtering writer, with filters which do not change anything.
  */
-
 public class FilteringAccessorProtobufJacksonConformanceTest extends AbstractProtobufJacksonConformanceTest {
 
     @Override

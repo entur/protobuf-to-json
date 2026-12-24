@@ -18,7 +18,6 @@ public class PathItemFactoryTest {
     /**
      * Follow a path from the root item, one level per name.
      */
-
     private static PathItem walk(PathItem root, String... names) {
         PathItem item = root;
         for (int i = 0; i < names.length; i++) {
@@ -107,7 +106,8 @@ public class PathItemFactoryTest {
 
     @Test
     public void constrainFromNameNextToWildcard() {
-        PathItem root = create(new String[] {"$.a.*.c", "$.a.*.d", "$.a.1.e"}, FilterType.ANON, FilterType.ANON, FilterType.PRUNE);
+        PathItem root = create(
+                new String[] {"$.a.*.c", "$.a.*.d", "$.a.1.e"}, FilterType.ANON, FilterType.ANON, FilterType.PRUNE);
         PathItem pruned = walk(root, "a", "1", "e");
         assertThat(pruned.getType()).isEqualTo(FilterType.PRUNE);
         assertThat(pruned.constrain(2)).isSameInstanceAs(root.matchPath(1, "a"));

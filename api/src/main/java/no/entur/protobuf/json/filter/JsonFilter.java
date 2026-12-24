@@ -2,14 +2,12 @@ package no.entur.protobuf.json.filter;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-
 import no.entur.protobuf.json.path.PathFilter;
 
 /**
  * Compiled filter options. Immutable, so it can be shared between threads; use {@linkplain #newContext(boolean)}
  * for the state of a single write.
  */
-
 public final class JsonFilter {
 
     public static final String DEFAULT_ANONYMIZE_RAW_JSON_VALUE = "\"*\"";
@@ -51,9 +49,14 @@ public final class JsonFilter {
      * @param pruneRawJsonValue     raw JSON value for pruned values
      * @param truncateMessage       truncate message (not escaped)
      */
-
-    public JsonFilter(int maxStringLength, int maxSize, List<String> anonymizes, List<String> prunes,
-                      String anonymizeRawJsonValue, String pruneRawJsonValue, String truncateMessage) {
+    public JsonFilter(
+            int maxStringLength,
+            int maxSize,
+            List<String> anonymizes,
+            List<String> prunes,
+            String anonymizeRawJsonValue,
+            String pruneRawJsonValue,
+            String truncateMessage) {
         if (maxStringLength < -1 || maxStringLength > MAX_STRING_LENGTH) {
             throw new IllegalArgumentException(
                     "Expected -1 or a max string length from 0 to " + MAX_STRING_LENGTH + ", got " + maxStringLength);
@@ -107,7 +110,6 @@ public final class JsonFilter {
      * @param utf8 true if writing UTF-8 bytes, false if writing characters
      * @return new context
      */
-
     public FilterContext newContext(boolean utf8) {
         return new FilterContext(this, utf8, false);
     }
@@ -119,7 +121,6 @@ public final class JsonFilter {
      * @param escapeSurrogates true if the generator escapes surrogates when writing strings as UTF-8, like Jackson 2 does by default
      * @return new context
      */
-
     public FilterContext newContext(boolean utf8, boolean escapeSurrogates) {
         return new FilterContext(this, utf8, escapeSurrogates);
     }
@@ -129,7 +130,6 @@ public final class JsonFilter {
      *
      * @return max string length, very large if there is no limit
      */
-
     public int getMaxStringLength() {
         return maxStringLength;
     }
@@ -151,7 +151,6 @@ public final class JsonFilter {
      *
      * @return compiled paths, or null if there are no anonymize or prune paths
      */
-
     public PathFilter getPathFilter() {
         return pathFilter;
     }
@@ -187,7 +186,6 @@ public final class JsonFilter {
      *
      * @return message
      */
-
     public String getTruncateMessage() {
         return truncateMessage;
     }
@@ -205,7 +203,6 @@ public final class JsonFilter {
      *
      * @return length in characters
      */
-
     public int getTruncateMessageLength() {
         return truncateMessageLength;
     }
@@ -216,7 +213,6 @@ public final class JsonFilter {
      * @param utf8 true if writing UTF-8 bytes, false if characters
      * @return size
      */
-
     public int getTruncateMessageSize(boolean utf8) {
         if (utf8) {
             return truncateUtf8Size;

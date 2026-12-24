@@ -20,7 +20,6 @@ import no.entur.protobuf.json.path.PathMatcher;
  * reserves room for its closing bracket, and writing stops at the first token which does not fit. The writers then close the open
  * objects and arrays, which always fit. A scalar root value, and the root object or array, are always written.
  */
-
 public final class FilterContext {
 
     private final JsonFilter filter;
@@ -71,7 +70,6 @@ public final class FilterContext {
      *
      * @return true if surrogates are escaped
      */
-
     public boolean isEscapeSurrogates() {
         return escapeSurrogates;
     }
@@ -81,7 +79,6 @@ public final class FilterContext {
      *
      * @return true if max size applies
      */
-
     public boolean isSizing() {
         return sizing;
     }
@@ -91,7 +88,6 @@ public final class FilterContext {
      *
      * @return true if stopped
      */
-
     public boolean isStopped() {
         return stopped;
     }
@@ -101,7 +97,6 @@ public final class FilterContext {
      *
      * @return size in characters or bytes
      */
-
     public long getWritten() {
         return written;
     }
@@ -112,7 +107,6 @@ public final class FilterContext {
      * @param name field name
      * @return {@linkplain FilterType#PRUNE}, {@linkplain FilterType#ANON}, or null if no path matched
      */
-
     public FilterType matchName(String name) {
         if (pathMatcher == null) {
             return null;
@@ -131,7 +125,6 @@ public final class FilterContext {
      * @return {@linkplain FilterType#PRUNE} if such a path prunes, otherwise {@linkplain FilterType#ANON} if such a path
      * anonymizes, or null if no path could reach into the value
      */
-
     public FilterType matchOpaque(String... fieldNames) {
         if (pathMatcher == null) {
             return null;
@@ -149,7 +142,6 @@ public final class FilterContext {
      * @param nameSize size of the field name and colon, or 0
      * @return true if the object should be written, false if writing stopped
      */
-
     public boolean startObject(int nameSize) {
         if (sizing && !start(nameSize)) {
             return false;
@@ -164,7 +156,6 @@ public final class FilterContext {
      * @param nameSize size of the field name and colon, or 0
      * @return true if the array should be written, false if writing stopped
      */
-
     public boolean startArray(int nameSize) {
         return !sizing || start(nameSize);
     }
@@ -196,7 +187,6 @@ public final class FilterContext {
     /**
      * Size of the comma before the next element of the open object or array.
      */
-
     private int separatorSize() {
         if (elements[depth - 1]) {
             return 1;
@@ -240,7 +230,6 @@ public final class FilterContext {
      * @param valueSize size of the value
      * @return true if the value should be written, false if writing stopped
      */
-
     public boolean scalar(int nameSize, long valueSize) {
         if (!sizing) {
             return true;
@@ -271,7 +260,6 @@ public final class FilterContext {
      * @param name field name
      * @return size of the name and the colon
      */
-
     public int getNameSize(CharSequence name) {
         return JsonOutputSize.getNameSize(name, utf8, escapeSurrogates);
     }
@@ -282,7 +270,6 @@ public final class FilterContext {
      * @param value string
      * @return size
      */
-
     public int getQuotedSize(CharSequence value) {
         return JsonOutputSize.getQuotedSize(value, utf8, escapeSurrogates);
     }
@@ -307,7 +294,6 @@ public final class FilterContext {
      * @param removed number of characters removed
      * @return size
      */
-
     public int getTruncatedSize(CharSequence value, int keep, int removed) {
         return JsonOutputSize.getQuotedSize(value, 0, keep, utf8, escapeSurrogates)
                 + filter.getTruncateMessageSize(utf8)
@@ -323,7 +309,6 @@ public final class FilterContext {
      * @param removed   number of characters removed
      * @return size
      */
-
     public int getTruncatedUtf8Size(byte[] bytes, int offset, int keepBytes, int removed) {
         return JsonOutputSize.getQuotedUtf8Size(bytes, offset, keepBytes, utf8)
                 + filter.getTruncateMessageSize(utf8)

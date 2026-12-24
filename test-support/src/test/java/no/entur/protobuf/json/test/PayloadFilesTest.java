@@ -1,10 +1,9 @@
 package no.entur.protobuf.json.test;
 
+import static com.google.common.truth.Truth.assertThat;
+
 import com.google.protobuf.Message;
 import com.google.protobuf.util.JsonFormat;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -13,8 +12,8 @@ import java.util.Base64;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-
-import static com.google.common.truth.Truth.assertThat;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 public class PayloadFilesTest {
 
@@ -25,7 +24,8 @@ public class PayloadFilesTest {
     @Test
     public void payloadsAreTheSameEveryTime() {
         for (String name : BenchmarkPayloads.NAMES) {
-            assertThat(BenchmarkPayloads.create(name).toByteArray()).isEqualTo(BenchmarkPayloads.create(name).toByteArray());
+            assertThat(BenchmarkPayloads.create(name).toByteArray())
+                    .isEqualTo(BenchmarkPayloads.create(name).toByteArray());
         }
     }
 
@@ -49,7 +49,8 @@ public class PayloadFilesTest {
         PayloadFiles.write(directory);
 
         assertThat(readLines(directory, PayloadFiles.RANDOM_MESSAGES_FILE)).hasSize(PayloadFiles.RANDOM_MESSAGES);
-        assertThat(readLines(directory, PayloadFiles.FILTER_MESSAGES_FILE)).hasSize(3 + FilterTestMessages.create().size() + 10);
+        assertThat(readLines(directory, PayloadFiles.FILTER_MESSAGES_FILE))
+                .hasSize(3 + FilterTestMessages.create().size() + 10);
     }
 
     @Test

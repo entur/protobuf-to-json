@@ -1,21 +1,5 @@
 package no.entur.protobuf.json.accessor;
 
-import no.entur.protobuf.json.accessor.MessageAccessors.Field;
-import no.entur.protobuf.json.accessor.MessageAccessors.Kind;
-import no.entur.protobuf.json.plan.MessagePlan.EnumNames;
-
-import java.lang.classfile.CodeBuilder;
-import java.lang.classfile.Label;
-import java.lang.classfile.TypeKind;
-import java.lang.constant.ClassDesc;
-import java.lang.constant.ConstantDescs;
-import java.lang.constant.MethodTypeDesc;
-import java.lang.reflect.Method;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-
 import static java.lang.constant.ConstantDescs.CD_Object;
 import static java.lang.constant.ConstantDescs.CD_String;
 import static java.lang.constant.ConstantDescs.CD_boolean;
@@ -31,11 +15,25 @@ import static no.entur.protobuf.json.accessor.MessageWriterCode.CD_Values;
 import static no.entur.protobuf.json.accessor.MessageWriterCode.desc;
 import static no.entur.protobuf.json.accessor.MessageWriterCode.descs;
 
+import java.lang.classfile.CodeBuilder;
+import java.lang.classfile.Label;
+import java.lang.classfile.TypeKind;
+import java.lang.constant.ClassDesc;
+import java.lang.constant.ConstantDescs;
+import java.lang.constant.MethodTypeDesc;
+import java.lang.reflect.Method;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import no.entur.protobuf.json.accessor.MessageAccessors.Field;
+import no.entur.protobuf.json.accessor.MessageAccessors.Kind;
+import no.entur.protobuf.json.plan.MessagePlan.EnumNames;
+
 /**
  * Emits the code for fields, within one method: reading the fields from the message is the same for all writers, while
  * writing them is different for the unfiltered and the filtering writers.
  */
-
 abstract class FieldCodeEmitter {
 
     /** a local variable which is not allocated yet */
@@ -56,7 +54,6 @@ abstract class FieldCodeEmitter {
      * @param code       the code of the method
      * @param message    slot of the message
      */
-
     FieldCodeEmitter(MessageWriterCode writerCode, CodeBuilder code, int message) {
         this.writerCode = writerCode;
         this.code = code;
@@ -83,13 +80,11 @@ abstract class FieldCodeEmitter {
      * @param loadValue loads the value
      * @param skip      bound after the field
      */
-
     abstract void emitSingularValue(Field field, Runnable loadValue, Label skip);
 
     /**
      * @return the slot, or a new slot if it is not allocated yet
      */
-
     final int allocate(int slot, TypeKind kind) {
         if (slot != NOT_ALLOCATED) {
             return slot;
@@ -137,24 +132,36 @@ abstract class FieldCodeEmitter {
     /**
      * Jump to skip if the value in the slot is the default value.
      */
-
     private void skipDefault(Field field, TypeKind kind, int slot, Label skip) {
         code.loadLocal(kind, slot);
         switch (field.kind) {
             case INT32, UINT32, BOOL, ENUM -> code.ifeq(skip);
             case INT64, UINT64 -> code.lconst_0().lcmp().ifeq(skip);
-            case FLOAT -> code
-                    .invokestatic(desc(Float.class), "floatToRawIntBits", MethodTypeDesc.of(CD_int, ConstantDescs.CD_float))
-                    .ifeq(skip);
-            case DOUBLE -> code
-                    .invokestatic(desc(Double.class), "doubleToRawLongBits", MethodTypeDesc.of(CD_long, ConstantDescs.CD_double))
-                    .lconst_0()
-                    .lcmp()
-                    .ifeq(skip);
-            case STRING -> code.invokevirtual(CD_String, "isEmpty", MethodTypeDesc.of(CD_boolean)).ifne(skip);
-            case BYTES -> code.invokevirtual(CD_ByteString, "isEmpty", MethodTypeDesc.of(CD_boolean)).ifne(skip);
-            case CLOSED_ENUM -> code.loadConstant(field.info.getDefaultEnumNumber()).if_icmpeq(skip);
-            default -> throw new IllegalStateException("Unexpected field without presence " + field.info.descriptor.getFullName());
+            case FLOAT ->
+                code.invokestatic(
+                                desc(Float.class),
+                                "floatToRawIntBits",
+                                MethodTypeDesc.of(CD_int, ConstantDescs.CD_float))
+                        .ifeq(skip);
+            case DOUBLE ->
+                code.invokestatic(
+                                desc(Double.class),
+                                "doubleToRawLongBits",
+                                MethodTypeDesc.of(CD_long, ConstantDescs.CD_double))
+                        .lconst_0()
+                        .lcmp()
+                        .ifeq(skip);
+            case STRING ->
+                code.invokevirtual(CD_String, "isEmpty", MethodTypeDesc.of(CD_boolean))
+                        .ifne(skip);
+            case BYTES ->
+                code.invokevirtual(CD_ByteString, "isEmpty", MethodTypeDesc.of(CD_boolean))
+                        .ifne(skip);
+            case CLOSED_ENUM ->
+                code.loadConstant(field.info.getDefaultEnumNumber()).if_icmpeq(skip);
+            default ->
+                throw new IllegalStateException(
+                        "Unexpected field without presence " + field.info.descriptor.getFullName());
         }
     }
 
@@ -163,7 +170,6 @@ abstract class FieldCodeEmitter {
     /**
      * Load the number of elements or entries of a repeated or map field.
      */
-
     final void loadCount(Field field) {
         code.aload(message);
         invoke(field.count);
@@ -172,7 +178,6 @@ abstract class FieldCodeEmitter {
     /**
      * Load an element of a repeated field.
      */
-
     final void loadElement(Field field, int index) {
         code.aload(message).iload(index);
         invoke(field.get);
@@ -182,7 +187,6 @@ abstract class FieldCodeEmitter {
     /**
      * Allocate the locals for iterating over the entries of a map.
      */
-
     final void allocateEntryLocals() {
         iterator = allocate(iterator, TypeKind.REFERENCE);
         entry = allocate(entry, TypeKind.REFERENCE);
@@ -192,7 +196,6 @@ abstract class FieldCodeEmitter {
      * Start iterating over the entries of a map; at the loop label, jump to the end label when done, otherwise store the
      * next entry.
      */
-
     final void startIteration(Field field, Label loop, Label end) {
         code.aload(message);
         invoke(field.get);
@@ -212,7 +215,6 @@ abstract class FieldCodeEmitter {
     /**
      * Load the key of the current entry, as a string.
      */
-
     final void loadKey(Field field) {
         String method = switch (field.keyKind) {
             case STRING -> "keyString";
@@ -231,7 +233,6 @@ abstract class FieldCodeEmitter {
     /**
      * Load the value of the current entry.
      */
-
     final void loadEntryValue(Field field) {
         code.aload(entry).invokeinterface(CD_Entry, "getValue", MethodTypeDesc.of(CD_Object));
         unbox(field);
@@ -241,7 +242,6 @@ abstract class FieldCodeEmitter {
     /**
      * Unbox a map value.
      */
-
     private void unbox(Field field) {
         switch (field.kind) {
             case INT32, UINT32, ENUM -> unbox(Integer.class, "intValue", CD_int);
@@ -267,7 +267,6 @@ abstract class FieldCodeEmitter {
     /**
      * Convert a closed enum constant to its number.
      */
-
     private void toEnumNumber(Field field) {
         if (field.kind == Kind.CLOSED_ENUM) {
             code.invokevirtual(desc(field.type), "getNumber", MethodTypeDesc.of(CD_int));
@@ -304,7 +303,6 @@ abstract class FieldCodeEmitter {
     /**
      * @return type of a value as passed to the write methods; enums as their number
      */
-
     static ClassDesc valueDesc(Field field) {
         return switch (field.kind) {
             case ENUM, CLOSED_ENUM -> CD_int;

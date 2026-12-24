@@ -8,12 +8,15 @@ import org.junit.jupiter.api.Test;
 /**
  * Unsupported syntax, which would silently never match, is rejected. Ported from json-log-filter.
  */
-
 public class PathExpressionsTest {
 
     private static void assertRejected(String expression) {
-        assertThrows(IllegalArgumentException.class, () -> PathExpressions.validateAnonymizeExpression(expression), expression);
-        assertThrows(IllegalArgumentException.class, () -> PathExpressions.validatePruneExpression(expression), expression);
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> PathExpressions.validateAnonymizeExpression(expression),
+                expression);
+        assertThrows(
+                IllegalArgumentException.class, () -> PathExpressions.validatePruneExpression(expression), expression);
     }
 
     private static void assertAccepted(String expression) {

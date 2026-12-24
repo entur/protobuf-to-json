@@ -1,13 +1,5 @@
 package no.entur.protobuf.json.accessor;
 
-import no.entur.protobuf.json.accessor.MessageAccessors.Field;
-
-import java.lang.classfile.CodeBuilder;
-import java.lang.classfile.Label;
-import java.lang.classfile.TypeKind;
-import java.lang.constant.DynamicCallSiteDesc;
-import java.lang.constant.MethodTypeDesc;
-
 import static java.lang.constant.ConstantDescs.CD_String;
 import static java.lang.constant.ConstantDescs.CD_int;
 import static java.lang.constant.ConstantDescs.CD_void;
@@ -19,10 +11,16 @@ import static no.entur.protobuf.json.accessor.MessageWriterCode.CD_Values;
 import static no.entur.protobuf.json.accessor.MessageWriterCode.CD_Writer;
 import static no.entur.protobuf.json.accessor.MessageWriterCode.desc;
 
+import java.lang.classfile.CodeBuilder;
+import java.lang.classfile.Label;
+import java.lang.classfile.TypeKind;
+import java.lang.constant.DynamicCallSiteDesc;
+import java.lang.constant.MethodTypeDesc;
+import no.entur.protobuf.json.accessor.MessageAccessors.Field;
+
 /**
  * Emits the code for the fields of an unfiltered writer.
  */
-
 final class UnfilteredFieldCodeEmitter extends FieldCodeEmitter {
 
     // slots of the parameters
@@ -54,10 +52,7 @@ final class UnfilteredFieldCodeEmitter extends FieldCodeEmitter {
         Label end = code.newLabel();
 
         loadCount(field);
-        code.istore(count)
-                .iload(count)
-                .ifeq(skip)
-                .aload(generator);
+        code.istore(count).iload(count).ifeq(skip).aload(generator);
         loadName(field);
         code.invokestatic(CD_Values, "startArray", MethodTypeDesc.of(CD_void, CD_JsonGenerator, CD_SerializableString))
                 .iconst_0()
@@ -84,10 +79,10 @@ final class UnfilteredFieldCodeEmitter extends FieldCodeEmitter {
         Label end = code.newLabel();
 
         loadCount(field);
-        code.ifeq(skip)
-                .aload(generator);
+        code.ifeq(skip).aload(generator);
         loadName(field);
-        code.invokestatic(CD_Values, "startObject", MethodTypeDesc.of(CD_void, CD_JsonGenerator, CD_SerializableString));
+        code.invokestatic(
+                CD_Values, "startObject", MethodTypeDesc.of(CD_void, CD_JsonGenerator, CD_SerializableString));
         startIteration(field, loop, end);
         code.aload(generator);
         loadKey(field);
@@ -103,7 +98,6 @@ final class UnfilteredFieldCodeEmitter extends FieldCodeEmitter {
     /**
      * Write a value: generator, name, value (and writer).
      */
-
     private void writeValue(Field field, Runnable loadName, Runnable loadValue) {
         code.aload(generator);
         loadName.run();
@@ -111,23 +105,31 @@ final class UnfilteredFieldCodeEmitter extends FieldCodeEmitter {
             case MESSAGE -> {
                 loadValue.run();
                 code.aload(writer)
-                        .invokedynamic(DynamicCallSiteDesc.of(BOOTSTRAP, "write", writerCode.writeType(desc(field.type))));
+                        .invokedynamic(
+                                DynamicCallSiteDesc.of(BOOTSTRAP, "write", writerCode.writeType(desc(field.type))));
             }
             case WELL_KNOWN -> {
                 loadValue.run();
                 code.aload(writer)
-                        .invokestatic(CD_Values, AccessorJsonValues.getWriteMethodName(field.wellKnownType),
-                                MethodTypeDesc.of(CD_void, CD_JsonGenerator, CD_SerializableString, desc(field.type), CD_Writer));
+                        .invokestatic(
+                                CD_Values,
+                                AccessorJsonValues.getWriteMethodName(field.wellKnownType),
+                                MethodTypeDesc.of(
+                                        CD_void, CD_JsonGenerator, CD_SerializableString, desc(field.type), CD_Writer));
             }
             case ENUM, CLOSED_ENUM -> {
                 writerCode.loadConstant(code, enumNames(field), CD_EnumNames);
                 loadValue.run();
-                code.invokestatic(CD_Values, "writeEnum",
+                code.invokestatic(
+                        CD_Values,
+                        "writeEnum",
                         MethodTypeDesc.of(CD_void, CD_JsonGenerator, CD_SerializableString, CD_EnumNames, CD_int));
             }
             default -> {
                 loadValue.run();
-                code.invokestatic(CD_Values, scalarMethod(field.kind),
+                code.invokestatic(
+                        CD_Values,
+                        scalarMethod(field.kind),
                         MethodTypeDesc.of(CD_void, CD_JsonGenerator, CD_SerializableString, valueDesc(field)));
             }
         }

@@ -1,7 +1,6 @@
 package no.entur.protobuf.json.stream;
 
 import com.google.protobuf.CodedOutputStream;
-
 import java.lang.invoke.MethodHandle;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -17,7 +16,6 @@ import java.util.logging.Logger;
  * (more slowly), rather than fail or drop or garble fields. This is checked once for the unfiltered and once for the
  * filtering writers, when the first such writer is created, and logged as a warning (see {@linkplain #isAvailable(SinkType)}).
  */
-
 final class JsonCodedOutputStreamFactory {
 
     private static final Logger LOGGER = Logger.getLogger(JsonCodedOutputStreamFactory.class.getName());
@@ -32,7 +30,8 @@ final class JsonCodedOutputStreamFactory {
             constructor = JsonCodedOutputStreamGenerator.defineConstructor();
 
             // smoke test: resolves the sink interface from protobuf's class loader
-            CodedOutputStream output = (CodedOutputStream) constructor.invokeExact((CodedOutputStreamSink) new NoopSink());
+            CodedOutputStream output =
+                    (CodedOutputStream) constructor.invokeExact((CodedOutputStreamSink) new NoopSink());
             output.writeInt32(1, 1);
         } catch (Throwable e) {
             constructor = null;
@@ -42,8 +41,7 @@ final class JsonCodedOutputStreamFactory {
         FAILURE = failure;
     }
 
-    private JsonCodedOutputStreamFactory() {
-    }
+    private JsonCodedOutputStreamFactory() {}
 
     /**
      * Check that JSON-writing {@linkplain CodedOutputStream}s can be created, and that a sink handles how this protobuf
@@ -52,7 +50,6 @@ final class JsonCodedOutputStreamFactory {
      * @param sinkType the sink to check
      * @throws IllegalStateException if not
      */
-
     static void verify(SinkType sinkType) {
         verifyConstructor();
         CodedOutputStreamConventions.verify(sinkType);
@@ -66,7 +63,6 @@ final class JsonCodedOutputStreamFactory {
      * @param sinkType the sink the writer uses
      * @return true if JSON-writing {@linkplain CodedOutputStream}s can be used
      */
-
     static boolean isAvailable(SinkType sinkType) {
         if (sinkType == SinkType.FILTERING) {
             return FilteringAvailability.AVAILABLE;
@@ -80,14 +76,16 @@ final class JsonCodedOutputStreamFactory {
      * @param check the check, e.g. {@linkplain #verify(SinkType)}
      * @return true if the check passed
      */
-
     static boolean check(Runnable check) {
         try {
             check.run();
             return true;
         } catch (RuntimeException | LinkageError e) {
-            LOGGER.log(Level.WARNING, "The CodedOutputStream writers cannot write messages with this protobuf version and class loader, "
-                    + "and delegate to the transcoding writers, which write the same JSON more slowly", e);
+            LOGGER.log(
+                    Level.WARNING,
+                    "The CodedOutputStream writers cannot write messages with this protobuf version and class loader, "
+                            + "and delegate to the transcoding writers, which write the same JSON more slowly",
+                    e);
             return false;
         }
     }
@@ -98,22 +96,21 @@ final class JsonCodedOutputStreamFactory {
 
         private static final boolean AVAILABLE = check(() -> verify(SinkType.UNFILTERED));
 
-        private UnfilteredAvailability() {
-        }
+        private UnfilteredAvailability() {}
     }
 
     private static final class FilteringAvailability {
 
         private static final boolean AVAILABLE = check(() -> verify(SinkType.FILTERING));
 
-        private FilteringAvailability() {
-        }
+        private FilteringAvailability() {}
     }
 
     private static void verifyConstructor() {
         if (CONSTRUCTOR == null) {
             throw new IllegalStateException(
-                    "Unable to generate a JSON-writing CodedOutputStream for this protobuf version and class loader", FAILURE);
+                    "Unable to generate a JSON-writing CodedOutputStream for this protobuf version and class loader",
+                    FAILURE);
         }
     }
 

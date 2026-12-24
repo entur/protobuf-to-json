@@ -2,14 +2,6 @@ package no.entur.protobuf.json.jsonformat;
 
 import com.google.protobuf.MessageOrBuilder;
 import com.google.protobuf.util.JsonFormat;
-import no.entur.protobuf.json.ProtobufJsonWriter;
-import tools.jackson.core.JsonGenerator;
-import tools.jackson.core.JsonParser;
-import tools.jackson.core.JsonToken;
-import tools.jackson.core.ObjectReadContext;
-import tools.jackson.core.ObjectWriteContext;
-import tools.jackson.core.json.JsonFactory;
-
 import java.io.ByteArrayOutputStream;
 import java.io.StringWriter;
 import java.math.BigDecimal;
@@ -21,6 +13,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import no.entur.protobuf.json.ProtobufJsonWriter;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
+import tools.jackson.core.ObjectReadContext;
+import tools.jackson.core.ObjectWriteContext;
+import tools.jackson.core.json.JsonFactory;
 
 /**
  * Utility for checking that a {@linkplain ProtobufJsonWriter} writes the same JSON as {@linkplain JsonFormat}
@@ -42,7 +41,6 @@ import java.util.Set;
  * Both byte-based (UTF-8) and char-based JSON generators are checked, as implementations might write
  * strings differently for the two.
  */
-
 public final class JsonFormatComparison {
 
     private static final int MAX_DIFFERENCES = 20;
@@ -67,7 +65,6 @@ public final class JsonFormatComparison {
          * @param typeRegistry types for resolving google.protobuf.Any, for JsonFormat
          * @return this builder
          */
-
         public Builder withTypeRegistry(JsonFormat.TypeRegistry typeRegistry) {
             this.typeRegistry = typeRegistry;
             return this;
@@ -77,7 +74,6 @@ public final class JsonFormatComparison {
          * @param writer the implementation to compare with JsonFormat
          * @return this builder
          */
-
         public Builder withWriter(ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer) {
             this.writer = writer;
             return this;
@@ -87,7 +83,8 @@ public final class JsonFormatComparison {
             if (writer == null) {
                 throw new IllegalStateException("Expected writer");
             }
-            JsonFormat.Printer printer = JsonFormat.printer().usingTypeRegistry(typeRegistry).omittingInsignificantWhitespace();
+            JsonFormat.Printer printer =
+                    JsonFormat.printer().usingTypeRegistry(typeRegistry).omittingInsignificantWhitespace();
             return new JsonFormatComparison(printer, writer);
         }
     }
@@ -95,7 +92,6 @@ public final class JsonFormatComparison {
     /**
      * Result of a comparison.
      */
-
     public static final class Result {
 
         private final String expected;
@@ -104,7 +100,12 @@ public final class JsonFormatComparison {
         private final Exception actualFailure;
         private final List<String> differences;
 
-        private Result(String expected, Exception expectedFailure, String actual, Exception actualFailure, List<String> differences) {
+        private Result(
+                String expected,
+                Exception expectedFailure,
+                String actual,
+                Exception actualFailure,
+                List<String> differences) {
             this.expected = expected;
             this.expectedFailure = expectedFailure;
             this.actual = actual;
@@ -115,7 +116,6 @@ public final class JsonFormatComparison {
         /**
          * @return true if the outputs are the same JSON, or both failed
          */
-
         public boolean isSame() {
             return differences.isEmpty();
         }
@@ -123,7 +123,6 @@ public final class JsonFormatComparison {
         /**
          * @return JsonFormat output, or null if it failed
          */
-
         public String getExpected() {
             return expected;
         }
@@ -131,7 +130,6 @@ public final class JsonFormatComparison {
         /**
          * @return JsonFormat failure, or null
          */
-
         public Exception getExpectedFailure() {
             return expectedFailure;
         }
@@ -139,7 +137,6 @@ public final class JsonFormatComparison {
         /**
          * @return writer output (byte-based generator), or null if it failed
          */
-
         public String getActual() {
             return actual;
         }
@@ -147,7 +144,6 @@ public final class JsonFormatComparison {
         /**
          * @return writer failure, or null
          */
-
         public Exception getActualFailure() {
             return actualFailure;
         }
@@ -155,7 +151,6 @@ public final class JsonFormatComparison {
         /**
          * @return differences, as JSON pointer path and description; empty if the same
          */
-
         public List<String> getDifferences() {
             return differences;
         }
@@ -184,7 +179,8 @@ public final class JsonFormatComparison {
     private final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer;
     private final JsonFactory factory = JsonFactory.builder().build();
 
-    private JsonFormatComparison(JsonFormat.Printer printer, ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer) {
+    private JsonFormatComparison(
+            JsonFormat.Printer printer, ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer) {
         this.printer = printer;
         this.writer = writer;
     }
@@ -195,7 +191,6 @@ public final class JsonFormatComparison {
      * @param message message or builder
      * @return result
      */
-
     public Result compare(MessageOrBuilder message) {
         String expected = null;
         Exception expectedFailure = null;
@@ -256,7 +251,6 @@ public final class JsonFormatComparison {
      * @param message message or builder
      * @throws IllegalStateException if the output differs
      */
-
     public void verify(MessageOrBuilder message) {
         Result result = compare(message);
         if (!result.isSame()) {
@@ -365,7 +359,8 @@ public final class JsonFormatComparison {
         return Objects.equals(expected, actual);
     }
 
-    private static void diffObjects(String path, Map<String, Object> expected, Map<String, Object> actual, List<String> differences) {
+    private static void diffObjects(
+            String path, Map<String, Object> expected, Map<String, Object> actual, List<String> differences) {
         Set<String> names = new LinkedHashSet<>(expected.keySet());
         names.addAll(actual.keySet());
         for (String name : names) {

@@ -15,6 +15,8 @@ public class CodedOutputStreamProtobufJacksonConformanceTest extends AbstractPro
 
     @Override
     protected ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer() {
-        return CodedOutputStreamProtobufJsonWriter.newBuilder().withTypeRegistry(TestSupport.TYPE_REGISTRY).build();
+        return CodedOutputStreamProtobufJsonWriter.newBuilder()
+                .withTypeRegistry(TestSupport.TYPE_REGISTRY)
+                .build();
     }
 }

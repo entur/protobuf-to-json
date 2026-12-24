@@ -1,6 +1,8 @@
 package no.entur.protobuf.json.benchmark;
 
 import com.google.protobuf.Message;
+import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 import no.entur.protobuf.json.benchmark.ProtobufJsonWriterBenchmark.AccessorState;
 import no.entur.protobuf.json.benchmark.ProtobufJsonWriterBenchmark.CurioswitchState;
 import no.entur.protobuf.json.benchmark.ProtobufJsonWriterBenchmark.HubSpotState;
@@ -20,15 +22,11 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.Warmup;
 
-import java.io.IOException;
-import java.util.concurrent.TimeUnit;
-
 /**
  * Like {@linkplain ProtobufJsonWriterBenchmark}, but writing a message as a String: {@code writeAsString()} for the writers
  * of this project (which write UTF-8, then decode it), JsonFormat's printer, and {@code writeValueAsString} for HubSpot
  * jackson-datatype-protobuf and curioswitch protobuf-jackson (which write characters).
  */
-
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)

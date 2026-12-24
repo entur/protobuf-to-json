@@ -4,13 +4,11 @@ package no.entur.protobuf.json.filter;
  * JSON string escaping, like the Jackson generators do by default: quotes, backslashes and control characters
  * are escaped, everything else is written as is.
  */
-
 public final class JsonStrings {
 
     private static final char[] HEX = "0123456789ABCDEF".toCharArray();
 
-    private JsonStrings() {
-    }
+    private JsonStrings() {}
 
     /**
      * Quote and escape a string.
@@ -18,7 +16,6 @@ public final class JsonStrings {
      * @param value string
      * @return JSON string, with quotes
      */
-
     public static String quote(String value) {
         StringBuilder builder = new StringBuilder(value.length() + 2);
         builder.append('"');
@@ -33,7 +30,6 @@ public final class JsonStrings {
      * @param value string
      * @return JSON string contents, without quotes
      */
-
     public static String escape(String value) {
         StringBuilder builder = new StringBuilder(value.length());
         escape(value, builder);

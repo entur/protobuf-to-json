@@ -1,5 +1,8 @@
 package no.entur.protobuf.json.stream;
 
+import static com.google.common.truth.Truth.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
 import com.google.protobuf.ByteString;
 import com.google.protobuf.CodedOutputStream;
 import com.google.protobuf.DescriptorProtos.SourceCodeInfo.Location;
@@ -11,24 +14,30 @@ import com.google.protobuf.Struct;
 import com.google.protobuf.UnsafeByteOperations;
 import com.google.protobuf.Value;
 import com.google.protobuf.WireFormat;
-import org.junit.jupiter.api.Test;
-
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-
-import static com.google.common.truth.Truth.assertThat;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import org.junit.jupiter.api.Test;
 
 public class CodedOutputStreamConventionsTest {
 
-    private static final Location PACKED = Location.newBuilder().addPath(1).addPath(128).setLeadingComments("x").build();
+    private static final Location PACKED = Location.newBuilder()
+            .addPath(1)
+            .addPath(128)
+            .setLeadingComments("x")
+            .build();
     private static final int PATH = Location.PATH_FIELD_NUMBER;
     private static final int LEADING_COMMENTS = Location.LEADING_COMMENTS_FIELD_NUMBER;
 
-    private static final UninterpretedOption.NamePart NAME_PART = UninterpretedOption.NamePart.newBuilder().setNamePart("a").setIsExtension(true).build();
+    private static final UninterpretedOption.NamePart NAME_PART = UninterpretedOption.NamePart.newBuilder()
+            .setNamePart("a")
+            .setIsExtension(true)
+            .build();
     private static final byte[] BYTES = {0, 1, 2, (byte) 0xFF};
-    private static final UninterpretedOption OPTION = UninterpretedOption.newBuilder().addName(NAME_PART).setStringValue(ByteString.copyFrom(BYTES)).build();
+    private static final UninterpretedOption OPTION = UninterpretedOption.newBuilder()
+            .addName(NAME_PART)
+            .setStringValue(ByteString.copyFrom(BYTES))
+            .build();
     private static final int NAME = UninterpretedOption.NAME_FIELD_NUMBER;
     private static final int STRING_VALUE = UninterpretedOption.STRING_VALUE_FIELD_NUMBER;
 
@@ -39,7 +48,8 @@ public class CodedOutputStreamConventionsTest {
     public void writesTheProbesOfThisProtobufVersion() throws Exception {
         for (Message probe : ConventionProbes.create()) {
             CodedOutputStreamConventions.verify(probe, probe);
-            CodedOutputStreamConventions.verify(probe, DynamicMessage.parseFrom(probe.getDescriptorForType(), probe.toByteString()));
+            CodedOutputStreamConventions.verify(
+                    probe, DynamicMessage.parseFrom(probe.getDescriptorForType(), probe.toByteString()));
         }
     }
 
@@ -72,7 +82,8 @@ public class CodedOutputStreamConventionsTest {
         // protobuf-java 4.36
         assertAccepted(MAP, output -> {
             output.writeTag(Struct.FIELDS_FIELD_NUMBER, WireFormat.WIRETYPE_LENGTH_DELIMITED);
-            output.writeUInt32NoTag(CodedOutputStream.computeStringSize(1, "k") + CodedOutputStream.computeMessageSize(2, NUMBER));
+            output.writeUInt32NoTag(
+                    CodedOutputStream.computeStringSize(1, "k") + CodedOutputStream.computeMessageSize(2, NUMBER));
             output.writeString(1, "k");
             output.writeMessage(2, NUMBER);
         });
@@ -222,10 +233,14 @@ public class CodedOutputStreamConventionsTest {
     @Test
     public void rejectsBoolsWrittenAsRawBytes() {
         // write(byte) is writeBoolNoTag
-        UninterpretedOption.NamePart probe = UninterpretedOption.NamePart.newBuilder().setNamePart("a").setIsExtension(true).build();
+        UninterpretedOption.NamePart probe = UninterpretedOption.NamePart.newBuilder()
+                .setNamePart("a")
+                .setIsExtension(true)
+                .build();
         assertRejected(probe, output -> {
             output.writeString(UninterpretedOption.NamePart.NAME_PART_FIELD_NUMBER, "a");
-            output.writeRawByte(tag(UninterpretedOption.NamePart.IS_EXTENSION_FIELD_NUMBER, WireFormat.WIRETYPE_VARINT));
+            output.writeRawByte(
+                    tag(UninterpretedOption.NamePart.IS_EXTENSION_FIELD_NUMBER, WireFormat.WIRETYPE_VARINT));
             output.writeRawByte(1);
         });
     }
@@ -235,7 +250,10 @@ public class CodedOutputStreamConventionsTest {
     }
 
     private static void assertRejected(Message probe, ScriptedMessage.Script script) {
-        IllegalStateException e = assertThrows(IllegalStateException.class, () -> CodedOutputStreamConventions.verify(probe, ScriptedMessage.create(probe.getDescriptorForType(), script)));
+        IllegalStateException e = assertThrows(
+                IllegalStateException.class,
+                () -> CodedOutputStreamConventions.verify(
+                        probe, ScriptedMessage.create(probe.getDescriptorForType(), script)));
         assertThat(e).hasMessageThat().contains(probe.getDescriptorForType().getFullName());
     }
 

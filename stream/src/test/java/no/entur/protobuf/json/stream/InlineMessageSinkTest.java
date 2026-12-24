@@ -63,7 +63,8 @@ public class InlineMessageSinkTest {
         TestAllTypesProto3 message = TestAllTypesProto3.newBuilder()
                 .setOptionalNestedMessage(TestAllTypesProto3.NestedMessage.getDefaultInstance())
                 .addRepeatedNestedMessage(TestAllTypesProto3.NestedMessage.getDefaultInstance())
-                .addRepeatedNestedMessage(TestAllTypesProto3.NestedMessage.newBuilder().setA(1))
+                .addRepeatedNestedMessage(
+                        TestAllTypesProto3.NestedMessage.newBuilder().setA(1))
                 .build();
 
         assertThat(write(message)).isEqualTo("{\"optionalNestedMessage\":{},\"repeatedNestedMessage\":[{},{\"a\":1}]}");
@@ -71,9 +72,14 @@ public class InlineMessageSinkTest {
 
     @Test
     public void endsSeveralMessagesAtTheSamePosition() throws Exception {
-        TestAllTypesProto3 inner = TestAllTypesProto3.newBuilder().setOptionalInt32(1).build();
-        TestAllTypesProto3 middle = TestAllTypesProto3.newBuilder().setRecursiveMessage(inner).build();
-        TestAllTypesProto3 outer = TestAllTypesProto3.newBuilder().setRecursiveMessage(middle).setOneofUint32(2).build();
+        TestAllTypesProto3 inner =
+                TestAllTypesProto3.newBuilder().setOptionalInt32(1).build();
+        TestAllTypesProto3 middle =
+                TestAllTypesProto3.newBuilder().setRecursiveMessage(inner).build();
+        TestAllTypesProto3 outer = TestAllTypesProto3.newBuilder()
+                .setRecursiveMessage(middle)
+                .setOneofUint32(2)
+                .build();
 
         assertThat(write(outer))
                 .isEqualTo("{\"recursiveMessage\":{\"recursiveMessage\":{\"optionalInt32\":1}},\"oneofUint32\":2}");
@@ -87,14 +93,22 @@ public class InlineMessageSinkTest {
                 .addFixed64(3)
                 .addLengthDelimited(ByteString.copyFromUtf8("unknown"))
                 .addGroup(UnknownFieldSet.newBuilder()
-                        .addField(1, UnknownFieldSet.Field.newBuilder().addVarint(300).build())
+                        .addField(
+                                1,
+                                UnknownFieldSet.Field.newBuilder()
+                                        .addVarint(300)
+                                        .build())
                         .build())
                 .build();
         TestAllTypesProto3 nested = TestAllTypesProto3.newBuilder()
                 .setOptionalInt32(1)
-                .setUnknownFields(UnknownFieldSet.newBuilder().addField(5000, unknown).build())
+                .setUnknownFields(
+                        UnknownFieldSet.newBuilder().addField(5000, unknown).build())
                 .build();
-        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder().setRecursiveMessage(nested).setOneofUint32(2).build();
+        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder()
+                .setRecursiveMessage(nested)
+                .setOneofUint32(2)
+                .build();
 
         assertThat(write(message)).isEqualTo("{\"recursiveMessage\":{\"optionalInt32\":1},\"oneofUint32\":2}");
     }
@@ -120,8 +134,14 @@ public class InlineMessageSinkTest {
     }
 
     private static JsonFilter filter(List<String> anonymizes, List<String> prunes, int maxSize) {
-        return new JsonFilter(-1, maxSize, anonymizes, prunes, JsonFilter.DEFAULT_ANONYMIZE_RAW_JSON_VALUE,
-                JsonFilter.DEFAULT_PRUNE_RAW_JSON_VALUE, JsonFilter.DEFAULT_TRUNCATE_MESSAGE);
+        return new JsonFilter(
+                -1,
+                maxSize,
+                anonymizes,
+                prunes,
+                JsonFilter.DEFAULT_ANONYMIZE_RAW_JSON_VALUE,
+                JsonFilter.DEFAULT_PRUNE_RAW_JSON_VALUE,
+                JsonFilter.DEFAULT_TRUNCATE_MESSAGE);
     }
 
     private static String write(Message message) throws Exception {
@@ -164,7 +184,8 @@ public class InlineMessageSinkTest {
         message.getUnknownFields().writeTo(output);
     }
 
-    private static void writeInlineMessage(FieldDescriptor field, Message value, CodedOutputStream output) throws IOException {
+    private static void writeInlineMessage(FieldDescriptor field, Message value, CodedOutputStream output)
+            throws IOException {
         output.writeUInt32NoTag(field.getNumber() << 3 | WireFormat.WIRETYPE_LENGTH_DELIMITED);
         output.writeUInt32NoTag(value.getSerializedSize());
         writeInline(value, output);

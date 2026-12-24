@@ -2,7 +2,6 @@ package no.entur.protobuf.json.path;
 
 import java.util.ArrayList;
 import java.util.List;
-
 import no.entur.protobuf.json.path.any.AnyPathFilter;
 import no.entur.protobuf.json.path.any.AnyPathFilters;
 
@@ -11,7 +10,6 @@ import no.entur.protobuf.json.path.any.AnyPathFilters;
  * Immutable, so it can be shared between threads; match the field names of a document with a {@linkplain PathMatcher}
  * from {@linkplain #newMatcher()}.
  */
-
 public final class PathFilter {
 
     private static final PathItemFactory FACTORY = new PathItemFactory();
@@ -25,7 +23,6 @@ public final class PathFilter {
      * @return compiled expressions
      * @throws IllegalArgumentException if an expression is not valid
      */
-
     public static PathFilter create(List<String> anonymizes, List<String> prunes) {
         Builder builder = new Builder();
         if (prunes != null) {
@@ -46,7 +43,6 @@ public final class PathFilter {
     /**
      * Collects validated expressions, the absolute paths and the any-paths separately.
      */
-
     private static final class Builder {
 
         private final List<String> absolutePaths = new ArrayList<>();
@@ -75,7 +71,7 @@ public final class PathFilter {
         }
     }
 
-    private final PathItem pathItem;             // null without absolute paths
+    private final PathItem pathItem; // null without absolute paths
     private final AnyPathFilters anyPathFilters; // null without any-paths
 
     private PathFilter(PathItem pathItem, AnyPathFilters anyPathFilters) {
@@ -88,7 +84,6 @@ public final class PathFilter {
      *
      * @return new matcher
      */
-
     public PathMatcher newMatcher() {
         return new PathMatcher(pathItem, anyPathFilters);
     }
@@ -98,7 +93,6 @@ public final class PathFilter {
      *
      * @return true if there are absolute paths
      */
-
     public boolean hasAbsolutePaths() {
         return pathItem != null;
     }
@@ -108,7 +102,6 @@ public final class PathFilter {
      *
      * @return true if there are any-paths
      */
-
     public boolean hasAnyPaths() {
         return anyPathFilters != null;
     }

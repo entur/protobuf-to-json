@@ -1,11 +1,10 @@
 package no.entur.protobuf.json.lite;
 
-import org.junit.jupiter.api.Test;
+import static com.google.common.truth.Truth.assertThat;
 
 import java.util.Arrays;
 import java.util.List;
-
-import static com.google.common.truth.Truth.assertThat;
+import org.junit.jupiter.api.Test;
 
 public class LiteJsonValuesTest {
 

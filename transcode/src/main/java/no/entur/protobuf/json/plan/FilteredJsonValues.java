@@ -1,6 +1,9 @@
 package no.entur.protobuf.json.plan;
 
 import com.google.protobuf.CodedInputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import no.entur.protobuf.json.filter.FilterContext;
 import no.entur.protobuf.json.filter.JsonFilter;
 import no.entur.protobuf.json.filter.JsonOutputSize;
@@ -10,10 +13,6 @@ import no.entur.protobuf.json.plan.MessagePlan.EnumNames;
 import no.entur.protobuf.json.plan.MessagePlan.FieldInfo;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.SerializableString;
-
-import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 
 /**
  * Writes JSON values for a single filtered write. Every token is checked with the {@linkplain FilterContext} before it is written,
@@ -26,7 +25,6 @@ import java.util.Base64;
  * <br><br>
  * Internal; shared by the filtering JSON writer implementations. Not thread-safe.
  */
-
 public final class FilteredJsonValues {
 
     // in JsonValues, so that the unfiltered writers do not load this class
@@ -95,7 +93,6 @@ public final class FilteredJsonValues {
      *
      * @return true if only closing brackets may be written
      */
-
     public boolean isStopped() {
         return context.isStopped();
     }
@@ -122,7 +119,6 @@ public final class FilteredJsonValues {
      * @param field field
      * @return prune, anonymize, or null
      */
-
     public FilterType match(FieldInfo field) {
         return match(field.jsonName);
     }
@@ -145,7 +141,6 @@ public final class FilteredJsonValues {
      * @param anonymize whether all values of the object are anonymized
      * @return prune, anonymize, or null
      */
-
     public FilterType match(FieldInfo field, boolean anonymize) {
         return match(field.jsonName, anonymize);
     }
@@ -167,7 +162,6 @@ public final class FilteredJsonValues {
      *
      * @return prune, anonymize, or null
      */
-
     public FilterType matchUnresolvedAny() {
         if (!paths) {
             return null;
@@ -239,7 +233,6 @@ public final class FilteredJsonValues {
      * @param type     filter type, or null
      * @return true if the value was written, false if it was not (type is null) or writing stopped
      */
-
     public boolean writeFiltered(SerializableString name, int nameSize, FilterType type) {
         if (type == FilterType.PRUNE) {
             return writePruned(name, nameSize);
@@ -255,7 +248,6 @@ public final class FilteredJsonValues {
     /**
      * Write a string, truncated if it is too long.
      */
-
     public boolean writeString(SerializableString name, int nameSize, String value) {
         if (value.length() > maxStringLength) {
             int keep = MaxStringLength.getTruncatedLength(value, maxStringLength, truncateMessageLength);
@@ -304,7 +296,6 @@ public final class FilteredJsonValues {
      * Write a string which is not text as is, as max string length does not apply to it: 64-bit integers, enum names,
      * timestamps, durations, and NaN and infinity.
      */
-
     public boolean writeUntruncated(SerializableString name, int nameSize, String value) {
         if (!context.scalar(nameSize, getQuotedSize(value))) {
             return false;
@@ -317,7 +308,6 @@ public final class FilteredJsonValues {
     /**
      * Write a pre-encoded string which is not text as is, e.g. an enum name.
      */
-
     public boolean writeUntruncated(SerializableString name, int nameSize, SerializableString value) {
         if (!context.scalar(nameSize, getQuotedSize(value.getValue()))) {
             return false;
@@ -330,7 +320,6 @@ public final class FilteredJsonValues {
     /**
      * @return size of a string value, or 0 if there is no max size
      */
-
     private int getQuotedSize(String value) {
         if (!sizing) {
             return 0;
@@ -343,14 +332,15 @@ public final class FilteredJsonValues {
      *
      * @param validateUtf8 whether the bytes might not be valid UTF-8
      */
-
-    public boolean writeUtf8(SerializableString name, int nameSize, boolean validateUtf8, byte[] bytes, int offset, int length) {
+    public boolean writeUtf8(
+            SerializableString name, int nameSize, boolean validateUtf8, byte[] bytes, int offset, int length) {
         if (!utf8 || JsonValues.isMalformed(validateUtf8, bytes, offset, length)) {
             // decoding replaces malformed input, like protobuf does when decoding to a String
             return writeString(name, nameSize, new String(bytes, offset, length, StandardCharsets.UTF_8));
         }
         if (length > maxStringLength) {
-            long truncated = MaxStringLength.getTruncatedUtf8(bytes, offset, length, maxStringLength, truncateMessageLength);
+            long truncated =
+                    MaxStringLength.getTruncatedUtf8(bytes, offset, length, maxStringLength, truncateMessageLength);
             if (truncated != -1) {
                 return writeTruncatedUtf8(name, nameSize, bytes, offset, truncated);
             }
@@ -370,8 +360,8 @@ public final class FilteredJsonValues {
     /**
      * @param truncated how much to keep and remove, see {@linkplain MaxStringLength#getTruncatedUtf8}
      */
-
-    private boolean writeTruncatedUtf8(SerializableString name, int nameSize, byte[] bytes, int offset, long truncated) {
+    private boolean writeTruncatedUtf8(
+            SerializableString name, int nameSize, byte[] bytes, int offset, long truncated) {
         int keepBytes = MaxStringLength.getKeepBytes(truncated);
         int removed = MaxStringLength.getRemovedCharacters(truncated);
         int size = 0;
@@ -389,7 +379,6 @@ public final class FilteredJsonValues {
     /**
      * Write bytes as base64. A truncated value only encodes the bytes which are kept.
      */
-
     public boolean writeBase64(SerializableString name, int nameSize, byte[] bytes, int offset, int length) {
         int base64Length = MaxStringLength.getBase64Length(length);
         // base64 is ASCII, so the string never needs escaping, and there are no surrogates
@@ -405,7 +394,8 @@ public final class FilteredJsonValues {
         return true;
     }
 
-    private boolean writeTruncatedBase64(SerializableString name, int nameSize, byte[] bytes, int offset, int length, int removed) {
+    private boolean writeTruncatedBase64(
+            SerializableString name, int nameSize, byte[] bytes, int offset, int length, int removed) {
         int keep = maxStringLength;
         int size = keep + QUOTES_SIZE + filter.getTruncateMessageSize(utf8) + MaxStringLength.lengthToDigits(removed);
         if (!context.scalar(nameSize, size)) {
@@ -420,7 +410,8 @@ public final class FilteredJsonValues {
         if (utf8) {
             writeTruncated(encoded.array(), encodedOffset, keep, removed);
         } else {
-            writeTruncated(new String(encoded.array(), encodedOffset, keep, StandardCharsets.ISO_8859_1), keep, removed);
+            writeTruncated(
+                    new String(encoded.array(), encodedOffset, keep, StandardCharsets.ISO_8859_1), keep, removed);
         }
         return true;
     }
@@ -448,7 +439,6 @@ public final class FilteredJsonValues {
     /**
      * @return size of a number, or 0 if there is no max size
      */
-
     private int getSize(long value) {
         if (!sizing) {
             return 0;

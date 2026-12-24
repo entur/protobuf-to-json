@@ -7,7 +7,6 @@ import com.fasterxml.jackson.core.util.JsonGeneratorDelegate;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.InvalidProtocolBufferException;
 import com.google.protobuf.MessageLite;
-
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -17,13 +16,11 @@ import java.util.List;
  * Value formatting for the <a href="https://protobuf.dev/programming-guides/json/">ProtoJSON format</a>, like JsonFormat.
  * Timestamps and durations are formatted with {@linkplain no.entur.protobuf.json.filter.JsonTimes}.
  */
-
 final class LiteJsonValues {
 
     private static final JsonGenerator.Feature COMBINE_SURROGATES = combineSurrogatesFeature();
 
-    private LiteJsonValues() {
-    }
+    private LiteJsonValues() {}
 
     private static JsonGenerator.Feature combineSurrogatesFeature() {
         try {
@@ -40,7 +37,6 @@ final class LiteJsonValues {
      * @param generator generator
      * @return true if UTF-8 bytes are written
      */
-
     static boolean isUtf8(JsonGenerator generator) {
         while (generator instanceof JsonGeneratorDelegate) {
             generator = ((JsonGeneratorDelegate) generator).getDelegate();
@@ -54,7 +50,6 @@ final class LiteJsonValues {
      * @param generator generator
      * @return true if surrogates are escaped
      */
-
     @SuppressWarnings("deprecation")
     static boolean isEscapeSurrogates(JsonGenerator generator) {
         return COMBINE_SURROGATES == null || !generator.isEnabled(COMBINE_SURROGATES);
@@ -98,7 +93,6 @@ final class LiteJsonValues {
      * @param key map key
      * @return JSON object key
      */
-
     static String toKey(Object key) {
         if (key instanceof String) {
             return (String) key;
@@ -109,7 +103,8 @@ final class LiteJsonValues {
 
     // ---- bytes ----
 
-    // Jackson's MIME_NO_LINEFEEDS variant is standard base64 with padding, like java.util.Base64, which is not available
+    // Jackson's MIME_NO_LINEFEEDS variant is standard base64 with padding, like java.util.Base64, which is not
+    // available
     // before Android 8
 
     static String encodeBase64(ByteString value) {
@@ -130,7 +125,6 @@ final class LiteJsonValues {
      * @param paths paths
      * @return JSON string value
      */
-
     static String formatFieldMask(List<String> paths) {
         StringBuilder builder = new StringBuilder();
         for (String path : paths) {
@@ -201,7 +195,6 @@ final class LiteJsonValues {
      * @return type name, e.g. google.protobuf.Duration
      * @throws InvalidProtocolBufferException if the type url has no slash, other than trailing slashes
      */
-
     static String getTypeName(String typeUrl) throws InvalidProtocolBufferException {
         // JsonFormat splits on slashes, which drops trailing empty parts
         int end = typeUrl.length();

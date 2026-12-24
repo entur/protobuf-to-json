@@ -3,9 +3,8 @@ package no.entur.protobuf.json.path.any;
 import static com.google.common.truth.Truth.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import org.junit.jupiter.api.Test;
-
 import no.entur.protobuf.json.path.FilterType;
+import org.junit.jupiter.api.Test;
 
 public class AnyPathFiltersTest {
 
@@ -37,7 +36,8 @@ public class AnyPathFiltersTest {
     @Test
     public void strongestType() {
         assertThat(AnyPathFilters.create(anonymize("a")).getStrongestType()).isEqualTo(FilterType.ANON);
-        assertThat(AnyPathFilters.create(anonymize("a"), prune("b")).getStrongestType()).isEqualTo(FilterType.PRUNE);
+        assertThat(AnyPathFilters.create(anonymize("a"), prune("b")).getStrongestType())
+                .isEqualTo(FilterType.PRUNE);
         assertThat(AnyPathFilters.create().getStrongestType()).isNull();
     }
 

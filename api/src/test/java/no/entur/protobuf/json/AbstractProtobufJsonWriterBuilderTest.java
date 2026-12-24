@@ -3,10 +3,9 @@ package no.entur.protobuf.json;
 import static com.google.common.truth.Truth.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import org.junit.jupiter.api.Test;
-
 import no.entur.protobuf.json.filter.JsonFilter;
 import no.entur.protobuf.json.path.FilterType;
+import org.junit.jupiter.api.Test;
 
 public class AbstractProtobufJsonWriterBuilderTest {
 
@@ -60,7 +59,8 @@ public class AbstractProtobufJsonWriterBuilderTest {
 
     @Test
     public void rawJsonValue() {
-        JsonFilter filter = new Builder().withMaxSize(10).withAnonymizeRawJsonValue("null").build();
+        JsonFilter filter =
+                new Builder().withMaxSize(10).withAnonymizeRawJsonValue("null").build();
 
         assertThat(filter.getAnonymizeRawJsonValue()).isEqualTo("null");
     }
@@ -77,8 +77,12 @@ public class AbstractProtobufJsonWriterBuilderTest {
     public void invalidOptions() {
         assertThrows(IllegalArgumentException.class, () -> new Builder().withMaxStringLength(-2));
         assertThrows(IllegalArgumentException.class, () -> new Builder().withMaxSize(-2));
-        assertThrows(IllegalArgumentException.class, () -> new Builder().withAnonymizePaths("a.b").build());
-        assertThrows(IllegalArgumentException.class, () -> new Builder().withPrunePaths("$.a[0]").build());
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Builder().withAnonymizePaths("a.b").build());
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Builder().withPrunePaths("$.a[0]").build());
         assertThrows(IllegalArgumentException.class, () -> new Builder().withUnresolvedAny(null));
     }
 }

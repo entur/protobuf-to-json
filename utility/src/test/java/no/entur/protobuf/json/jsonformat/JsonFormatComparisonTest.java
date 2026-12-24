@@ -1,11 +1,17 @@
 package no.entur.protobuf.json.jsonformat;
 
+import static com.google.common.truth.Truth.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
 import com.google.protobuf.Any;
 import com.google.protobuf.MessageOrBuilder;
 import com.google.protobuf.Value;
 import com.google.protobuf.util.JsonFormat;
 import com.google.protobuf_test_messages.proto2.TestMessagesProto2.TestAllTypesProto2;
 import com.google.protobuf_test_messages.proto3.TestMessagesProto3.TestAllTypesProto3;
+import java.io.IOException;
+import java.io.StringWriter;
+import java.io.UncheckedIOException;
 import no.entur.protobuf.json.ProtobufJsonWriter;
 import no.entur.protobuf.json.test.RandomMessages;
 import org.junit.jupiter.api.Test;
@@ -14,13 +20,6 @@ import tools.jackson.core.JsonParser;
 import tools.jackson.core.ObjectReadContext;
 import tools.jackson.core.ObjectWriteContext;
 import tools.jackson.core.json.JsonFactory;
-
-import java.io.IOException;
-import java.io.StringWriter;
-import java.io.UncheckedIOException;
-
-import static com.google.common.truth.Truth.assertThat;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class JsonFormatComparisonTest {
 
@@ -31,10 +30,10 @@ public class JsonFormatComparisonTest {
     /**
      * Writes the JsonFormat output through a Jackson generator, which escapes fewer characters than JsonFormat.
      */
-
     private static final class ReserializingWriter implements ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> {
 
-        private final JsonFormat.Printer printer = JsonFormat.printer().usingTypeRegistry(TYPE_REGISTRY).omittingInsignificantWhitespace();
+        private final JsonFormat.Printer printer =
+                JsonFormat.printer().usingTypeRegistry(TYPE_REGISTRY).omittingInsignificantWhitespace();
 
         @Override
         public boolean write(MessageOrBuilder message, JsonGenerator generator) {
@@ -60,7 +59,6 @@ public class JsonFormatComparisonTest {
     /**
      * Writes the same JSON for every message.
      */
-
     private record FixedWriter(String json) implements ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> {
 
         @Override
@@ -76,13 +74,17 @@ public class JsonFormatComparisonTest {
     }
 
     private static JsonFormatComparison comparison(ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer) {
-        return JsonFormatComparison.newBuilder().withTypeRegistry(TYPE_REGISTRY).withWriter(writer).build();
+        return JsonFormatComparison.newBuilder()
+                .withTypeRegistry(TYPE_REGISTRY)
+                .withWriter(writer)
+                .build();
     }
 
     @Test
     public void ignoresDifferencesInEscaping() {
         JsonFormatComparison comparison = comparison(new ReserializingWriter());
-        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder().setOptionalString("a=b<c>&'d\n").build();
+        TestAllTypesProto3 message =
+                TestAllTypesProto3.newBuilder().setOptionalString("a=b<c>&'d\n").build();
 
         JsonFormatComparison.Result result = comparison.compare(message);
 
@@ -97,16 +99,24 @@ public class JsonFormatComparisonTest {
 
     @Test
     public void ignoresPropertyOrder() {
-        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder().setOptionalInt32(1).setOptionalString("a").build();
+        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder()
+                .setOptionalInt32(1)
+                .setOptionalString("a")
+                .build();
 
-        JsonFormatComparison.Result result = comparison(new FixedWriter("{\"optionalString\":\"a\",\"optionalInt32\":1}")).compare(message);
+        JsonFormatComparison.Result result = comparison(
+                        new FixedWriter("{\"optionalString\":\"a\",\"optionalInt32\":1}"))
+                .compare(message);
 
         assertThat(result.isSame()).isTrue();
     }
 
     @Test
     public void reportsDifferences() {
-        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder().setOptionalInt32(1).setOptionalString("a").build();
+        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder()
+                .setOptionalInt32(1)
+                .setOptionalString("a")
+                .build();
         JsonFormatComparison comparison = comparison(new FixedWriter("{\"optionalInt32\":2,\"optionalBool\":true}"));
 
         JsonFormatComparison.Result result = comparison.compare(message);
@@ -122,9 +132,11 @@ public class JsonFormatComparisonTest {
 
     @Test
     public void reportsDuplicateProperties() {
-        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder().setOptionalInt32(1).build();
+        TestAllTypesProto3 message =
+                TestAllTypesProto3.newBuilder().setOptionalInt32(1).build();
 
-        JsonFormatComparison.Result result = comparison(new FixedWriter("{\"optionalInt32\":1,\"optionalInt32\":1}")).compare(message);
+        JsonFormatComparison.Result result = comparison(new FixedWriter("{\"optionalInt32\":1,\"optionalInt32\":1}"))
+                .compare(message);
 
         assertThat(result.isSame()).isFalse();
         assertThat(String.join("\n", result.getDifferences())).contains("duplicate property");
@@ -155,7 +167,8 @@ public class JsonFormatComparisonTest {
                 .setOptionalAny(Any.pack(TestAllTypesProto2.getDefaultInstance()))
                 .build();
 
-        JsonFormatComparison.Result result = comparison(new ReserializingWriter()).compare(message);
+        JsonFormatComparison.Result result =
+                comparison(new ReserializingWriter()).compare(message);
 
         assertThat(result.getExpectedFailure()).isNotNull();
         assertThat(result.getActualFailure()).isNotNull();

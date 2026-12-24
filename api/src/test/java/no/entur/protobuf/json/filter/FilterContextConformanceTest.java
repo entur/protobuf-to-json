@@ -9,9 +9,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
-
 import org.junit.jupiter.api.Test;
-
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.ObjectWriteContext;
 import tools.jackson.core.json.JsonFactory;
@@ -20,7 +18,6 @@ import tools.jackson.core.json.JsonFactory;
  * Filtering via {@linkplain FilterContext} gives the same output as the {@linkplain ReferenceFilter}, for random documents and
  * filters.
  */
-
 public class FilterContextConformanceTest {
 
     private static final JsonFactory FACTORY = new JsonFactory();
@@ -28,9 +25,24 @@ public class FilterContextConformanceTest {
     private static final String[] KEYS = {"a", "b", "c", "name", "password", "æøå", "x/y", "@type", "k\"ey"};
 
     private static final String[] PATHS = {
-            "$.a", "$.b", "$.a.b", "$.a.c", "$.b.c", "$.*.a", "$.a.*", "$.*.b.c",
-            "$..password", "$..name", "$..æøå", "$..x/y",
-            "$.x/y", "$.@type", "$.c.*.a", "$.a.b.c", "$.*", "$.k\"ey"
+        "$.a",
+        "$.b",
+        "$.a.b",
+        "$.a.c",
+        "$.b.c",
+        "$.*.a",
+        "$.a.*",
+        "$.*.b.c",
+        "$..password",
+        "$..name",
+        "$..æøå",
+        "$..x/y",
+        "$.x/y",
+        "$.@type",
+        "$.c.*.a",
+        "$.a.b.c",
+        "$.*",
+        "$.k\"ey"
     };
 
     private static final int[] MAX_STRING_LENGTHS = {-1, -1, 0, 1, 2, 5, 10};
@@ -56,14 +68,20 @@ public class FilterContextConformanceTest {
         assertWithMessage("compared").that(compared).isGreaterThan(15000);
     }
 
-    private static void assertSameAsReferenceFilter(String json, List<String> anonymizes, List<String> prunes, int maxStringLength,
-                                                    int maxSize) {
-        String description = json + " anonymize " + anonymizes + " prune " + prunes
-                + " max string length " + maxStringLength + " max size " + maxSize;
+    private static void assertSameAsReferenceFilter(
+            String json, List<String> anonymizes, List<String> prunes, int maxStringLength, int maxSize) {
+        String description = json + " anonymize " + anonymizes + " prune " + prunes + " max string length "
+                + maxStringLength + " max size " + maxSize;
 
         ReferenceFilter expectedFilter = new ReferenceFilter(anonymizes, prunes, maxStringLength, maxSize);
-        JsonFilter filter = new JsonFilter(maxStringLength, maxSize, anonymizes, prunes,
-                JsonFilter.DEFAULT_ANONYMIZE_RAW_JSON_VALUE, JsonFilter.DEFAULT_PRUNE_RAW_JSON_VALUE, JsonFilter.DEFAULT_TRUNCATE_MESSAGE);
+        JsonFilter filter = new JsonFilter(
+                maxStringLength,
+                maxSize,
+                anonymizes,
+                prunes,
+                JsonFilter.DEFAULT_ANONYMIZE_RAW_JSON_VALUE,
+                JsonFilter.DEFAULT_PRUNE_RAW_JSON_VALUE,
+                JsonFilter.DEFAULT_TRUNCATE_MESSAGE);
 
         String expectedChars = expectedFilter.process(json, ReferenceFilter.CHARS);
         assertWithMessage(description).that(TokenReplay.toChars(json, filter)).isEqualTo(expectedChars);
@@ -75,7 +93,9 @@ public class FilterContextConformanceTest {
         boolean scalarRoot = !json.startsWith("{") && !json.startsWith("[");
         if (maxSize != -1 && !scalarRoot) {
             assertWithMessage(description).that(expectedChars.length()).isAtMost(maxSize);
-            assertWithMessage(description).that(expectedBytes.getBytes(StandardCharsets.UTF_8).length).isAtMost(maxSize);
+            assertWithMessage(description)
+                    .that(expectedBytes.getBytes(StandardCharsets.UTF_8).length)
+                    .isAtMost(maxSize);
         }
     }
 

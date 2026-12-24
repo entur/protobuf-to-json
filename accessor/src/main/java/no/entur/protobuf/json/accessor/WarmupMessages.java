@@ -13,8 +13,6 @@ import com.google.protobuf.Message;
 import com.google.protobuf.Struct;
 import com.google.protobuf.Timestamp;
 import com.google.protobuf.Value;
-import no.entur.protobuf.json.plan.WellKnownType;
-
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -22,6 +20,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
+import no.entur.protobuf.json.plan.WellKnownType;
 
 /**
  * Messages for warming up a writer for message types: every field set, with values like those of real messages (e.g.
@@ -31,7 +30,6 @@ import java.util.function.Supplier;
  * <br><br>
  * One message per member of the largest oneof (up to 32), so that every member is set in one of them.
  */
-
 final class WarmupMessages {
 
     private static final int MAX_ONEOF_VARIANTS = 32;
@@ -57,12 +55,12 @@ final class WarmupMessages {
      * @return messages of the type, with every field set
      * @throws IllegalArgumentException if the class is not a generated message class
      */
-
     static List<Message> create(Class<? extends Message> type) {
         Message prototype = getDefaultInstance(type);
         if (WellKnownType.of(prototype.getDescriptorForType()) != null) {
             // as for fields of the type; none for google.protobuf.Any
-            Message message = new WarmupMessages(0).message(prototype.getDescriptorForType(), prototype::newBuilderForType);
+            Message message =
+                    new WarmupMessages(0).message(prototype.getDescriptorForType(), prototype::newBuilderForType);
             if (message == null) {
                 return List.of();
             }
@@ -110,7 +108,6 @@ final class WarmupMessages {
     /**
      * @return false if another member of the field's oneof is set in this variant
      */
-
     private boolean isSetInVariant(FieldDescriptor field) {
         OneofDescriptor oneof = field.getRealContainingOneof();
         return oneof == null || oneof.getField(variant % oneof.getFieldCount()) == field;
@@ -152,7 +149,6 @@ final class WarmupMessages {
      * @param builder builder for a message value
      * @return a value for the field, or null if left out
      */
-
     private Object value(FieldDescriptor field, Supplier<Message.Builder> builder) {
         values++;
         return switch (field.getJavaType()) {
@@ -182,9 +178,15 @@ final class WarmupMessages {
         if (wellKnownType != null) {
             return switch (wellKnownType) {
                 case ANY -> null;
-                case TIMESTAMP -> Timestamp.newBuilder().setSeconds(1_700_000_000L).setNanos(123_000_000).build();
-                case DURATION -> Duration.newBuilder().setSeconds(90).setNanos(500_000_000).build();
-                case FIELD_MASK -> FieldMask.newBuilder().addPaths("foo_bar").addPaths("baz").build();
+                case TIMESTAMP ->
+                    Timestamp.newBuilder()
+                            .setSeconds(1_700_000_000L)
+                            .setNanos(123_000_000)
+                            .build();
+                case DURATION ->
+                    Duration.newBuilder().setSeconds(90).setNanos(500_000_000).build();
+                case FIELD_MASK ->
+                    FieldMask.newBuilder().addPaths("foo_bar").addPaths("baz").build();
                 case STRUCT -> struct();
                 case VALUE -> Value.newBuilder().setStructValue(struct()).build();
                 case LIST_VALUE -> listValue();

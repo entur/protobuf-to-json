@@ -3,6 +3,13 @@ package no.entur.protobuf.json.accessor;
 import com.google.protobuf.Message;
 import com.google.protobuf.MessageOrBuilder;
 import com.google.protobuf.util.JsonFormat;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
 import no.entur.protobuf.json.AbstractProtobufJsonWriterBuilder;
 import no.entur.protobuf.json.ProtobufJsonWriter;
 import no.entur.protobuf.json.UnresolvedAny;
@@ -12,14 +19,6 @@ import no.entur.protobuf.json.plan.ProtobufJsonWriterSupport;
 import no.entur.protobuf.json.transcode.TranscodingProtobufJsonWriter;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.ObjectWriteContext;
-
-import java.io.IOException;
-import java.io.OutputStream;
-import java.io.UncheckedIOException;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.List;
 
 /**
  * {@linkplain ProtobufJsonWriter} which reads the fields of a message with its accessors (getters), with code generated
@@ -40,7 +39,6 @@ import java.util.List;
  * Use the {@linkplain #newBuilder() builder} for filtering (anonymize and prune paths, max string length and max size);
  * see {@linkplain FilteringAccessorProtobufJsonWriter}.
  */
-
 public class AccessorProtobufJsonWriter implements ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> {
 
     public static Builder newBuilder() {
@@ -62,7 +60,6 @@ public class AccessorProtobufJsonWriter implements ProtobufJsonWriter<MessageOrB
          * @param typeRegistry types for resolving google.protobuf.Any
          * @return this builder
          */
-
         public Builder withTypeRegistry(JsonFormat.TypeRegistry typeRegistry) {
             this.typeRegistry = typeRegistry;
             return this;
@@ -75,7 +72,6 @@ public class AccessorProtobufJsonWriter implements ProtobufJsonWriter<MessageOrB
          * @param types generated message classes
          * @return this builder
          */
-
         @SafeVarargs
         public final Builder withMessageTypes(Class<? extends Message>... types) {
             return withMessageTypes(Arrays.asList(types));
@@ -88,7 +84,6 @@ public class AccessorProtobufJsonWriter implements ProtobufJsonWriter<MessageOrB
          * @param types generated message classes
          * @return this builder
          */
-
         public Builder withMessageTypes(Collection<Class<? extends Message>> types) {
             messageTypes.addAll(types);
             return this;
@@ -106,7 +101,6 @@ public class AccessorProtobufJsonWriter implements ProtobufJsonWriter<MessageOrB
          * @param messages typical messages
          * @return this builder
          */
-
         public Builder withWarmup(Message... messages) {
             return withWarmup(Arrays.asList(messages));
         }
@@ -117,7 +111,6 @@ public class AccessorProtobufJsonWriter implements ProtobufJsonWriter<MessageOrB
          * @param messages typical messages
          * @return this builder
          */
-
         public Builder withWarmup(Collection<? extends Message> messages) {
             warmupMessages.addAll(messages);
             return this;
@@ -132,7 +125,6 @@ public class AccessorProtobufJsonWriter implements ProtobufJsonWriter<MessageOrB
          * @param types generated message classes
          * @return this builder
          */
-
         @SafeVarargs
         public final Builder withWarmupTypes(Class<? extends Message>... types) {
             return withWarmupTypes(Arrays.asList(types));
@@ -144,7 +136,6 @@ public class AccessorProtobufJsonWriter implements ProtobufJsonWriter<MessageOrB
          * @param types generated message classes
          * @return this builder
          */
-
         public Builder withWarmupTypes(Collection<Class<? extends Message>> types) {
             warmupTypes.addAll(types);
             return this;
@@ -154,10 +145,10 @@ public class AccessorProtobufJsonWriter implements ProtobufJsonWriter<MessageOrB
          * @param iterations how many times to write each warmup message, by default {@value #DEFAULT_WARMUP_ITERATIONS}
          * @return this builder
          */
-
         public Builder withWarmupIterations(int iterations) {
             if (iterations < 0) {
-                throw new IllegalArgumentException("Expected a non-negative number of warmup iterations, got " + iterations);
+                throw new IllegalArgumentException(
+                        "Expected a non-negative number of warmup iterations, got " + iterations);
             }
             this.warmupIterations = iterations;
             return this;
@@ -168,7 +159,6 @@ public class AccessorProtobufJsonWriter implements ProtobufJsonWriter<MessageOrB
          * @throws IllegalArgumentException if code cannot be generated for a registered message type (or a message type to
          *                                  warm up for), or a warmup message cannot be written
          */
-
         public ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> build() {
             JsonFilter filter = buildFilter();
             List<Class<? extends Message>> types = new ArrayList<>(messageTypes);
@@ -206,9 +196,11 @@ public class AccessorProtobufJsonWriter implements ProtobufJsonWriter<MessageOrB
             }
         }
 
-        private static void writeDiscarded(ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer, Message message) {
+        private static void writeDiscarded(
+                ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer, Message message) {
             OutputStream output = OutputStream.nullOutputStream();
-            try (JsonGenerator generator = ProtobufJsonWriterSupport.JSON_FACTORY.createGenerator(ObjectWriteContext.empty(), output)) {
+            try (JsonGenerator generator =
+                    ProtobufJsonWriterSupport.JSON_FACTORY.createGenerator(ObjectWriteContext.empty(), output)) {
                 writer.write(message, generator);
             }
         }

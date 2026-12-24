@@ -1,26 +1,24 @@
 package no.entur.protobuf.json.benchmark;
 
+import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
 import com.google.protobuf.Any;
 import com.google.protobuf.Timestamp;
 import com.google.protobuf.Value;
 import com.google.protobuf.util.JsonFormat;
 import com.google.protobuf_test_messages.proto3.TestMessagesProto3.TestAllTypesProto3;
+import java.io.IOException;
 import no.entur.protobuf.json.jsonformat.JsonFormatComparison;
 import no.entur.protobuf.json.test.BenchmarkPayloads;
 import no.entur.protobuf.json.test.RandomMessages;
 import org.curioswitch.common.protobuf.json.MessageMarshaller;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
-
-import static com.google.common.truth.Truth.assertThat;
-import static com.google.common.truth.Truth.assertWithMessage;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-
 /**
  * curioswitch protobuf-jackson writes the benchmark payloads like JsonFormat does, but fails for some valid messages.
  */
-
 public class CurioswitchProtobufJacksonTest {
 
     private static final JsonFormat.Printer JSON_FORMAT = JsonFormat.printer()
@@ -38,7 +36,8 @@ public class CurioswitchProtobufJacksonTest {
         for (String payload : BenchmarkPayloads.NAMES) {
             JsonFormatComparison.Result result = comparison.compare(BenchmarkPayloads.create(payload));
             assertWithMessage(payload + ": " + result).that(result.isSame()).isTrue();
-            assertThat(marshaller.writeValueAsBytes(BenchmarkPayloads.create(payload)).length).isGreaterThan(2);
+            assertThat(marshaller.writeValueAsBytes(BenchmarkPayloads.create(payload)).length)
+                    .isGreaterThan(2);
         }
     }
 

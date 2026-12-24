@@ -22,9 +22,7 @@ import com.google.protobuf.Value;
  * Well-known types with a special JSON mapping, see
  * <a href="https://protobuf.dev/programming-guides/json/">ProtoJSON format</a>.
  */
-
 public enum WellKnownType {
-
     ANY("google.protobuf.Any"),
     TIMESTAMP("google.protobuf.Timestamp"),
     DURATION("google.protobuf.Duration"),
@@ -52,7 +50,6 @@ public enum WellKnownType {
      * @param descriptor message type
      * @return well-known type, or null
      */
-
     public static WellKnownType of(Descriptor descriptor) {
         String name = descriptor.getFullName();
         if (!name.startsWith("google.protobuf.")) {
@@ -74,7 +71,6 @@ public enum WellKnownType {
      * @param fullName full name of the type, e.g. google.protobuf.Duration
      * @return descriptor, or null if the type is not a well-known type with a special JSON mapping
      */
-
     public static Descriptor findDescriptor(String fullName) {
         if (!fullName.startsWith("google.protobuf.")) {
             return null;

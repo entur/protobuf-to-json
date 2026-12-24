@@ -8,7 +8,6 @@ package no.entur.protobuf.json.path;
  * <br><br>
  * Ported from json-log-filter (Apache-2.0).
  */
-
 abstract class PathItem {
 
     // from one and upwards
@@ -27,7 +26,6 @@ abstract class PathItem {
      * @param fieldName field name
      * @return the next item if the field name matched, otherwise this item (or the wildcard branch)
      */
-
     abstract PathItem matchPath(int level, String fieldName);
 
     FilterType getType() {
@@ -40,7 +38,6 @@ abstract class PathItem {
      * @param level current level
      * @return this or an ancestor
      */
-
     PathItem constrain(int level) {
         if (this.level <= level) {
             return this;
@@ -67,7 +64,6 @@ abstract class PathItem {
      * @param fieldNames names of the fields of the object which can be matched
      * @return the strongest filter type, or null if no path goes on into the object other than through the field names
      */
-
     FilterType getTypeWithin(int level, String... fieldNames) {
         if (this.level != level) {
             return null;
@@ -79,7 +75,6 @@ abstract class PathItem {
      * @param fieldNames names of fields which are not counted
      * @return the strongest filter type of the paths which go on from this item, other than through the field names
      */
-
     FilterType getTypeWithin(String[] fieldNames) {
         return null;
     }
@@ -87,7 +82,6 @@ abstract class PathItem {
     /**
      * @return the strongest filter type of this item and the items after it, or null if there is none
      */
-
     FilterType getStrongestType() {
         return null;
     }

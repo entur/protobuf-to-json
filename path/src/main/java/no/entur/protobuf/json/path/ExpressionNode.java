@@ -8,7 +8,6 @@ import java.util.List;
  * <br><br>
  * Ported from json-log-filter (Apache-2.0).
  */
-
 class ExpressionNode {
 
     private String path;
@@ -30,7 +29,6 @@ class ExpressionNode {
      *
      * @param node node to merge, it is copied and not modified
      */
-
     void append(ExpressionNode node) {
         if (filterType != null) {
             // this node is filtered as a whole, which covers anything below it
@@ -55,7 +53,6 @@ class ExpressionNode {
      *
      * @param type filter type
      */
-
     void cover(FilterType type) {
         this.filterType = FilterType.strongest(this.filterType, type);
         this.children.clear();

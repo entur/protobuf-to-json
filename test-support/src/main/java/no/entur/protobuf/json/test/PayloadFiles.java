@@ -3,7 +3,6 @@ package no.entur.protobuf.json.test;
 import com.google.protobuf.Message;
 import com.google.protobuf.util.JsonFormat;
 import com.google.protobuf_test_messages.proto3.TestMessagesProto3.TestAllTypesProto3;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -31,7 +30,6 @@ import java.util.Set;
  * Run by the builds of the lite modules (with exec-maven-plugin, so that the full protobuf runtime stays off their classpath),
  * so that the files are not part of the sources.
  */
-
 public final class PayloadFiles {
 
     public static final String PROTOBUF_JACKSON_FILE = "protobuf-jackson.tsv";
@@ -40,14 +38,12 @@ public final class PayloadFiles {
 
     public static final int RANDOM_MESSAGES = 100;
 
-    private PayloadFiles() {
-    }
+    private PayloadFiles() {}
 
     /**
      * @param args the directory to write to
      * @throws IOException if a file could not be written
      */
-
     public static void main(String[] args) throws IOException {
         if (args.length != 1) {
             throw new IllegalArgumentException("Expected the directory to write to");
@@ -95,7 +91,8 @@ public final class PayloadFiles {
         return messages;
     }
 
-    private static void writeLines(Path file, Map<String, Message> messages, JsonFormat.Printer printer) throws IOException {
+    private static void writeLines(Path file, Map<String, Message> messages, JsonFormat.Printer printer)
+            throws IOException {
         JsonFormat.TypeRegistry typeRegistry = RandomMessages.createTypeRegistry();
         StringBuilder lines = new StringBuilder();
         for (Map.Entry<String, Message> entry : messages.entrySet()) {
@@ -103,10 +100,14 @@ public final class PayloadFiles {
             String json = printer.print(message);
             Set<List<Object>> untruncated = UntruncatedValues.find(json, message.getDescriptorForType(), typeRegistry);
             // compact JSON has no line breaks or tabs
-            lines.append(entry.getKey()).append('\t')
-                    .append(message.getDescriptorForType().getFullName()).append('\t')
-                    .append(Base64.getEncoder().encodeToString(message.toByteArray())).append('\t')
-                    .append(json).append('\t')
+            lines.append(entry.getKey())
+                    .append('\t')
+                    .append(message.getDescriptorForType().getFullName())
+                    .append('\t')
+                    .append(Base64.getEncoder().encodeToString(message.toByteArray()))
+                    .append('\t')
+                    .append(json)
+                    .append('\t')
                     .append(UntruncatedValues.toJson(untruncated))
                     .append('\n');
         }

@@ -1,7 +1,5 @@
 package no.entur.protobuf.json.lite;
 
-import no.entur.protobuf.json.lite.LiteFieldInfo.Kind;
-
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -15,6 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import no.entur.protobuf.json.lite.LiteFieldInfo.Kind;
 
 /**
  * Per message class information for writing JSON: the fields in field number order, with their JSON names and accessors.
@@ -30,13 +29,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * <br><br>
  * Based on the reflection-based {@code MessageLiteToString} of protobuf (BSD-3-Clause); the license text is in the NOTICE file.
  */
-
 final class LiteMessagePlan {
 
     /**
      * Cache of plans, and of enum names.
      */
-
     static final class Plans {
 
         private final Map<Class<?>, LiteMessagePlan> plans = new ConcurrentHashMap<>();
@@ -73,7 +70,6 @@ final class LiteMessagePlan {
          * @param value enum value
          * @return names
          */
-
         LiteEnumNames getEnumNames(LiteEnumNames names, Object value) {
             if (names != null) {
                 return names;
@@ -125,15 +121,17 @@ final class LiteMessagePlan {
             return constant.getInt(null);
         } catch (IllegalAccessException e) {
             // e.g. on the module path, if the package is not exported; skipping the field would write {} silently
-            throw new IllegalStateException("Unable to read " + type.getName() + "." + constant.getName() + "; on the module path, "
-                    + "the module of " + type.getName() + " must export its package (at least to no.entur.protobuf.json.lite)", e);
+            throw new IllegalStateException(
+                    "Unable to read " + type.getName() + "." + constant.getName() + "; on the module path, "
+                            + "the module of " + type.getName()
+                            + " must export its package (at least to no.entur.protobuf.json.lite)",
+                    e);
         }
     }
 
     /**
      * Public no-argument accessors of a message class, by name and by upper case name.
      */
-
     private static final class Accessors {
 
         private final Map<String, Method> byName = new HashMap<>();
@@ -168,7 +166,6 @@ final class LiteMessagePlan {
          * @param collectionType List or Map, or null for the accessor of a singular field
          * @return accessor, or null
          */
-
         private Method find(String name, String upperCaseName, Class<?> collectionType) {
             Method method = byName.get(name);
             if (method != null && matches(method, collectionType)) {
@@ -207,7 +204,6 @@ final class LiteMessagePlan {
          * @param valueClass class of the values, or null if unknown
          * @return accessor for the numbers of enum values, or null
          */
-
         Method getEnumNumberGetter(Class<?> valueClass, String name, Class<?> returnType) {
             if (valueClass != null && valueClass.isEnum()) {
                 return get(name, returnType);
@@ -236,11 +232,11 @@ final class LiteMessagePlan {
     /**
      * Name of a field, as in the names of its accessors.
      */
-
     private static final class FieldName {
 
         /** upper case name with underscores, from the field number constant */
         private final String base;
+
         private final String camelCase;
         private final String upperCase;
 
@@ -263,7 +259,8 @@ final class LiteMessagePlan {
         FieldName name = FieldName.of(base);
         LiteFieldInfo info = createField(name, number, accessors, plans);
         if (info == null) {
-            // protoc appends an underscore to names which would clash with other methods, e.g. getClass_() for a field named class
+            // protoc appends an underscore to names which would clash with other methods, e.g. getClass_() for a field
+            // named class
             info = createField(name.withUnderscore(), number, accessors, plans);
         }
         return info;
@@ -272,7 +269,6 @@ final class LiteMessagePlan {
     /**
      * @return the field, or null if it has no accessors with the name, e.g. as it is an extension
      */
-
     private static LiteFieldInfo createField(FieldName name, int number, Accessors accessors, Plans plans) {
         Method mapGetter = accessors.findMapGetter(name);
         if (mapGetter != null) {
@@ -289,7 +285,8 @@ final class LiteMessagePlan {
         return null;
     }
 
-    private static LiteFieldInfo createMapField(FieldName name, int number, Method getter, Accessors accessors, Plans plans) {
+    private static LiteFieldInfo createMapField(
+            FieldName name, int number, Method getter, Accessors accessors, Plans plans) {
         String accessorName = getAccessorName(getter, "Map");
         LiteValueType keyType = getValueType(getTypeArgument(getter, 0));
         Class<?> valueClass = getTypeArgument(getter, 1);
@@ -297,22 +294,42 @@ final class LiteMessagePlan {
 
         LiteValueType valueType = getValueType(valueClass);
         LiteEnumNames enumNames = getEnumNames(valueType, valueClass, plans);
-        return new LiteFieldInfo(number, toJsonName(name.base, accessorName), Kind.MAP, getter, null, valueGetter,
-                valueType, valueClass, enumNames, keyType);
+        return new LiteFieldInfo(
+                number,
+                toJsonName(name.base, accessorName),
+                Kind.MAP,
+                getter,
+                null,
+                valueGetter,
+                valueType,
+                valueClass,
+                enumNames,
+                keyType);
     }
 
-    private static LiteFieldInfo createRepeatedField(FieldName name, int number, Method getter, Accessors accessors, Plans plans) {
+    private static LiteFieldInfo createRepeatedField(
+            FieldName name, int number, Method getter, Accessors accessors, Plans plans) {
         String accessorName = getAccessorName(getter, "List");
         Class<?> valueClass = getTypeArgument(getter, 0);
         Method valueGetter = accessors.getEnumNumberGetter(valueClass, "get" + accessorName + "ValueList", List.class);
 
         LiteValueType valueType = getValueType(valueClass);
         LiteEnumNames enumNames = getEnumNames(valueType, valueClass, plans);
-        return new LiteFieldInfo(number, toJsonName(name.base, accessorName), Kind.REPEATED, getter, null, valueGetter,
-                valueType, valueClass, enumNames, null);
+        return new LiteFieldInfo(
+                number,
+                toJsonName(name.base, accessorName),
+                Kind.REPEATED,
+                getter,
+                null,
+                valueGetter,
+                valueType,
+                valueClass,
+                enumNames,
+                null);
     }
 
-    private static LiteFieldInfo createSingularField(FieldName name, int number, Method getter, Accessors accessors, Plans plans) {
+    private static LiteFieldInfo createSingularField(
+            FieldName name, int number, Method getter, Accessors accessors, Plans plans) {
         String accessorName = getAccessorName(getter, "");
         Method hazzer = accessors.get("has" + accessorName, boolean.class);
         Class<?> valueClass = getter.getReturnType();
@@ -320,14 +337,22 @@ final class LiteMessagePlan {
 
         LiteValueType valueType = getValueType(valueClass);
         LiteEnumNames enumNames = getEnumNames(valueType, valueClass, plans);
-        return new LiteFieldInfo(number, toJsonName(name.base, accessorName), Kind.SINGULAR, getter, hazzer, valueGetter,
-                valueType, valueClass, enumNames, null);
+        return new LiteFieldInfo(
+                number,
+                toJsonName(name.base, accessorName),
+                Kind.SINGULAR,
+                getter,
+                hazzer,
+                valueGetter,
+                valueType,
+                valueClass,
+                enumNames,
+                null);
     }
 
     /**
      * @return the name of a getter without get and the suffix, e.g. FieldName for getFieldNameList
      */
-
     private static String getAccessorName(Method getter, String suffix) {
         String name = getter.getName();
         return name.substring("get".length(), name.length() - suffix.length());
@@ -366,7 +391,6 @@ final class LiteMessagePlan {
      * @param name field name
      * @return camel case name
      */
-
     static String toJavaCamelCase(String name) {
         StringBuilder result = new StringBuilder(name.length());
         boolean capitalizeNext = true;
@@ -395,7 +419,6 @@ final class LiteMessagePlan {
      * @param accessor the accessor name without prefix and suffix, e.g. FieldName for getFieldNameList
      * @return JSON name
      */
-
     static String toJsonName(String base, String accessor) {
         boolean aligned = isAligned(base, accessor);
 
@@ -426,7 +449,6 @@ final class LiteMessagePlan {
     /**
      * Check whether the accessor name has the same letters and digits as the field name, so that they can be compared.
      */
-
     private static boolean isAligned(String base, String accessor) {
         int letters = 0;
         for (int i = 0; i < base.length(); i++) {
@@ -446,8 +468,8 @@ final class LiteMessagePlan {
      *
      * @param capitalized whether the accessor name capitalizes the letter in any case
      */
-
-    private static boolean isOriginallyUpperCase(String base, int index, String accessor, int accessorIndex, boolean capitalized) {
+    private static boolean isOriginallyUpperCase(
+            String base, int index, String accessor, int accessorIndex, boolean capitalized) {
         if (!capitalized) {
             return LiteJsonValues.isUpperCase(accessor.charAt(accessorIndex));
         }
@@ -470,7 +492,6 @@ final class LiteMessagePlan {
      * @param name field name
      * @return JSON name
      */
-
     static String toJsonName(CharSequence name) {
         StringBuilder result = new StringBuilder(name.length());
         boolean capitalizeNext = false;

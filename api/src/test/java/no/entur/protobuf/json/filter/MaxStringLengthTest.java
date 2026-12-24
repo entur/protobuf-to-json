@@ -6,7 +6,6 @@ import static com.google.common.truth.Truth.assertWithMessage;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Random;
-
 import org.junit.jupiter.api.Test;
 
 public class MaxStringLengthTest {
@@ -32,7 +31,8 @@ public class MaxStringLengthTest {
         byte[] message = JsonFilter.DEFAULT_TRUNCATE_MESSAGE.getBytes(StandardCharsets.UTF_8);
         int keepBytes = MaxStringLength.getKeepBytes(truncated);
         byte[] buffer = new byte[keepBytes + message.length + 10];
-        int length = MaxStringLength.fill(bytes, 0, keepBytes, message, MaxStringLength.getRemovedCharacters(truncated), buffer);
+        int length = MaxStringLength.fill(
+                bytes, 0, keepBytes, message, MaxStringLength.getRemovedCharacters(truncated), buffer);
         return new String(buffer, 0, length, StandardCharsets.UTF_8);
     }
 
@@ -80,11 +80,28 @@ public class MaxStringLengthTest {
     @Test
     public void digits() {
         int[] values = {
-                0, 9, 10, 99, 100, 9999, 10000, 99999, 100000, 999999, 1000000, 9999999, 10000000, 99999999,
-                100000000, 999999999, 1000000000, Integer.MAX_VALUE
+            0,
+            9,
+            10,
+            99,
+            100,
+            9999,
+            10000,
+            99999,
+            100000,
+            999999,
+            1000000,
+            9999999,
+            10000000,
+            99999999,
+            100000000,
+            999999999,
+            1000000000,
+            Integer.MAX_VALUE
         };
         for (int value : values) {
-            assertThat(MaxStringLength.lengthToDigits(value)).isEqualTo(Integer.toString(value).length());
+            assertThat(MaxStringLength.lengthToDigits(value))
+                    .isEqualTo(Integer.toString(value).length());
         }
     }
 

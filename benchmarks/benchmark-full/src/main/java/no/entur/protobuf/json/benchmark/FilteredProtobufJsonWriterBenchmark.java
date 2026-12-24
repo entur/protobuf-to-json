@@ -3,6 +3,9 @@ package no.entur.protobuf.json.benchmark;
 import com.google.protobuf.Message;
 import com.google.protobuf.MessageOrBuilder;
 import com.google.protobuf.util.JsonFormat;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 import no.entur.protobuf.json.ProtobufJsonWriter;
 import no.entur.protobuf.json.accessor.AccessorProtobufJsonWriter;
 import no.entur.protobuf.json.stream.CodedOutputStreamProtobufJsonWriter;
@@ -23,16 +26,11 @@ import org.openjdk.jmh.annotations.Warmup;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.json.JsonFactory;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.util.concurrent.TimeUnit;
-
 /**
  * Filtered output of the transcoding, stream and accessor writers, which filter while writing, with the filters of
  * {@linkplain BenchmarkFilters}.
  * Each benchmark writes a message to a (byte-based) JSON generator, like a JSON log encoder does.
  */
-
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
@@ -62,22 +60,32 @@ public class FilteredProtobufJsonWriterBenchmark {
         ProtobufJsonWriterBenchmark.serializeToBinary(message);
 
         JsonFormat.TypeRegistry typeRegistry = RandomMessages.createTypeRegistry();
-        String unfiltered = TranscodingProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry).build().writeAsString(message);
+        String unfiltered = TranscodingProtobufJsonWriter.newBuilder()
+                .withTypeRegistry(typeRegistry)
+                .build()
+                .writeAsString(message);
 
         int size = unfiltered.length();
-        transcodeWriter = BenchmarkFilters
-                .configure(TranscodingProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry), filter, payload, size)
+        transcodeWriter = BenchmarkFilters.configure(
+                        TranscodingProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry),
+                        filter,
+                        payload,
+                        size)
                 .build();
-        streamWriter = BenchmarkFilters
-                .configure(CodedOutputStreamProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry), filter, payload, size)
+        streamWriter = BenchmarkFilters.configure(
+                        CodedOutputStreamProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry),
+                        filter,
+                        payload,
+                        size)
                 .build();
-        accessorWriter = BenchmarkFilters
-                .configure(AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry), filter, payload, size)
+        accessorWriter = BenchmarkFilters.configure(
+                        AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry), filter, payload, size)
                 .build();
 
         // all write the same
         String transcoded = transcodeWriter.writeAsString(message);
-        if (!transcoded.equals(streamWriter.writeAsString(message)) || !transcoded.equals(accessorWriter.writeAsString(message))) {
+        if (!transcoded.equals(streamWriter.writeAsString(message))
+                || !transcoded.equals(accessorWriter.writeAsString(message))) {
             throw new IllegalStateException("Expected the same output");
         }
     }

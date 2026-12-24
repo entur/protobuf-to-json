@@ -4,6 +4,9 @@ import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.google.protobuf.MessageLite;
 import com.google.protobuf.MessageLiteOrBuilder;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 import no.entur.protobuf.json.ProtobufJsonWriter;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
@@ -17,15 +20,10 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.Warmup;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.util.concurrent.TimeUnit;
-
 /**
  * How fast the lite writer writes to a byte-based JSON generator, depending on whether it has also written to a character-based
  * generator (e.g. with writeAsString) in the same JVM: the JIT compiles the writer for the kinds of generators it has written to.
  */
-
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
@@ -45,7 +43,8 @@ public class LiteWriterJitBenchmark {
     private final JsonFactory factory = new JsonFactory();
     private final ByteArrayOutputStream output = new ByteArrayOutputStream(1 << 20);
 
-    private final ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> writer = LitePayloads.newBuilder().build();
+    private final ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> writer =
+            LitePayloads.newBuilder().build();
 
     @Setup
     public void setup() throws IOException {

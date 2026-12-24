@@ -1,5 +1,8 @@
 package no.entur.protobuf.json.lite;
 
+import static com.google.common.truth.Truth.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.json.JsonWriteFeature;
@@ -8,10 +11,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.protobuf.InvalidProtocolBufferException;
 import com.google.protobuf.MessageLiteOrBuilder;
 import com.google.protobuf_test_messages.proto3.TestMessagesProto3.TestAllTypesProto3;
-import no.entur.protobuf.json.ProtobufJsonWriter;
-import no.entur.protobuf.json.filter.ReferenceFilter;
-import org.junit.jupiter.api.function.Executable;
-
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -24,31 +23,32 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-
-import static com.google.common.truth.Truth.assertThat;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import no.entur.protobuf.json.ProtobufJsonWriter;
+import no.entur.protobuf.json.filter.ReferenceFilter;
+import org.junit.jupiter.api.function.Executable;
 
 /**
  * Shared by the lite tests.
  */
-
 public final class LiteTestSupport {
 
-    public static final String TEST_ALL_TYPES_PROTO3_URL = "type.googleapis.com/protobuf_test_messages.proto3.TestAllTypesProto3";
+    public static final String TEST_ALL_TYPES_PROTO3_URL =
+            "type.googleapis.com/protobuf_test_messages.proto3.TestAllTypesProto3";
 
     public static final JsonFactory FACTORY = new JsonFactory();
-    public static final JsonFactory COMBINING_FACTORY
-            = JsonFactory.builder().enable(JsonWriteFeature.COMBINE_UNICODE_SURROGATES_IN_UTF8).build();
+    public static final JsonFactory COMBINING_FACTORY = JsonFactory.builder()
+            .enable(JsonWriteFeature.COMBINE_UNICODE_SURROGATES_IN_UTF8)
+            .build();
 
     public static final ObjectMapper MAPPER = new ObjectMapper();
 
     /** Jackson 2 outputs for the reference filter */
     public static final ReferenceFilter.Output CHARS = output(FACTORY, false);
+
     public static final ReferenceFilter.Output UTF8 = output(COMBINING_FACTORY, true);
     public static final ReferenceFilter.Output UTF8_ESCAPED_SURROGATES = output(FACTORY, true);
 
-    private LiteTestSupport() {
-    }
+    private LiteTestSupport() {}
 
     /**
      * Assert that a write fails because of the content of a message, for example an unresolved google.protobuf.Any: the
@@ -56,7 +56,6 @@ public final class LiteTestSupport {
      *
      * @return the cause
      */
-
     public static InvalidProtocolBufferException assertInvalidProtocolBuffer(Executable write) {
         UncheckedIOException e = assertThrows(UncheckedIOException.class, write);
         assertThat(e).hasCauseThat().isInstanceOf(InvalidProtocolBufferException.class);
@@ -64,7 +63,8 @@ public final class LiteTestSupport {
     }
 
     public static LiteProtobufJsonWriter.Builder newBuilder() {
-        return LiteProtobufJsonWriter.newBuilder().withAnyType(TEST_ALL_TYPES_PROTO3_URL, TestAllTypesProto3.getDefaultInstance());
+        return LiteProtobufJsonWriter.newBuilder()
+                .withAnyType(TEST_ALL_TYPES_PROTO3_URL, TestAllTypesProto3.getDefaultInstance());
     }
 
     public static ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> writer() {
@@ -74,8 +74,8 @@ public final class LiteTestSupport {
     /**
      * Write to a char-based generator.
      */
-
-    public static String writeChars(ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> writer, MessageLiteOrBuilder message)
+    public static String writeChars(
+            ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> writer, MessageLiteOrBuilder message)
             throws IOException {
         return writtenChars(writer, message).json();
     }
@@ -83,11 +83,10 @@ public final class LiteTestSupport {
     /**
      * The output of a write, and whether the whole message was written.
      */
+    public record Written(String json, boolean complete) {}
 
-    public record Written(String json, boolean complete) {
-    }
-
-    public static Written writtenChars(ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> writer, MessageLiteOrBuilder message)
+    public static Written writtenChars(
+            ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> writer, MessageLiteOrBuilder message)
             throws IOException {
         StringWriter output = new StringWriter();
         boolean complete;
@@ -100,14 +99,19 @@ public final class LiteTestSupport {
     /**
      * Write to a byte-based generator, with surrogate pairs escaped (the Jackson 2 default) or combined.
      */
-
-    public static String writeBytes(ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> writer, MessageLiteOrBuilder message,
-            boolean combineSurrogates) throws IOException {
+    public static String writeBytes(
+            ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> writer,
+            MessageLiteOrBuilder message,
+            boolean combineSurrogates)
+            throws IOException {
         return writtenBytes(writer, message, combineSurrogates).json();
     }
 
-    public static Written writtenBytes(ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> writer, MessageLiteOrBuilder message,
-            boolean combineSurrogates) throws IOException {
+    public static Written writtenBytes(
+            ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> writer,
+            MessageLiteOrBuilder message,
+            boolean combineSurrogates)
+            throws IOException {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         boolean complete;
         try (JsonGenerator generator = getFactory(combineSurrogates).createGenerator(output)) {
@@ -187,7 +191,6 @@ public final class LiteTestSupport {
      * @param name resource name
      * @return the columns of each line
      */
-
     public static List<String[]> readMessages(String name) throws IOException {
         List<String[]> messages = new ArrayList<>();
         for (String line : new String(readResource(name), StandardCharsets.UTF_8).split("\n")) {
@@ -209,7 +212,6 @@ public final class LiteTestSupport {
      *
      * @return the differences
      */
-
     public static List<String> compare(JsonNode expected, JsonNode actual) {
         List<String> differences = new ArrayList<>();
         compare("", expected, actual, differences);
@@ -228,8 +230,8 @@ public final class LiteTestSupport {
 
     private static void compareObjects(String path, JsonNode expected, JsonNode actual, List<String> differences) {
         if (expected.size() != actual.size()) {
-            differences.add(path + ": expected " + expected.size() + " fields, got " + actual.size()
-                    + " (" + fieldNames(expected) + " vs " + fieldNames(actual) + ")");
+            differences.add(path + ": expected " + expected.size() + " fields, got " + actual.size() + " ("
+                    + fieldNames(expected) + " vs " + fieldNames(actual) + ")");
         }
         for (Iterator<Map.Entry<String, JsonNode>> iterator = expected.fields(); iterator.hasNext(); ) {
             Map.Entry<String, JsonNode> entry = iterator.next();
@@ -310,6 +312,7 @@ public final class LiteTestSupport {
 
     private static boolean isUnsignedAsSigned(BigDecimal expected, BigDecimal actual) {
         BigDecimal difference = expected.subtract(actual);
-        return difference.compareTo(new BigDecimal(TWO_TO_32)) == 0 || difference.compareTo(new BigDecimal(TWO_TO_64)) == 0;
+        return difference.compareTo(new BigDecimal(TWO_TO_32)) == 0
+                || difference.compareTo(new BigDecimal(TWO_TO_64)) == 0;
     }
 }

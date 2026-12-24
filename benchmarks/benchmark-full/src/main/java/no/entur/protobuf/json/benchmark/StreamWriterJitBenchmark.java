@@ -2,6 +2,9 @@ package no.entur.protobuf.json.benchmark;
 
 import com.google.protobuf.Message;
 import com.google.protobuf.MessageOrBuilder;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 import no.entur.protobuf.json.ProtobufJsonWriter;
 import no.entur.protobuf.json.accessor.AccessorProtobufJsonWriter;
 import no.entur.protobuf.json.stream.CodedOutputStreamProtobufJsonWriter;
@@ -23,10 +26,6 @@ import org.openjdk.jmh.annotations.Warmup;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.json.JsonFactory;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.util.concurrent.TimeUnit;
-
 /**
  * How fast the stream writer is, depending on whether the message types are also serialized to binary in the same JVM.
  * The stream writer runs the generated serialization code of the messages with its own CodedOutputStream, and the JIT compiles
@@ -34,7 +33,6 @@ import java.util.concurrent.TimeUnit;
  * itself, and the accessor writer and curioswitch protobuf-jackson, which read the fields with their accessors.
  * See BinarySerializationBenchmark for the other way around.
  */
-
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
@@ -54,15 +52,18 @@ public class StreamWriterJitBenchmark {
     private final JsonFactory factory = JsonFactory.builder().build();
     private final ByteArrayOutputStream output = new ByteArrayOutputStream(1 << 20);
 
-    private final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> streamWriter = CodedOutputStreamProtobufJsonWriter.newBuilder()
-            .withTypeRegistry(RandomMessages.createTypeRegistry())
-            .build();
-    private final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> transcodeWriter = TranscodingProtobufJsonWriter.newBuilder()
-            .withTypeRegistry(RandomMessages.createTypeRegistry())
-            .build();
-    private final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> accessorWriter = AccessorProtobufJsonWriter.newBuilder()
-            .withTypeRegistry(RandomMessages.createTypeRegistry())
-            .build();
+    private final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> streamWriter =
+            CodedOutputStreamProtobufJsonWriter.newBuilder()
+                    .withTypeRegistry(RandomMessages.createTypeRegistry())
+                    .build();
+    private final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> transcodeWriter =
+            TranscodingProtobufJsonWriter.newBuilder()
+                    .withTypeRegistry(RandomMessages.createTypeRegistry())
+                    .build();
+    private final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> accessorWriter =
+            AccessorProtobufJsonWriter.newBuilder()
+                    .withTypeRegistry(RandomMessages.createTypeRegistry())
+                    .build();
     private final MessageMarshaller curioswitchMarshaller = CurioswitchProtobufJackson.createMarshaller();
 
     @Setup

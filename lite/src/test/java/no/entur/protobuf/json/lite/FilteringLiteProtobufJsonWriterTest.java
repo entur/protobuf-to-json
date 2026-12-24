@@ -1,5 +1,9 @@
 package no.entur.protobuf.json.lite;
 
+import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -20,13 +24,6 @@ import com.google.protobuf_test_messages.proto3.TestMessagesProto3.TestAllTypesP
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
-import no.entur.protobuf.json.ProtobufJsonWriter;
-import no.entur.protobuf.json.UnresolvedAny;
-import no.entur.protobuf.json.filter.ReferenceFilter;
-import no.entur.protobuf.json.path.PathExpressions;
-import no.entur.protobuf.json.test.protobufjackson.GithubApi.SearchResponse;
-import org.junit.jupiter.api.Test;
-
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -40,16 +37,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
-
-import static com.google.common.truth.Truth.assertThat;
-import static com.google.common.truth.Truth.assertWithMessage;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import no.entur.protobuf.json.ProtobufJsonWriter;
+import no.entur.protobuf.json.UnresolvedAny;
+import no.entur.protobuf.json.filter.ReferenceFilter;
+import no.entur.protobuf.json.path.PathExpressions;
+import no.entur.protobuf.json.test.protobufjackson.GithubApi.SearchResponse;
+import org.junit.jupiter.api.Test;
 
 /**
  * The filtering writer writes the same as filtering the output of the plain writer with the {@linkplain ReferenceFilter},
  * for char-based generators, and for byte-based (UTF-8) generators with surrogate pairs escaped (the Jackson 2 default) or combined.
  */
-
 public class FilteringLiteProtobufJsonWriterTest {
 
     private static final int[] MAX_STRING_LENGTHS = {-1, -1, 0, 1, 3, 8, 20, 50};
@@ -109,21 +107,23 @@ public class FilteringLiteProtobufJsonWriterTest {
     /**
      * A message for the filter tests, with the locations of the strings which max string length does not apply to.
      */
-
-    record TestMessage(String name, MessageLite message, Set<List<Object>> untruncated) {
-    }
+    record TestMessage(String name, MessageLite message, Set<List<Object>> untruncated) {}
 
     /**
      * The benchmark payloads, messages with all kinds of values (including strings with surrogate pairs and escapes) and random
      * messages, written during the build from the full protobuf messages (see FilterTestMessages and PayloadFiles in the
      * test-support module).
      */
-
     static List<TestMessage> messages() throws Exception {
         Map<String, MessageLite> types = new HashMap<>();
-        for (MessageLite type : new MessageLite[] {TestAllTypesProto3.getDefaultInstance(), TestAllTypesProto2.getDefaultInstance(),
-                SearchResponse.getDefaultInstance(), Type.getDefaultInstance(), Struct.getDefaultInstance(),
-                Timestamp.getDefaultInstance()}) {
+        for (MessageLite type : new MessageLite[] {
+            TestAllTypesProto3.getDefaultInstance(),
+            TestAllTypesProto2.getDefaultInstance(),
+            SearchResponse.getDefaultInstance(),
+            Type.getDefaultInstance(),
+            Struct.getDefaultInstance(),
+            Timestamp.getDefaultInstance()
+        }) {
             types.put(type.getClass().getName(), type);
         }
         Map<String, String> javaNames = Map.of(
@@ -138,9 +138,10 @@ public class FilteringLiteProtobufJsonWriterTest {
         for (String[] columns : LiteTestSupport.readMessages("/payloads/filter-messages.tsv")) {
             MessageLite type = types.get(javaNames.get(columns[1]));
             assertWithMessage(columns[1]).that(type).isNotNull();
-            MessageLite message = type.getParserForType().parseFrom(Base64.getDecoder().decode(columns[2]));
-            List<List<Object>> untruncated = LiteTestSupport.MAPPER.readValue(columns[4], new TypeReference<List<List<Object>>>() {
-            });
+            MessageLite message =
+                    type.getParserForType().parseFrom(Base64.getDecoder().decode(columns[2]));
+            List<List<Object>> untruncated =
+                    LiteTestSupport.MAPPER.readValue(columns[4], new TypeReference<List<List<Object>>>() {});
             messages.add(new TestMessage(columns[0], message, new HashSet<>(untruncated)));
         }
         return messages;
@@ -160,9 +161,12 @@ public class FilteringLiteProtobufJsonWriterTest {
         for (int i = 0; i < 100_000; i++) {
             text.append('x');
         }
-        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder().setOptionalString(text.toString()).build();
-        ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> writer
-                = LiteTestSupport.newBuilder().withAnonymizePaths("$..optionalInt32").build();
+        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder()
+                .setOptionalString(text.toString())
+                .build();
+        ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> writer = LiteTestSupport.newBuilder()
+                .withAnonymizePaths("$..optionalInt32")
+                .build();
         JsonGenerator generator = LiteTestSupport.FACTORY.createGenerator(failing);
 
         UncheckedIOException e = assertThrows(UncheckedIOException.class, () -> writer.write(message, generator));
@@ -173,11 +177,15 @@ public class FilteringLiteProtobufJsonWriterTest {
     public void unresolvedAnyIsFilteredLikeItsJson() throws Exception {
         Any any = Any.newBuilder()
                 .setTypeUrl("type.googleapis.com/unknown.Type")
-                .setValue(ByteString.copyFrom(new byte[]{0, 1, 2, (byte) 0xff}))
+                .setValue(ByteString.copyFrom(new byte[] {0, 1, 2, (byte) 0xff}))
                 .build();
-        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder().setOptionalAny(any).setOptionalInt32(1).build();
-        ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> plain
-                = LiteTestSupport.newBuilder().withUnresolvedAny(UnresolvedAny.VALUE).build();
+        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder()
+                .setOptionalAny(any)
+                .setOptionalInt32(1)
+                .build();
+        ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> plain = LiteTestSupport.newBuilder()
+                .withUnresolvedAny(UnresolvedAny.VALUE)
+                .build();
         String json = LiteTestSupport.writeChars(plain, message);
         String root = LiteTestSupport.writeChars(plain, any);
         assertThat(json)
@@ -188,43 +196,78 @@ public class FilteringLiteProtobufJsonWriterTest {
         Set<List<Object>> unresolved = Set.of(List.of("optionalAny"));
         Set<List<Object>> unresolvedRoot = Set.of(List.of());
 
-        String anonymized = "{\"optionalInt32\":1,\"optionalAny\":{\"@type\":\"type.googleapis.com/unknown.Type\",\"@value\":\"*\"}}";
-        String pruned = "{\"optionalInt32\":1,\"optionalAny\":{\"@type\":\"type.googleapis.com/unknown.Type\",\"@value\":\"[removed]\"}}";
+        String anonymized =
+                "{\"optionalInt32\":1,\"optionalAny\":{\"@type\":\"type.googleapis.com/unknown.Type\",\"@value\":\"*\"}}";
+        String pruned =
+                "{\"optionalInt32\":1,\"optionalAny\":{\"@type\":\"type.googleapis.com/unknown.Type\",\"@value\":\"[removed]\"}}";
 
         // paths which match the fields of the unresolved Any
         assertLiteUnresolved(message, json, unresolved, Filter.anonymize("$.optionalAny.@value"), anonymized);
         assertLiteUnresolved(message, json, unresolved, Filter.prune("$.optionalAny.@value"), pruned);
-        assertLiteUnresolved(message, json, unresolved, Filter.anonymize("$.optionalAny"),
+        assertLiteUnresolved(
+                message,
+                json,
+                unresolved,
+                Filter.anonymize("$.optionalAny"),
                 "{\"optionalInt32\":1,\"optionalAny\":{\"@type\":\"*\",\"@value\":\"*\"}}");
-        assertLiteUnresolved(message, json, unresolved, Filter.prune("$.optionalAny"),
+        assertLiteUnresolved(
+                message,
+                json,
+                unresolved,
+                Filter.prune("$.optionalAny"),
                 "{\"optionalInt32\":1,\"optionalAny\":\"[removed]\"}");
-        assertLiteUnresolved(message, json, unresolved, Filter.prune("$.optionalAny.@type", "$.optionalAny.@value.x"),
+        assertLiteUnresolved(
+                message,
+                json,
+                unresolved,
+                Filter.prune("$.optionalAny.@type", "$.optionalAny.@value.x"),
                 "{\"optionalInt32\":1,\"optionalAny\":{\"@type\":\"[removed]\",\"@value\":\"AAEC/w==\"}}");
 
         // paths which could have matched within the payload
         assertLiteUnresolved(message, json, unresolved, Filter.anonymize("$.optionalAny.password"), anonymized);
         assertLiteUnresolved(message, json, unresolved, Filter.anonymize("$.*.password"), anonymized);
         assertLiteUnresolved(message, json, unresolved, Filter.prune("$..password"), pruned);
-        assertLiteUnresolved(message, json, unresolved, new Filter(List.of("$.optionalAny.*"), List.of("$.optionalAny.x.y"), -1, -1),
+        assertLiteUnresolved(
+                message,
+                json,
+                unresolved,
+                new Filter(List.of("$.optionalAny.*"), List.of("$.optionalAny.x.y"), -1, -1),
                 "{\"optionalInt32\":1,\"optionalAny\":{\"@type\":\"*\",\"@value\":\"*\"}}");
-        assertLiteUnresolved(message, json, unresolved,
-                new Filter(List.of("$.optionalAny.x"), List.of("$.optionalAny.*.y"), -1, -1), pruned);
+        assertLiteUnresolved(
+                message,
+                json,
+                unresolved,
+                new Filter(List.of("$.optionalAny.x"), List.of("$.optionalAny.*.y"), -1, -1),
+                pruned);
 
         // max string length and size, also of the whole anonymized Any
         assertLiteUnresolved(message, json, unresolved, Filter.maxStringLength(4), null);
         for (int maxSize = 2; maxSize <= json.length() + 1; maxSize++) {
             assertLiteUnresolved(message, json, unresolved, Filter.maxSize(maxSize), null);
-            assertLiteUnresolved(message, json, unresolved, Filter.anonymize("$.optionalAny").withMaxSize(maxSize), null);
-            assertLiteUnresolved(message, json, unresolved,
-                    Filter.prune("$..x").withMaxStringLength(4).withMaxSize(maxSize), null);
+            assertLiteUnresolved(
+                    message, json, unresolved, Filter.anonymize("$.optionalAny").withMaxSize(maxSize), null);
+            assertLiteUnresolved(
+                    message,
+                    json,
+                    unresolved,
+                    Filter.prune("$..x").withMaxStringLength(4).withMaxSize(maxSize),
+                    null);
         }
 
-        assertLiteUnresolved(any, root, unresolvedRoot, Filter.anonymize("$.@value"),
+        assertLiteUnresolved(
+                any,
+                root,
+                unresolvedRoot,
+                Filter.anonymize("$.@value"),
                 "{\"@type\":\"type.googleapis.com/unknown.Type\",\"@value\":\"*\"}");
-        assertLiteUnresolved(any, root, unresolvedRoot, Filter.anonymize("$.value"),
+        assertLiteUnresolved(
+                any,
+                root,
+                unresolvedRoot,
+                Filter.anonymize("$.value"),
                 "{\"@type\":\"type.googleapis.com/unknown.Type\",\"@value\":\"*\"}");
-        assertLiteUnresolved(any, root, unresolvedRoot, Filter.prune("$.*"),
-                "{\"@type\":\"[removed]\",\"@value\":\"[removed]\"}");
+        assertLiteUnresolved(
+                any, root, unresolvedRoot, Filter.prune("$.*"), "{\"@type\":\"[removed]\",\"@value\":\"[removed]\"}");
     }
 
     /**
@@ -232,9 +275,9 @@ public class FilteringLiteProtobufJsonWriterTest {
      *
      * @param expected expected output, or null to only compare with the reference filter
      */
-
-    private static void assertLiteUnresolved(MessageLiteOrBuilder message, String json, Set<List<Object>> unresolved, Filter filter,
-            String expected) throws Exception {
+    private static void assertLiteUnresolved(
+            MessageLiteOrBuilder message, String json, Set<List<Object>> unresolved, Filter filter, String expected)
+            throws Exception {
         ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> writer = LiteTestSupport.newBuilder()
                 .withUnresolvedAny(UnresolvedAny.VALUE)
                 .withAnonymizePaths(filter.anonymizes())
@@ -245,11 +288,14 @@ public class FilteringLiteProtobufJsonWriterTest {
         ReferenceFilter reference = filter.toReferenceFilter();
         String description = filter + " " + json;
         String actual = LiteTestSupport.writeChars(writer, message);
-        assertWithMessage("chars " + description).that(actual)
+        assertWithMessage("chars " + description)
+                .that(actual)
                 .isEqualTo(reference.process(json, LiteTestSupport.CHARS, Set.of(), unresolved));
-        assertWithMessage("bytes " + description).that(LiteTestSupport.writeBytes(writer, message, true))
+        assertWithMessage("bytes " + description)
+                .that(LiteTestSupport.writeBytes(writer, message, true))
                 .isEqualTo(reference.process(json, LiteTestSupport.UTF8, Set.of(), unresolved));
-        assertWithMessage("escaped " + description).that(LiteTestSupport.writeBytes(writer, message, false))
+        assertWithMessage("escaped " + description)
+                .that(LiteTestSupport.writeBytes(writer, message, false))
                 .isEqualTo(reference.process(json, LiteTestSupport.UTF8_ESCAPED_SURROGATES, Set.of(), unresolved));
         if (expected != null) {
             assertWithMessage(description).that(actual).isEqualTo(expected);
@@ -270,7 +316,8 @@ public class FilteringLiteProtobufJsonWriterTest {
                 if (filter.isEmpty()) {
                     continue;
                 }
-                if (!assertSameAsReferenceFilter(message.message(), json, filter, message.untruncated()).equals(json)) {
+                if (!assertSameAsReferenceFilter(message.message(), json, filter, message.untruncated())
+                        .equals(json)) {
                     changed++;
                 }
                 compared++;
@@ -286,9 +333,8 @@ public class FilteringLiteProtobufJsonWriterTest {
      *
      * @return the output (chars)
      */
-
-    private String assertSameAsReferenceFilter(MessageLiteOrBuilder message, String json, Filter filter, Set<List<Object>> untruncated)
-            throws Exception {
+    private String assertSameAsReferenceFilter(
+            MessageLiteOrBuilder message, String json, Filter filter, Set<List<Object>> untruncated) throws Exception {
         ReferenceFilter referenceFilter = filter.toReferenceFilter();
 
         ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> writer = filter.build();
@@ -300,20 +346,39 @@ public class FilteringLiteProtobufJsonWriterTest {
         String description = filter + " " + json;
         assertSame("chars " + description, actualChars, json, LiteTestSupport.CHARS, referenceFilter, untruncated);
         assertSame("bytes " + description, actualBytes, json, LiteTestSupport.UTF8, referenceFilter, untruncated);
-        assertSame("escaped " + description, escaped, json, LiteTestSupport.UTF8_ESCAPED_SURROGATES, referenceFilter, untruncated);
+        assertSame(
+                "escaped " + description,
+                escaped,
+                json,
+                LiteTestSupport.UTF8_ESCAPED_SURROGATES,
+                referenceFilter,
+                untruncated);
 
         boolean objectOrArray = json.startsWith("{") || json.startsWith("[");
         if (filter.maxSize() != -1 && objectOrArray) {
-            assertWithMessage("chars " + description).that(actualChars.json().length()).isAtMost(filter.maxSize());
-            assertWithMessage("bytes " + description).that(utf8Length(actualBytes.json())).isAtMost(filter.maxSize());
-            assertWithMessage("escaped " + description).that(utf8Length(escaped.json())).isAtMost(filter.maxSize());
+            assertWithMessage("chars " + description)
+                    .that(actualChars.json().length())
+                    .isAtMost(filter.maxSize());
+            assertWithMessage("bytes " + description)
+                    .that(utf8Length(actualBytes.json()))
+                    .isAtMost(filter.maxSize());
+            assertWithMessage("escaped " + description)
+                    .that(utf8Length(escaped.json()))
+                    .isAtMost(filter.maxSize());
         }
         return actualChars.json();
     }
 
-    private static void assertSame(String description, LiteTestSupport.Written actual, String json, ReferenceFilter.Output output,
-            ReferenceFilter referenceFilter, Set<List<Object>> untruncated) {
-        assertWithMessage(description).that(actual.json()).isEqualTo(referenceFilter.process(json, output, untruncated));
+    private static void assertSame(
+            String description,
+            LiteTestSupport.Written actual,
+            String json,
+            ReferenceFilter.Output output,
+            ReferenceFilter referenceFilter,
+            Set<List<Object>> untruncated) {
+        assertWithMessage(description)
+                .that(actual.json())
+                .isEqualTo(referenceFilter.process(json, output, untruncated));
         // the writer reports truncation where the reference filter truncates
         boolean complete = !referenceFilter.truncates(json, output, untruncated);
         assertWithMessage("complete " + description).that(actual.complete()).isEqualTo(complete);
@@ -330,9 +395,9 @@ public class FilteringLiteProtobufJsonWriterTest {
     /**
      * @param untruncated locations of the strings which max string length does not apply to
      */
-
     private String write(MessageLiteOrBuilder message, Filter filter, Set<List<Object>> untruncated) throws Exception {
-        return assertSameAsReferenceFilter(message, LiteTestSupport.writeChars(unfiltered, message), filter, untruncated);
+        return assertSameAsReferenceFilter(
+                message, LiteTestSupport.writeChars(unfiltered, message), filter, untruncated);
     }
 
     @Test
@@ -343,10 +408,12 @@ public class FilteringLiteProtobufJsonWriterTest {
                 .build();
 
         assertThat(LiteTestSupport.writtenChars(unfiltered, message).complete()).isTrue();
-        LiteTestSupport.Written complete = LiteTestSupport.writtenChars(LiteTestSupport.newBuilder().withMaxSize(1024).build(), message);
+        LiteTestSupport.Written complete = LiteTestSupport.writtenChars(
+                LiteTestSupport.newBuilder().withMaxSize(1024).build(), message);
         assertThat(complete.complete()).isTrue();
 
-        LiteTestSupport.Written truncated = LiteTestSupport.writtenChars(LiteTestSupport.newBuilder().withMaxSize(48).build(), message);
+        LiteTestSupport.Written truncated = LiteTestSupport.writtenChars(
+                LiteTestSupport.newBuilder().withMaxSize(48).build(), message);
         assertThat(truncated.json()).isEqualTo("{\"optionalInt32\":1}");
         assertThat(truncated.complete()).isFalse();
     }
@@ -363,8 +430,10 @@ public class FilteringLiteProtobufJsonWriterTest {
 
         for (TestMessage testMessage : messages()) {
             MessageLite message = testMessage.message();
-            assertThat(LiteTestSupport.writeChars(writer, message)).isEqualTo(LiteTestSupport.writeChars(unfiltered, message));
-            assertThat(LiteTestSupport.writeBytes(writer, message, true)).isEqualTo(LiteTestSupport.writeBytes(unfiltered, message, true));
+            assertThat(LiteTestSupport.writeChars(writer, message))
+                    .isEqualTo(LiteTestSupport.writeChars(unfiltered, message));
+            assertThat(LiteTestSupport.writeBytes(writer, message, true))
+                    .isEqualTo(LiteTestSupport.writeBytes(unfiltered, message, true));
             assertThat(LiteTestSupport.writeBytes(writer, message, false))
                     .isEqualTo(LiteTestSupport.writeBytes(unfiltered, message, false));
             assertThat(writer.writeAsString(message)).isEqualTo(unfiltered.writeAsString(message));
@@ -384,14 +453,21 @@ public class FilteringLiteProtobufJsonWriterTest {
                 .putMapStringString("b", "2")
                 .setOptionalAny(Any.newBuilder()
                         .setTypeUrl(LiteTestSupport.TEST_ALL_TYPES_PROTO3_URL)
-                        .setValue(TestAllTypesProto3.newBuilder().setOptionalString("y").build().toByteString()))
+                        .setValue(TestAllTypesProto3.newBuilder()
+                                .setOptionalString("y")
+                                .build()
+                                .toByteString()))
                 .build();
 
-        assertThat(write(message, Filter.prune("$.optionalNestedMessage", "$.mapStringString.a", "$.optionalAny.@type")))
-                .isEqualTo("{\"optionalInt32\":5,\"optionalNestedMessage\":\"[removed]\",\"repeatedNestedEnum\":[\"BAR\",99],"
-                        + "\"mapStringString\":{\"a\":\"[removed]\",\"b\":\"2\"},\"optionalAny\":{\"@type\":\"[removed]\","
-                        + "\"optionalString\":\"y\"}}");
-        assertThat(write(message, Filter.anonymize("$.optionalNestedMessage", "$.repeatedNestedEnum", "$..optionalString")))
+        assertThat(write(
+                        message, Filter.prune("$.optionalNestedMessage", "$.mapStringString.a", "$.optionalAny.@type")))
+                .isEqualTo(
+                        "{\"optionalInt32\":5,\"optionalNestedMessage\":\"[removed]\",\"repeatedNestedEnum\":[\"BAR\",99],"
+                                + "\"mapStringString\":{\"a\":\"[removed]\",\"b\":\"2\"},\"optionalAny\":{\"@type\":\"[removed]\","
+                                + "\"optionalString\":\"y\"}}");
+        assertThat(write(
+                        message,
+                        Filter.anonymize("$.optionalNestedMessage", "$.repeatedNestedEnum", "$..optionalString")))
                 .isEqualTo("{\"optionalInt32\":5,\"optionalNestedMessage\":{\"a\":\"*\","
                         + "\"corecursive\":{\"optionalString\":\"*\"}},\"repeatedNestedEnum\":[\"*\",\"*\"],"
                         + "\"mapStringString\":{\"a\":\"1\",\"b\":\"2\"},"
@@ -411,13 +487,14 @@ public class FilteringLiteProtobufJsonWriterTest {
         TestAllTypesProto3 message = TestAllTypesProto3.newBuilder()
                 .setOptionalInt64(Long.MIN_VALUE)
                 .setOptionalString("abcd😀" + "x".repeat(20))
-                .setOptionalBytes(ByteString.copyFrom(new byte[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}))
+                .setOptionalBytes(ByteString.copyFrom(new byte[] {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}))
                 .setOptionalNestedEnum(NestedEnum.BAZ)
                 .putMapStringString("a very long key, which is never truncated", "v")
                 .setOptionalTimestamp(Timestamp.newBuilder().setSeconds(1700000000))
                 .build();
 
-        Set<List<Object>> untruncated = Set.of(List.of("optionalInt64"), List.of("optionalNestedEnum"), List.of("optionalTimestamp"));
+        Set<List<Object>> untruncated =
+                Set.of(List.of("optionalInt64"), List.of("optionalNestedEnum"), List.of("optionalTimestamp"));
         assertThat(write(message, Filter.maxStringLength(5), untruncated))
                 .isEqualTo("{\"optionalInt64\":\"-9223372036854775808\",\"optionalString\":\"abcd... + 22\","
                         + "\"optionalBytes\":\"AAECA... + 11\",\"optionalNestedEnum\":\"BAZ\","
@@ -438,7 +515,8 @@ public class FilteringLiteProtobufJsonWriterTest {
                 .setOptionalNestedEnum(NestedEnum.NEG)
                 .addRepeatedInt64(1234567890123L)
                 .putMapStringNestedEnum("key", NestedEnum.BAZ)
-                .setOptionalTimestamp(Timestamp.newBuilder().setSeconds(1700000000).setNanos(123456789))
+                .setOptionalTimestamp(
+                        Timestamp.newBuilder().setSeconds(1700000000).setNanos(123456789))
                 .setOptionalDuration(Duration.newBuilder().setSeconds(-1234567).setNanos(-890000000))
                 .setOptionalInt64Wrapper(Int64Value.newBuilder().setValue(Long.MIN_VALUE))
                 .setOptionalStringWrapper(StringValue.newBuilder().setValue("a string wrapper which is text"))
@@ -456,19 +534,20 @@ public class FilteringLiteProtobufJsonWriterTest {
                 List.of("optionalDuration"),
                 List.of("optionalTimestamp"));
 
-        assertThat(write(message, Filter.maxStringLength(0), untruncated)).isEqualTo("{"
-                + "\"optionalInt64\":\"-9223372036854775808\","
-                + "\"optionalSfixed64\":\"9223372036854775807\","
-                + "\"optionalFloat\":\"-Infinity\","
-                + "\"optionalDouble\":\"NaN\","
-                + "\"optionalString\":\"... + 22\","
-                + "\"optionalNestedEnum\":\"NEG\","
-                + "\"repeatedInt64\":[\"1234567890123\"],"
-                + "\"mapStringNestedEnum\":{\"key\":\"BAZ\"},"
-                + "\"optionalInt64Wrapper\":\"-9223372036854775808\","
-                + "\"optionalStringWrapper\":\"... + 30\","
-                + "\"optionalDuration\":\"-1234567.890s\","
-                + "\"optionalTimestamp\":\"2023-11-14T22:13:20.123456789Z\"}");
+        assertThat(write(message, Filter.maxStringLength(0), untruncated))
+                .isEqualTo("{"
+                        + "\"optionalInt64\":\"-9223372036854775808\","
+                        + "\"optionalSfixed64\":\"9223372036854775807\","
+                        + "\"optionalFloat\":\"-Infinity\","
+                        + "\"optionalDouble\":\"NaN\","
+                        + "\"optionalString\":\"... + 22\","
+                        + "\"optionalNestedEnum\":\"NEG\","
+                        + "\"repeatedInt64\":[\"1234567890123\"],"
+                        + "\"mapStringNestedEnum\":{\"key\":\"BAZ\"},"
+                        + "\"optionalInt64Wrapper\":\"-9223372036854775808\","
+                        + "\"optionalStringWrapper\":\"... + 30\","
+                        + "\"optionalDuration\":\"-1234567.890s\","
+                        + "\"optionalTimestamp\":\"2023-11-14T22:13:20.123456789Z\"}");
     }
 
     @Test
@@ -486,7 +565,8 @@ public class FilteringLiteProtobufJsonWriterTest {
     @Test
     public void wellKnownTypesAsRoot() throws Exception {
         Timestamp timestamp = Timestamp.newBuilder().setSeconds(1700000000).build();
-        assertThat(write(timestamp, Filter.maxStringLength(5), Set.of(List.of()))).isEqualTo("\"2023-11-14T22:13:20Z\"");
+        assertThat(write(timestamp, Filter.maxStringLength(5), Set.of(List.of())))
+                .isEqualTo("\"2023-11-14T22:13:20Z\"");
         // a root scalar value is always written
         assertThat(write(timestamp, Filter.maxSize(3))).isEqualTo("\"2023-11-14T22:13:20Z\"");
     }
@@ -509,7 +589,6 @@ public class FilteringLiteProtobufJsonWriterTest {
     /**
      * Path expressions for the keys in a JSON document: absolute paths (also with a wildcard) and any-paths.
      */
-
     static List<String> paths(String json) throws Exception {
         Set<String> paths = new LinkedHashSet<>();
         collect(LiteTestSupport.readTree(json), new ArrayList<>(), paths);

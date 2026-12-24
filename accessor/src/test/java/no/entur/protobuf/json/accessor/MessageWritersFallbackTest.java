@@ -1,23 +1,21 @@
 package no.entur.protobuf.json.accessor;
 
+import static com.google.common.truth.Truth.assertThat;
+
 import com.google.protobuf.DynamicMessage;
 import com.google.protobuf.Timestamp;
-import org.junit.jupiter.api.Test;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
-
-import static com.google.common.truth.Truth.assertThat;
+import org.junit.jupiter.api.Test;
 
 public class MessageWritersFallbackTest {
 
     /** Not a generated message, so writer generation fails. */
-    public static final class NotAGeneratedMessage {
-    }
+    public static final class NotAGeneratedMessage {}
 
     @Test
     public void logsAGenerationFailureOnce() {
@@ -30,12 +28,10 @@ public class MessageWritersFallbackTest {
             }
 
             @Override
-            public void flush() {
-            }
+            public void flush() {}
 
             @Override
-            public void close() {
-            }
+            public void close() {}
         };
         handler.setLevel(Level.ALL);
         Level previous = logger.getLevel();
@@ -72,12 +68,10 @@ public class MessageWritersFallbackTest {
             }
 
             @Override
-            public void flush() {
-            }
+            public void flush() {}
 
             @Override
-            public void close() {
-            }
+            public void close() {}
         };
         handler.setLevel(Level.ALL);
         Level previous = logger.getLevel();
@@ -104,12 +98,10 @@ public class MessageWritersFallbackTest {
             }
 
             @Override
-            public void flush() {
-            }
+            public void flush() {}
 
             @Override
-            public void close() {
-            }
+            public void close() {}
         };
         handler.setLevel(Level.ALL);
         Level previous = logger.getLevel();

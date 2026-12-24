@@ -22,10 +22,6 @@ import com.google.protobuf.Timestamp;
 import com.google.protobuf.UInt32Value;
 import com.google.protobuf.UInt64Value;
 import com.google.protobuf.Value;
-import no.entur.protobuf.json.plan.MessagePlan;
-import no.entur.protobuf.json.plan.MessagePlan.FieldInfo;
-import no.entur.protobuf.json.plan.WellKnownType;
-
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
@@ -36,18 +32,19 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import no.entur.protobuf.json.plan.MessagePlan;
+import no.entur.protobuf.json.plan.MessagePlan.FieldInfo;
+import no.entur.protobuf.json.plan.WellKnownType;
 
 /**
  * The accessors of a generated message class, per field, in field number order. They are found by the names protoc gives them
  * (following the rules of protoc's Java code generator, BSD-3-Clause), and verified with reflection.
  */
-
 final class MessageAccessors {
 
     /**
      * How a single value is read and written.
      */
-
     enum Kind {
         INT32(int.class),
         UINT32(int.class),
@@ -106,7 +103,6 @@ final class MessageAccessors {
     /**
      * Classes of the well-known types, which are written by {@linkplain AccessorJsonValues}.
      */
-
     private static final Map<WellKnownType, Class<? extends Message>> WELL_KNOWN_TYPES = Map.ofEntries(
             Map.entry(WellKnownType.ANY, Any.class),
             Map.entry(WellKnownType.TIMESTAMP, Timestamp.class),
@@ -128,16 +124,23 @@ final class MessageAccessors {
     /**
      * Accessor names which would collide with methods of the base classes, so protoc appends an underscore.
      */
-
     private static final Set<String> FORBIDDEN_NAMES = Set.of(
-            "Class", "DefaultInstanceForType", "ParserForType", "SerializedSize", "AllFields", "DescriptorForType",
-            "InitializationErrorString", "UnknownFields", "CachedSize");
+            "Class",
+            "DefaultInstanceForType",
+            "ParserForType",
+            "SerializedSize",
+            "AllFields",
+            "DescriptorForType",
+            "InitializationErrorString",
+            "UnknownFields",
+            "CachedSize");
 
     static final class Field {
 
         final FieldInfo info;
         /** of a single value, for map fields of the map value */
         final Kind kind;
+
         final WellKnownType wellKnownType;
         /** of a single value: primitive, String, ByteString, the enum class or the message class */
         final Class<?> type;
@@ -177,7 +180,6 @@ final class MessageAccessors {
         /**
          * @return true for repeated fields other than map fields
          */
-
         boolean isRepeated() {
             return info.repeated && !info.map;
         }
@@ -205,7 +207,6 @@ final class MessageAccessors {
      * @return accessors
      * @throws IllegalArgumentException if the class is not a generated message class, or an accessor is not found
      */
-
     static MessageAccessors of(Class<? extends Message> type, MessagePlan.Plans plans) {
         if (!isGeneratedMessageClass(type)) {
             throw new IllegalArgumentException(type.getName() + " is not a generated message class");
@@ -288,7 +289,6 @@ final class MessageAccessors {
     /**
      * @return the type of a single value
      */
-
     private static Class<?> getValueType(Class<? extends Message> type, FieldInfo info, Kind kind, String name) {
         if (kind.type != null) {
             return kind.type;
@@ -304,7 +304,8 @@ final class MessageAccessors {
             }
             valueType = getter.getReturnType();
         } catch (NoSuchMethodException e) {
-            throw new IllegalArgumentException("No accessor for field " + info.descriptor.getFullName() + " in " + type.getName(), e);
+            throw new IllegalArgumentException(
+                    "No accessor for field " + info.descriptor.getFullName() + " in " + type.getName(), e);
         }
         checkValueType(valueType, info, kind);
         return valueType;
@@ -316,7 +317,8 @@ final class MessageAccessors {
         }
         // e.g. Map<String, NestedMessage>
         Type returnType = get.getGenericReturnType();
-        if (returnType instanceof ParameterizedType mapType && mapType.getActualTypeArguments()[1] instanceof Class<?> valueType) {
+        if (returnType instanceof ParameterizedType mapType
+                && mapType.getActualTypeArguments()[1] instanceof Class<?> valueType) {
             checkValueType(valueType, value, kind);
             return valueType;
         }
@@ -331,12 +333,15 @@ final class MessageAccessors {
             default -> false;
         };
         if (!expected) {
-            throw new IllegalArgumentException("Unexpected type " + valueType.getName() + " for field " + info.descriptor.getFullName());
+            throw new IllegalArgumentException(
+                    "Unexpected type " + valueType.getName() + " for field " + info.descriptor.getFullName());
         }
     }
 
     private static boolean isPublicMessageClass(Class<?> type) {
-        return Message.class.isAssignableFrom(type) && type != DynamicMessage.class && Modifier.isPublic(type.getModifiers());
+        return Message.class.isAssignableFrom(type)
+                && type != DynamicMessage.class
+                && Modifier.isPublic(type.getModifiers());
     }
 
     private static Method getMethod(Class<?> type, String name, Class<?> returnType, Class<?>... parameterTypes) {
@@ -362,7 +367,6 @@ final class MessageAccessors {
      * @param fields the fields of a message type, in declaration order
      * @return names, in the same order
      */
-
     static String[] getAccessorNames(List<FieldDescriptor> fields) {
         String[] names = new String[fields.size()];
         for (int i = 0; i < names.length; i++) {
@@ -402,7 +406,6 @@ final class MessageAccessors {
     /**
      * A repeated field and a singular field conflict if the singular field has the name of an accessor of the repeated field.
      */
-
     private static boolean isConflicting(FieldDescriptor field1, String name1, FieldDescriptor field2, String name2) {
         if (field1.isRepeated() == field2.isRepeated()) {
             return false;
@@ -417,7 +420,6 @@ final class MessageAccessors {
      * Groups, and editions fields with delimited encoding which are declared like a group: a field named as its message type
      * in lower case, whose type is declared in the same scope.
      */
-
     private static boolean isGroupLike(FieldDescriptor field) {
         if (field.getType() != FieldDescriptor.Type.GROUP) {
             return false;
@@ -436,7 +438,6 @@ final class MessageAccessors {
      * Like protoc: letters after an underscore or a digit are capitalized, other characters (e.g. underscores) are removed,
      * and the first letter is capitalized.
      */
-
     static String underscoresToCamelCase(String input) {
         StringBuilder result = new StringBuilder(input.length());
         boolean capitalizeNext = true;

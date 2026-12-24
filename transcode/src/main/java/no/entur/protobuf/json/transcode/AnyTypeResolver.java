@@ -4,17 +4,15 @@ import com.google.protobuf.Any;
 import com.google.protobuf.Descriptors.Descriptor;
 import com.google.protobuf.InvalidProtocolBufferException;
 import com.google.protobuf.util.JsonFormat;
+import java.util.Objects;
 import no.entur.protobuf.json.UnresolvedAny;
 import no.entur.protobuf.json.plan.MessagePlan;
 import no.entur.protobuf.json.plan.MessagePlan.Plans;
 import no.entur.protobuf.json.plan.WellKnownType;
 
-import java.util.Objects;
-
 /**
  * Finds the message types of google.protobuf.Any values.
  */
-
 final class AnyTypeResolver {
 
     private final Plans plans;
@@ -36,7 +34,6 @@ final class AnyTypeResolver {
      * @return plan of the type, or null if the type is not registered
      * @throws InvalidProtocolBufferException if the type url is invalid, or if the type is not registered and that should fail
      */
-
     MessagePlan resolve(String typeUrl) throws InvalidProtocolBufferException {
         String typeName = getTypeName(typeUrl);
         Descriptor descriptor = typeRegistry.find(typeName);
@@ -60,7 +57,6 @@ final class AnyTypeResolver {
      * @return type name, e.g. google.protobuf.Duration
      * @throws InvalidProtocolBufferException if the type url has no slash, other than trailing slashes
      */
-
     private static String getTypeName(String typeUrl) throws InvalidProtocolBufferException {
         // JsonFormat splits on slashes, which drops trailing empty parts
         int end = typeUrl.length();

@@ -1,21 +1,19 @@
 package no.entur.protobuf.json.benchmark;
 
+import static com.google.common.truth.Truth.assertWithMessage;
+
 import com.google.protobuf.Message;
 import com.google.protobuf.util.JsonFormat;
+import java.util.ArrayList;
+import java.util.List;
 import no.entur.protobuf.json.test.BenchmarkPayloads;
 import no.entur.protobuf.json.test.RandomMessages;
 import no.entur.protobuf.json.transcode.TranscodingProtobufJsonWriter;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.List;
-
-import static com.google.common.truth.Truth.assertWithMessage;
-
 /**
  * Every path of the filters matches a field of its payload.
  */
-
 public class BenchmarkFiltersTest {
 
     private static final JsonFormat.TypeRegistry TYPE_REGISTRY = RandomMessages.createTypeRegistry();

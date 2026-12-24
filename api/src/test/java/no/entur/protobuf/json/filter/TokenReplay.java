@@ -3,7 +3,6 @@ package no.entur.protobuf.json.filter;
 import java.io.ByteArrayOutputStream;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
-
 import no.entur.protobuf.json.path.FilterType;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.JsonParser;
@@ -16,7 +15,6 @@ import tools.jackson.core.json.JsonFactory;
  * Reference writer: copies a JSON document token by token, filtered via {@linkplain FilterContext} the same way as
  * the protobuf writers do.
  */
-
 public final class TokenReplay {
 
     private static final JsonFactory FACTORY = new JsonFactory();
@@ -36,7 +34,7 @@ public final class TokenReplay {
     public static String toChars(String json, JsonFilter filter) {
         StringWriter output = new StringWriter();
         try (JsonParser parser = FACTORY.createParser(ObjectReadContext.empty(), json);
-             JsonGenerator generator = FACTORY.createGenerator(ObjectWriteContext.empty(), output)) {
+                JsonGenerator generator = FACTORY.createGenerator(ObjectWriteContext.empty(), output)) {
             new TokenReplay(parser, generator, filter.newContext(false)).writeRoot();
         }
         return output.toString();
@@ -45,7 +43,7 @@ public final class TokenReplay {
     public static String toBytes(String json, JsonFilter filter) {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         try (JsonParser parser = FACTORY.createParser(ObjectReadContext.empty(), json);
-             JsonGenerator generator = FACTORY.createGenerator(ObjectWriteContext.empty(), output)) {
+                JsonGenerator generator = FACTORY.createGenerator(ObjectWriteContext.empty(), output)) {
             new TokenReplay(parser, generator, filter.newContext(true)).writeRoot();
         }
         return output.toString(StandardCharsets.UTF_8);
@@ -63,7 +61,6 @@ public final class TokenReplay {
      * @param anonymize whether to anonymize the value
      * @return false if writing stopped, as the max size is reached
      */
-
     private boolean writeValue(JsonToken token, String name, boolean anonymize) {
         if (token == JsonToken.START_OBJECT) {
             return writeObject(name, anonymize);
@@ -146,7 +143,8 @@ public final class TokenReplay {
     }
 
     private boolean writeString(String name, String text) {
-        int keep = MaxStringLength.getTruncatedLength(text, filter.getMaxStringLength(), filter.getTruncateMessageLength());
+        int keep = MaxStringLength.getTruncatedLength(
+                text, filter.getMaxStringLength(), filter.getTruncateMessageLength());
         if (keep != -1) {
             return writeTruncated(name, text, keep);
         }

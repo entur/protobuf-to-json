@@ -8,6 +8,8 @@ public class AccessorJsonFormatConformanceTest extends AbstractJsonFormatConform
 
     @Override
     protected ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer() {
-        return AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(TestSupport.TYPE_REGISTRY).build();
+        return AccessorProtobufJsonWriter.newBuilder()
+                .withTypeRegistry(TestSupport.TYPE_REGISTRY)
+                .build();
     }
 }

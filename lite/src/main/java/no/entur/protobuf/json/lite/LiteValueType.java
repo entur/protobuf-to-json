@@ -7,7 +7,6 @@ import com.google.protobuf.NullValue;
 /**
  * Java type of a field value, as returned by the generated accessors.
  */
-
 enum LiteValueType {
     INT,
     LONG,

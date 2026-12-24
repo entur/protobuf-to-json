@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
-
 import no.entur.protobuf.json.filter.JsonFilter;
 import no.entur.protobuf.json.filter.JsonStrings;
 
@@ -22,7 +21,6 @@ import no.entur.protobuf.json.filter.JsonStrings;
  *
  * @param <B> builder type
  */
-
 public abstract class AbstractProtobufJsonWriterBuilder<B extends AbstractProtobufJsonWriterBuilder<B>> {
 
     protected int maxStringLength = -1;
@@ -49,11 +47,10 @@ public abstract class AbstractProtobufJsonWriterBuilder<B extends AbstractProtob
      * @param maxStringLength max length in UTF-16 characters, or -1 for no limit
      * @return this builder
      */
-
     public B withMaxStringLength(int maxStringLength) {
         if (maxStringLength < -1 || maxStringLength > JsonFilter.MAX_STRING_LENGTH) {
-            throw new IllegalArgumentException(
-                    "Expected -1 or a max string length from 0 to " + JsonFilter.MAX_STRING_LENGTH + ", got " + maxStringLength);
+            throw new IllegalArgumentException("Expected -1 or a max string length from 0 to "
+                    + JsonFilter.MAX_STRING_LENGTH + ", got " + maxStringLength);
         }
         this.maxStringLength = maxStringLength;
         return self();
@@ -69,7 +66,6 @@ public abstract class AbstractProtobufJsonWriterBuilder<B extends AbstractProtob
      * @param maxSize max size, or -1 for no limit
      * @return this builder
      */
-
     public B withMaxSize(int maxSize) {
         if (maxSize < -1) {
             throw new IllegalArgumentException("Expected -1 or a non-negative max size, got " + maxSize);
@@ -94,7 +90,6 @@ public abstract class AbstractProtobufJsonWriterBuilder<B extends AbstractProtob
      * @param paths path expressions
      * @return this builder
      */
-
     public B withPrunePaths(String... paths) {
         return withPrunePaths(Arrays.asList(paths));
     }
@@ -111,7 +106,6 @@ public abstract class AbstractProtobufJsonWriterBuilder<B extends AbstractProtob
      * @param keys field names
      * @return this builder
      */
-
     public B withAnonymizeKeys(String... keys) {
         return withAnonymizeKeys(Arrays.asList(keys));
     }
@@ -130,7 +124,6 @@ public abstract class AbstractProtobufJsonWriterBuilder<B extends AbstractProtob
      * @param keys field names
      * @return this builder
      */
-
     public B withPruneKeys(String... keys) {
         return withPruneKeys(Arrays.asList(keys));
     }
@@ -148,7 +141,6 @@ public abstract class AbstractProtobufJsonWriterBuilder<B extends AbstractProtob
      * @param message message
      * @return this builder
      */
-
     public B withAnonymizeMessage(String message) {
         return withAnonymizeRawJsonValue(JsonStrings.quote(message));
     }
@@ -159,7 +151,6 @@ public abstract class AbstractProtobufJsonWriterBuilder<B extends AbstractProtob
      * @param message message
      * @return this builder
      */
-
     public B withPruneMessage(String message) {
         return withPruneRawJsonValue(JsonStrings.quote(message));
     }
@@ -170,7 +161,6 @@ public abstract class AbstractProtobufJsonWriterBuilder<B extends AbstractProtob
      * @param raw JSON value, i.e. {@code "\"*\""} or {@code "null"}
      * @return this builder
      */
-
     public B withAnonymizeRawJsonValue(String raw) {
         this.anonymizeRawJsonValue = raw;
         return self();
@@ -182,7 +172,6 @@ public abstract class AbstractProtobufJsonWriterBuilder<B extends AbstractProtob
      * @param raw JSON value, i.e. {@code "\"[removed]\""} or {@code "null"}
      * @return this builder
      */
-
     public B withPruneRawJsonValue(String raw) {
         this.pruneRawJsonValue = raw;
         return self();
@@ -194,7 +183,6 @@ public abstract class AbstractProtobufJsonWriterBuilder<B extends AbstractProtob
      * @param message message, i.e. {@code "... + "}
      * @return this builder
      */
-
     public B withTruncateMessage(String message) {
         this.truncateMessage = message;
         return self();
@@ -209,7 +197,6 @@ public abstract class AbstractProtobufJsonWriterBuilder<B extends AbstractProtob
      * @param unresolvedAny behaviour, not null
      * @return this builder
      */
-
     public B withUnresolvedAny(UnresolvedAny unresolvedAny) {
         if (unresolvedAny == null) {
             throw new IllegalArgumentException("Expected an unresolved Any behaviour");
@@ -224,13 +211,18 @@ public abstract class AbstractProtobufJsonWriterBuilder<B extends AbstractProtob
      * @return the filter, or null if no filter option is set
      * @throws IllegalArgumentException if a path expression is not valid
      */
-
     protected JsonFilter buildFilter() {
         if (!hasFilterOption()) {
             return null;
         }
-        return new JsonFilter(maxStringLength, maxSize, anonymizeFilters, pruneFilters,
-                anonymizeRawJsonValue, pruneRawJsonValue, truncateMessage);
+        return new JsonFilter(
+                maxStringLength,
+                maxSize,
+                anonymizeFilters,
+                pruneFilters,
+                anonymizeRawJsonValue,
+                pruneRawJsonValue,
+                truncateMessage);
     }
 
     private boolean hasFilterOption() {

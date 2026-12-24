@@ -4,6 +4,11 @@ import com.google.protobuf.DynamicMessage;
 import com.google.protobuf.Message;
 import com.google.protobuf.Timestamp;
 import com.google.protobuf.util.JsonFormat;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.Locale;
 import no.entur.protobuf.json.filter.JsonFilter;
 import no.entur.protobuf.json.plan.FilteredJsonValues;
 import no.entur.protobuf.json.plan.MessagePlan;
@@ -13,12 +18,6 @@ import no.entur.protobuf.json.transcode.FilteringTranscodingProtobufJsonWriter;
 import no.entur.protobuf.json.transcode.TranscodingProtobufJsonWriter;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.ObjectWriteContext;
-
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.util.Collections;
-import java.util.Locale;
 
 /**
  * Checks that the sinks handle how the protobuf version at runtime writes messages to a {@linkplain com.google.protobuf.CodedOutputStream}.
@@ -36,42 +35,51 @@ import java.util.Locale;
  * The check runs once for each sink, the first time a writer which uses it is created: the unfiltered writers only load and
  * check the unfiltered sink, and the filtering writers only the filtering sink (and the filter classes).
  */
-
 final class CodedOutputStreamConventions {
 
-    private static final JsonFormat.TypeRegistry TYPE_REGISTRY = JsonFormat.TypeRegistry.newBuilder().add(Timestamp.getDescriptor()).build();
+    private static final JsonFormat.TypeRegistry TYPE_REGISTRY =
+            JsonFormat.TypeRegistry.newBuilder().add(Timestamp.getDescriptor()).build();
 
     // in holders, so that each sink is checked the first time it is used
     private static final class Unfiltered {
 
         private static final Throwable FAILURE = check(SinkType.UNFILTERED);
 
-        private Unfiltered() {
-        }
+        private Unfiltered() {}
     }
 
     private static final class Filtering {
 
         // matches no field of the probes, so that values are matched against a path but not filtered
-        private static final JsonFilter FILTER = new JsonFilter(-1, -1, Collections.singletonList("$..none"), null,
-                JsonFilter.DEFAULT_ANONYMIZE_RAW_JSON_VALUE, JsonFilter.DEFAULT_PRUNE_RAW_JSON_VALUE, JsonFilter.DEFAULT_TRUNCATE_MESSAGE);
+        private static final JsonFilter FILTER = new JsonFilter(
+                -1,
+                -1,
+                Collections.singletonList("$..none"),
+                null,
+                JsonFilter.DEFAULT_ANONYMIZE_RAW_JSON_VALUE,
+                JsonFilter.DEFAULT_PRUNE_RAW_JSON_VALUE,
+                JsonFilter.DEFAULT_TRUNCATE_MESSAGE);
 
         private static final Throwable FAILURE = check(SinkType.FILTERING);
 
-        private Filtering() {
-        }
+        private Filtering() {}
 
         private static void verify(Message message, Plans plans, MessagePlan plan, byte[] bytes) throws IOException {
-            FilteringTranscodingProtobufJsonWriter transcoder = new FilteringTranscodingProtobufJsonWriter(plans, TYPE_REGISTRY, FILTER);
+            FilteringTranscodingProtobufJsonWriter transcoder =
+                    new FilteringTranscodingProtobufJsonWriter(plans, TYPE_REGISTRY, FILTER);
             String expected = write(generator -> transcoder.writeMessage(
                     bytes, 0, bytes.length, plan, new FilteredJsonValues(FILTER, generator), null, null, 0, false));
-            compare(message, FilteringCodedOutputStreamJsonSink.class, expected, generator ->
-                    new FilteringCodedOutputStreamJsonSink(plans, transcoder, new FilteredJsonValues(FILTER, generator)).write(message));
+            compare(
+                    message,
+                    FilteringCodedOutputStreamJsonSink.class,
+                    expected,
+                    generator -> new FilteringCodedOutputStreamJsonSink(
+                                    plans, transcoder, new FilteredJsonValues(FILTER, generator))
+                            .write(message));
         }
     }
 
-    private CodedOutputStreamConventions() {
-    }
+    private CodedOutputStreamConventions() {}
 
     /**
      * Check that a sink writes the probe messages correctly.
@@ -79,12 +87,13 @@ final class CodedOutputStreamConventions {
      * @param sinkType the sink to check
      * @throws IllegalStateException if not
      */
-
     static void verify(SinkType sinkType) {
         Throwable failure = getFailure(sinkType);
         if (failure != null) {
-            throw new IllegalStateException("The " + sinkType.name().toLowerCase(Locale.ROOT)
-                    + " stream writers do not handle how this protobuf version writes messages to a CodedOutputStream", failure);
+            throw new IllegalStateException(
+                    "The " + sinkType.name().toLowerCase(Locale.ROOT)
+                            + " stream writers do not handle how this protobuf version writes messages to a CodedOutputStream",
+                    failure);
         }
     }
 
@@ -115,7 +124,6 @@ final class CodedOutputStreamConventions {
      * @throws IllegalStateException if a sink fails or writes different JSON
      * @throws IOException           if transcoding fails
      */
-
     static void verify(Message probe, Message message) throws IOException {
         verify(probe, message, SinkType.UNFILTERED);
         verify(probe, message, SinkType.FILTERING);
@@ -130,7 +138,6 @@ final class CodedOutputStreamConventions {
      * @throws IllegalStateException if the sink fails or writes different JSON
      * @throws IOException           if transcoding fails
      */
-
     static void verify(Message probe, Message message, SinkType sinkType) throws IOException {
         Plans plans = new Plans();
         MessagePlan plan = plans.get(probe.getDescriptorForType());
@@ -141,8 +148,12 @@ final class CodedOutputStreamConventions {
             Filtering.verify(message, plans, plan, bytes);
         } else {
             TranscodingProtobufJsonWriter transcoder = new TranscodingProtobufJsonWriter(plans, TYPE_REGISTRY);
-            String expected = write(generator -> transcoder.writeMessage(bytes, 0, bytes.length, plan, generator, null));
-            compare(message, CodedOutputStreamJsonSink.class, expected,
+            String expected =
+                    write(generator -> transcoder.writeMessage(bytes, 0, bytes.length, plan, generator, null));
+            compare(
+                    message,
+                    CodedOutputStreamJsonSink.class,
+                    expected,
                     generator -> new CodedOutputStreamJsonSink(plans, transcoder, generator).write(message));
         }
     }
@@ -157,7 +168,8 @@ final class CodedOutputStreamConventions {
             throw new IllegalStateException(sink.getSimpleName() + " failed to write " + name, e);
         }
         if (!expected.equals(actual)) {
-            throw new IllegalStateException(sink.getSimpleName() + " wrote " + name + " as " + actual + ", expected " + expected);
+            throw new IllegalStateException(
+                    sink.getSimpleName() + " wrote " + name + " as " + actual + ", expected " + expected);
         }
     }
 
@@ -168,7 +180,8 @@ final class CodedOutputStreamConventions {
     private static String write(Write write) throws IOException {
         // as ProtobufJsonWriterSupport.writeAsString
         ByteArrayOutputStream output = new ByteArrayOutputStream();
-        try (JsonGenerator generator = ProtobufJsonWriterSupport.JSON_FACTORY.createGenerator(ObjectWriteContext.empty(), output)) {
+        try (JsonGenerator generator =
+                ProtobufJsonWriterSupport.JSON_FACTORY.createGenerator(ObjectWriteContext.empty(), output)) {
             write.write(generator);
         }
         return output.toString(StandardCharsets.UTF_8);

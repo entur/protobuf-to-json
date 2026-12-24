@@ -1,6 +1,7 @@
 package no.entur.protobuf.json.stream;
 
 import com.google.protobuf.Message;
+import java.io.IOException;
 import no.entur.protobuf.json.path.FilterType;
 import no.entur.protobuf.json.plan.FilteredJsonValues;
 import no.entur.protobuf.json.plan.MessagePlan.FieldInfo;
@@ -10,8 +11,6 @@ import no.entur.protobuf.json.transcode.FilteringTranscodingProtobufJsonWriter;
 import tools.jackson.core.SerializableString;
 import tools.jackson.core.io.SerializedString;
 
-import java.io.IOException;
-
 /**
  * Writes values as JSON with filtering. Every value is first prepared (see {@linkplain #prepare(FieldInfo)}), which matches paths and
  * starts the array or object of a repeated or map field, then written, anonymized, pruned or skipped. Pruned messages are not
@@ -20,13 +19,11 @@ import java.io.IOException;
  * Once max size is reached, {@linkplain FilteredJsonValues} writes nothing more but closing brackets, while the fields are still
  * tracked so that the open arrays and objects are closed.
  */
-
 final class FilteringCodedOutputStreamJsonSink extends AbstractJsonSink {
 
     /**
      * What to do with a value.
      */
-
     private enum Action {
         SKIP,
         WRITE,
@@ -41,7 +38,8 @@ final class FilteringCodedOutputStreamJsonSink extends AbstractJsonSink {
     private SerializableString name;
     private int nameSize;
 
-    FilteringCodedOutputStreamJsonSink(Plans plans, FilteringTranscodingProtobufJsonWriter transcoder, FilteredJsonValues values) {
+    FilteringCodedOutputStreamJsonSink(
+            Plans plans, FilteringTranscodingProtobufJsonWriter transcoder, FilteredJsonValues values) {
         super(plans);
         this.transcoder = transcoder;
         this.values = values;
@@ -54,7 +52,6 @@ final class FilteringCodedOutputStreamJsonSink extends AbstractJsonSink {
      *
      * @return what to do with the value; the name to write it with is in {@linkplain #name}
      */
-
     private Action prepare(FieldInfo field) {
         if (field.repeated) {
             name = null;
@@ -74,7 +71,6 @@ final class FilteringCodedOutputStreamJsonSink extends AbstractJsonSink {
      *
      * @return what to do with the value; the name to write it with is in {@linkplain #name}
      */
-
     private Action prepareEntry() {
         String key = takeNewKey();
         if (key == null) {
@@ -95,7 +91,6 @@ final class FilteringCodedOutputStreamJsonSink extends AbstractJsonSink {
     /**
      * What to do with an array element or a map entry, by the state of the array or object.
      */
-
     private static Action toElementAction(ContainerState state) {
         if (state == ContainerState.STARTED) {
             return Action.WRITE;
@@ -122,7 +117,6 @@ final class FilteringCodedOutputStreamJsonSink extends AbstractJsonSink {
      * @param parent the message with the field
      * @return new state; not started if writing stopped
      */
-
     private ContainerState startContainer(Frame parent, FieldInfo field) {
         if (parent.containerState == ContainerState.NOT_STARTED) {
             parent.containerState = startContainer(field, parent.anonymize);
@@ -163,7 +157,6 @@ final class FilteringCodedOutputStreamJsonSink extends AbstractJsonSink {
      *
      * @return true if the value should be written as is
      */
-
     private boolean applyToScalar(Action action) {
         switch (action) {
             case WRITE:
@@ -184,7 +177,6 @@ final class FilteringCodedOutputStreamJsonSink extends AbstractJsonSink {
      *
      * @return true if the message should be written, possibly with anonymized values
      */
-
     private boolean applyToMessage(Action action) {
         anonymizeMessage = action == Action.ANONYMIZE;
         if (action == Action.PRUNE) {

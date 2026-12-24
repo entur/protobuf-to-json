@@ -3,15 +3,14 @@ package no.entur.protobuf.json.test;
 import com.google.protobuf.Descriptors.Descriptor;
 import com.google.protobuf.Descriptors.FieldDescriptor;
 import com.google.protobuf.util.JsonFormat;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
-
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Finds the string values in the JSON of a message which max string length does not apply to: 64-bit integers, enum names,
@@ -24,17 +23,27 @@ import java.util.Set;
  * The same walk finds the unresolved google.protobuf.Any values, <code>{"@type": url, "@value": base64}</code>, see
  * {@linkplain #findUnresolvedAnys(String, Descriptor, JsonFormat.TypeRegistry)}.
  */
-
 public final class UntruncatedValues {
 
     private static final JsonMapper MAPPER = new JsonMapper();
 
     // well-known types written as the value of a "value" field within google.protobuf.Any
     private static final Set<String> ANY_VALUE_TYPES = Set.of(
-            "google.protobuf.Any", "google.protobuf.Timestamp", "google.protobuf.Duration", "google.protobuf.FieldMask",
-            "google.protobuf.Struct", "google.protobuf.Value", "google.protobuf.ListValue",
-            "google.protobuf.DoubleValue", "google.protobuf.FloatValue", "google.protobuf.Int64Value", "google.protobuf.UInt64Value",
-            "google.protobuf.Int32Value", "google.protobuf.UInt32Value", "google.protobuf.BoolValue", "google.protobuf.StringValue",
+            "google.protobuf.Any",
+            "google.protobuf.Timestamp",
+            "google.protobuf.Duration",
+            "google.protobuf.FieldMask",
+            "google.protobuf.Struct",
+            "google.protobuf.Value",
+            "google.protobuf.ListValue",
+            "google.protobuf.DoubleValue",
+            "google.protobuf.FloatValue",
+            "google.protobuf.Int64Value",
+            "google.protobuf.UInt64Value",
+            "google.protobuf.Int32Value",
+            "google.protobuf.UInt32Value",
+            "google.protobuf.BoolValue",
+            "google.protobuf.StringValue",
             "google.protobuf.BytesValue");
 
     private static final Set<String> NAN_AND_INFINITY = Set.of("NaN", "Infinity", "-Infinity");
@@ -56,7 +65,6 @@ public final class UntruncatedValues {
      * @param typeRegistry types of google.protobuf.Any values
      * @return locations of the string values which are not truncated
      */
-
     public static Set<List<Object>> find(String json, Descriptor type, JsonFormat.TypeRegistry typeRegistry) {
         UntruncatedValues values = new UntruncatedValues(typeRegistry);
         values.message(MAPPER.readTree(json), type, List.of());
@@ -70,8 +78,8 @@ public final class UntruncatedValues {
      * @param typeRegistry types of google.protobuf.Any values
      * @return locations of the unresolved google.protobuf.Any objects, whose payload paths can not match within
      */
-
-    public static Set<List<Object>> findUnresolvedAnys(String json, Descriptor type, JsonFormat.TypeRegistry typeRegistry) {
+    public static Set<List<Object>> findUnresolvedAnys(
+            String json, Descriptor type, JsonFormat.TypeRegistry typeRegistry) {
         UntruncatedValues values = new UntruncatedValues(typeRegistry);
         values.message(MAPPER.readTree(json), type, List.of());
         return values.unresolvedAnys;
@@ -81,15 +89,18 @@ public final class UntruncatedValues {
      * @param locations locations
      * @return the locations as a JSON array of arrays
      */
-
     public static String toJson(Set<List<Object>> locations) {
         return MAPPER.writeValueAsString(locations);
     }
 
     private void message(JsonNode node, Descriptor type, List<Object> location) {
         switch (type.getFullName()) {
-            case "google.protobuf.Timestamp", "google.protobuf.Duration", "google.protobuf.Int64Value", "google.protobuf.UInt64Value",
-                 "google.protobuf.FloatValue", "google.protobuf.DoubleValue" -> {
+            case "google.protobuf.Timestamp",
+                    "google.protobuf.Duration",
+                    "google.protobuf.Int64Value",
+                    "google.protobuf.UInt64Value",
+                    "google.protobuf.FloatValue",
+                    "google.protobuf.DoubleValue" -> {
                 if (node.isString()) {
                     locations.add(location);
                     return;
@@ -229,7 +240,6 @@ public final class UntruncatedValues {
     /**
      * @return the signed value of an unsigned map key, or null if that is the same, or the keys are not unsigned
      */
-
     private static String signedKey(FieldDescriptor keyField, String key) {
         return switch (keyField.getType()) {
             case UINT32, FIXED32 -> signedKey(new BigInteger(key), 32, TWO_TO_32);

@@ -5,7 +5,6 @@ package no.entur.protobuf.json.path;
  * <br><br>
  * Ported from json-log-filter (Apache-2.0).
  */
-
 class StarPathItem extends PathItem {
 
     private PathItem next;

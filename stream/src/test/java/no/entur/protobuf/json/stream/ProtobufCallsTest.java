@@ -49,8 +49,8 @@ public class ProtobufCallsTest {
             lines.addAll(CallRecorder.record(probe));
             lines.add("");
             lines.add("# " + name + ", DynamicMessage");
-            lines.addAll(CallRecorder.record(
-                    DynamicMessage.parseFrom(probe.getDescriptorForType(), probe.toByteString())));
+            lines.addAll(
+                    CallRecorder.record(DynamicMessage.parseFrom(probe.getDescriptorForType(), probe.toByteString())));
             lines.add("");
         }
         return lines;
