@@ -6,6 +6,7 @@ import com.google.protobuf.MessageLite;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 /**
@@ -94,6 +95,16 @@ final class InlineMessageSink implements CodedOutputStreamSink {
 
     private boolean isCounting() {
         return depth > 0;
+    }
+
+    /**
+     * The same as {@linkplain CodedOutputStream#computeStringSizeNoTag(String)}, which reads the string one character at a time.
+     * Encoding the string is faster, as the JDK does that with vector instructions.
+     */
+
+    private static int computeStringSizeNoTag(String value) {
+        int length = value.getBytes(StandardCharsets.UTF_8).length;
+        return CodedOutputStream.computeUInt32SizeNoTag(length) + length;
     }
 
     // ---- fields ----
@@ -218,7 +229,7 @@ final class InlineMessageSink implements CodedOutputStreamSink {
             return;
         }
         if (isCounting()) {
-            position += CodedOutputStream.computeStringSize(fieldNumber, value);
+            position += CodedOutputStream.computeTagSize(fieldNumber) + computeStringSizeNoTag(value);
         }
         if (!skipping) {
             json.writeString(fieldNumber, value);
@@ -412,7 +423,7 @@ final class InlineMessageSink implements CodedOutputStreamSink {
             return;
         }
         if (isCounting()) {
-            position += CodedOutputStream.computeStringSizeNoTag(value);
+            position += computeStringSizeNoTag(value);
         }
         if (!skipping) {
             json.writeStringNoTag(value);

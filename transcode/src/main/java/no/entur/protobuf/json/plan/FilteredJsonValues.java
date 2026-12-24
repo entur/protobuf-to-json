@@ -263,7 +263,13 @@ public final class FilteredJsonValues {
                 return writeTruncatedString(name, nameSize, value, keep);
             }
         }
-        return writeUntruncated(name, nameSize, value);
+        // the same as writeUntruncated, but calling it here makes the accessor writer up to 15% slower
+        if (!context.scalar(nameSize, getQuotedSize(value))) {
+            return false;
+        }
+        writeName(name);
+        JsonValues.writeString(generator, value);
+        return true;
     }
 
     private boolean writeTruncatedString(SerializableString name, int nameSize, String value, int keep) {

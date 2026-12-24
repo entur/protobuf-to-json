@@ -120,26 +120,26 @@ public class FilteringLiteProtobufJsonWriter implements ProtobufJsonWriter<Messa
     private boolean writeFields(Object message, LiteMessagePlan plan, FilteredJsonValues values, boolean anonymize)
             throws IOException {
         for (LiteFieldInfo field : plan.fields) {
-            if (!writeField(message, field, values, anonymize)) {
+            boolean writing;
+            switch (field.kind) {
+                case SINGULAR:
+                    if (field.isEnum()) {
+                        writing = writeSingularEnum(message, field, values, anonymize);
+                    } else {
+                        writing = writeSingular(message, field, values, anonymize);
+                    }
+                    break;
+                case REPEATED:
+                    writing = writeRepeated(message, field, values, anonymize);
+                    break;
+                default:
+                    writing = writeMap(message, field, values, anonymize);
+            }
+            if (!writing) {
                 return false;
             }
         }
         return true;
-    }
-
-    private boolean writeField(Object message, LiteFieldInfo field, FilteredJsonValues values, boolean anonymize)
-            throws IOException {
-        switch (field.kind) {
-            case SINGULAR:
-                if (field.isEnum()) {
-                    return writeSingularEnum(message, field, values, anonymize);
-                }
-                return writeSingular(message, field, values, anonymize);
-            case REPEATED:
-                return writeRepeated(message, field, values, anonymize);
-            default:
-                return writeMap(message, field, values, anonymize);
-        }
     }
 
     private static boolean writeSingularEnum(Object message, LiteFieldInfo field, FilteredJsonValues values, boolean anonymize)

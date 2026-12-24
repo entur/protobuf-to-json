@@ -182,9 +182,23 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
     private void writeFields(Object message, LiteMessagePlan plan, JsonGenerator generator, boolean utf8) throws IOException {
         for (LiteFieldInfo field : plan.fields) {
             switch (field.kind) {
-                case SINGULAR:
-                    writeSingular(message, field, generator, utf8);
+                case SINGULAR: {
+                    // not in its own method: the JIT then inlines less of what it calls, which is up to 10% slower
+                    if (field.hasPresence() && !LiteJsonValues.has(field.hazzer, message)) {
+                        continue;
+                    }
+                    if (field.isEnum()) {
+                        writeSingularEnum(message, field, generator);
+                        continue;
+                    }
+                    Object value = LiteJsonValues.invoke(field.getter, message);
+                    if (!field.hasPresence() && isDefault(field, value)) {
+                        continue;
+                    }
+                    generator.writeFieldName(field.name);
+                    writeValue(generator, field.valueType, value, field.enumNames, utf8);
                     break;
+                }
                 case REPEATED:
                     writeRepeated(message, field, generator, utf8);
                     break;
@@ -192,22 +206,6 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
                     writeMap(message, field, generator, utf8);
             }
         }
-    }
-
-    private void writeSingular(Object message, LiteFieldInfo field, JsonGenerator generator, boolean utf8) throws IOException {
-        if (field.hasPresence() && !LiteJsonValues.has(field.hazzer, message)) {
-            return;
-        }
-        if (field.isEnum()) {
-            writeSingularEnum(message, field, generator);
-            return;
-        }
-        Object value = LiteJsonValues.invoke(field.getter, message);
-        if (!field.hasPresence() && isDefault(field, value)) {
-            return;
-        }
-        generator.writeFieldName(field.name);
-        writeValue(generator, field.valueType, value, field.enumNames, utf8);
     }
 
     private static void writeSingularEnum(Object message, LiteFieldInfo field, JsonGenerator generator) throws IOException {
