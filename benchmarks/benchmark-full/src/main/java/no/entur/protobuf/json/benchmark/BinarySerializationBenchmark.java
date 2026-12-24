@@ -81,21 +81,7 @@ public class BinarySerializationBenchmark {
         ByteArrayOutputStream jsonOutput = new ByteArrayOutputStream(1 << 20);
         JsonWrite jsonWrite = switch (json) {
             case "stream", "transcode", "accessor" -> {
-                JsonFormat.TypeRegistry typeRegistry = RandomMessages.createTypeRegistry();
-                ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer = switch (json) {
-                    case "stream" ->
-                        CodedOutputStreamProtobufJsonWriter.newBuilder()
-                                .withTypeRegistry(typeRegistry)
-                                .build();
-                    case "transcode" ->
-                        TranscodingProtobufJsonWriter.newBuilder()
-                                .withTypeRegistry(typeRegistry)
-                                .build();
-                    default ->
-                        AccessorProtobufJsonWriter.newBuilder()
-                                .withTypeRegistry(typeRegistry)
-                                .build();
-                };
+                ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer = createWriter(json);
                 yield () -> {
                     jsonOutput.reset();
                     try (JsonGenerator generator = factory.createGenerator(jsonOutput)) {
@@ -135,6 +121,24 @@ public class BinarySerializationBenchmark {
                 jsonWrite.write();
             }
         }
+    }
+
+    private static ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> createWriter(String name) {
+        JsonFormat.TypeRegistry typeRegistry = RandomMessages.createTypeRegistry();
+        return switch (name) {
+            case "stream" ->
+                CodedOutputStreamProtobufJsonWriter.newBuilder()
+                        .withTypeRegistry(typeRegistry)
+                        .build();
+            case "transcode" ->
+                TranscodingProtobufJsonWriter.newBuilder()
+                        .withTypeRegistry(typeRegistry)
+                        .build();
+            default ->
+                AccessorProtobufJsonWriter.newBuilder()
+                        .withTypeRegistry(typeRegistry)
+                        .build();
+        };
     }
 
     private interface JsonWrite {

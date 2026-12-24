@@ -83,10 +83,11 @@ public class CodedOutputStreamJsonSinkTest {
 
         assertThat(write(message, filter(List.of(), List.of("$.mapStringString", "$.optionalNestedMessage"))))
                 .isEqualTo(
-                        "{\"optionalInt32\":1,\"optionalNestedMessage\":\"[removed]\",\"mapStringString\":\"[removed]\",\"mapStringNestedMessage\":{\"x\":{\"a\":3}}}");
+                        "{\"optionalInt32\":1,\"optionalNestedMessage\":\"[removed]\",\"mapStringString\":\"[removed]\","
+                                + "\"mapStringNestedMessage\":{\"x\":{\"a\":3}}}");
         assertThat(write(message, filter(List.of("$.mapStringNestedMessage"), List.of())))
-                .isEqualTo(
-                        "{\"optionalInt32\":1,\"optionalNestedMessage\":{\"a\":2},\"mapStringString\":{\"a\":\"1\"},\"mapStringNestedMessage\":{\"x\":{\"a\":\"*\"}}}");
+                .isEqualTo("{\"optionalInt32\":1,\"optionalNestedMessage\":{\"a\":2},\"mapStringString\":{\"a\":\"1\"},"
+                        + "\"mapStringNestedMessage\":{\"x\":{\"a\":\"*\"}}}");
     }
 
     private static DynamicMessage nestedMessageEntry(String key, int a) {

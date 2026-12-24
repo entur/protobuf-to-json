@@ -54,6 +54,23 @@ import tools.jackson.databind.JsonNode;
  */
 public abstract class AbstractFilteringProtobufJsonWriterTest {
 
+    // a message with an unresolved Any, as written with UnresolvedAny.VALUE
+    private static final Any UNRESOLVED_ANY = Any.newBuilder()
+            .setTypeUrl("type.googleapis.com/unknown.Type")
+            .setValue(ByteString.copyFrom(new byte[] {0, 1, 2, (byte) 0xff}))
+            .build();
+    private static final String UNRESOLVED_ANY_JSON =
+            "{\"@type\":\"type.googleapis.com/unknown.Type\",\"@value\":\"AAEC/w==\"}";
+    private static final TestAllTypesProto3 ANY_MESSAGE = TestAllTypesProto3.newBuilder()
+            .setOptionalAny(UNRESOLVED_ANY)
+            .setOptionalInt32(1)
+            .build();
+    private static final String ANY_MESSAGE_JSON = "{\"optionalInt32\":1,\"optionalAny\":" + UNRESOLVED_ANY_JSON + "}";
+    private static final String ANONYMIZED_JSON =
+            "{\"optionalInt32\":1,\"optionalAny\":{\"@type\":\"type.googleapis.com/unknown.Type\",\"@value\":\"*\"}}";
+    private static final String PRUNED_JSON =
+            "{\"optionalInt32\":1,\"optionalAny\":{\"@type\":\"type.googleapis.com/unknown.Type\",\"@value\":\"[removed]\"}}";
+
     private static final int ITERATIONS = 500;
     private static final int FILTERS_PER_MESSAGE = 4;
 
@@ -357,101 +374,85 @@ public abstract class AbstractFilteringProtobufJsonWriterTest {
     }
 
     @Test
-    public void unresolvedAnyIsFilteredLikeItsJson() throws Exception {
-        Any any = unresolved(ByteString.copyFrom(new byte[] {0, 1, 2, (byte) 0xff}));
-        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder()
-                .setOptionalAny(any)
-                .setOptionalInt32(1)
-                .build();
-        String json = TestSupport.writeBytes(filtered(Filter.none().withUnresolvedAny(UnresolvedAny.VALUE)), message);
-        String root = TestSupport.writeBytes(filtered(Filter.none().withUnresolvedAny(UnresolvedAny.VALUE)), any);
-        assertThat(json)
-                .isEqualTo("{\"optionalInt32\":1,\"optionalAny\":{\"@type\":\"type.googleapis.com/unknown.Type\","
-                        + "\"@value\":\"AAEC/w==\"}}");
-        assertThat(root).isEqualTo("{\"@type\":\"type.googleapis.com/unknown.Type\",\"@value\":\"AAEC/w==\"}");
+    public void unresolvedAnyIsWrittenAsBase64() throws Exception {
+        ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer =
+                filtered(Filter.none().withUnresolvedAny(UnresolvedAny.VALUE));
+        assertThat(TestSupport.writeBytes(writer, ANY_MESSAGE)).isEqualTo(ANY_MESSAGE_JSON);
+        assertThat(TestSupport.writeBytes(writer, UNRESOLVED_ANY)).isEqualTo(UNRESOLVED_ANY_JSON);
+    }
 
-        String anonymized =
-                "{\"optionalInt32\":1,\"optionalAny\":{\"@type\":\"type.googleapis.com/unknown.Type\",\"@value\":\"*\"}}";
-        String pruned =
-                "{\"optionalInt32\":1,\"optionalAny\":{\"@type\":\"type.googleapis.com/unknown.Type\",\"@value\":\"[removed]\"}}";
-
-        // paths which match the fields of the unresolved Any
-        assertUnresolvedAny(message, json, Filter.anonymize("$.optionalAny.@value"), anonymized);
-        assertUnresolvedAny(message, json, Filter.prune("$.optionalAny.@value"), pruned);
-        assertUnresolvedAny(
-                message,
-                json,
+    @Test
+    public void pathsMatchTheFieldsOfAnUnresolvedAny() throws Exception {
+        assertUnresolvedField(Filter.anonymize("$.optionalAny.@value"), ANONYMIZED_JSON);
+        assertUnresolvedField(Filter.prune("$.optionalAny.@value"), PRUNED_JSON);
+        assertUnresolvedField(
                 Filter.anonymize("$.optionalAny.*"),
                 "{\"optionalInt32\":1,\"optionalAny\":{\"@type\":\"*\",\"@value\":\"*\"}}");
-        assertUnresolvedAny(
-                message,
-                json,
+        assertUnresolvedField(
                 Filter.anonymize("$.optionalAny"),
                 "{\"optionalInt32\":1,\"optionalAny\":{\"@type\":\"*\",\"@value\":\"*\"}}");
-        assertUnresolvedAny(
-                message, json, Filter.prune("$.optionalAny"), "{\"optionalInt32\":1,\"optionalAny\":\"[removed]\"}");
-        assertUnresolvedAny(
-                message,
-                json,
+        assertUnresolvedField(Filter.prune("$.optionalAny"), "{\"optionalInt32\":1,\"optionalAny\":\"[removed]\"}");
+        assertUnresolvedField(
                 Filter.prune("$.optionalAny.@type"),
                 "{\"optionalInt32\":1,\"optionalAny\":{\"@type\":\"[removed]\",\"@value\":\"AAEC/w==\"}}");
         // paths which do not reach into the payload
-        assertUnresolvedAny(
-                message,
-                json,
+        assertUnresolvedField(
                 Filter.prune("$.optionalInt32", "$.optionalAny.@type.x", "$.optionalAny.@value.x", "$.other.x"),
                 "{\"optionalInt32\":\"[removed]\",\"optionalAny\":{\"@type\":\"type.googleapis.com/unknown.Type\","
                         + "\"@value\":\"AAEC/w==\"}}");
+    }
 
-        // paths which could have matched within the payload
-        assertUnresolvedAny(message, json, Filter.anonymize("$.optionalAny.password"), anonymized);
-        assertUnresolvedAny(message, json, Filter.anonymize("$.optionalAny.value"), anonymized);
-        assertUnresolvedAny(message, json, Filter.anonymize("$.optionalAny.*.password"), anonymized);
-        assertUnresolvedAny(message, json, Filter.anonymize("$.*.password"), anonymized);
-        assertUnresolvedAny(message, json, Filter.anonymize("$..password"), anonymized);
-        assertUnresolvedAny(
-                message,
-                json,
+    @Test
+    public void pathsWhichCouldMatchThePayloadFilterAllOfAnUnresolvedAny() throws Exception {
+        assertUnresolvedField(Filter.anonymize("$.optionalAny.password"), ANONYMIZED_JSON);
+        assertUnresolvedField(Filter.anonymize("$.optionalAny.value"), ANONYMIZED_JSON);
+        assertUnresolvedField(Filter.anonymize("$.optionalAny.*.password"), ANONYMIZED_JSON);
+        assertUnresolvedField(Filter.anonymize("$.*.password"), ANONYMIZED_JSON);
+        assertUnresolvedField(Filter.anonymize("$..password"), ANONYMIZED_JSON);
+        assertUnresolvedField(
                 Filter.anonymize("$..optionalInt32"),
                 "{\"optionalInt32\":\"*\",\"optionalAny\":{\"@type\":\"type.googleapis.com/unknown.Type\",\"@value\":\"*\"}}");
-        assertUnresolvedAny(message, json, Filter.prune("$.optionalAny.a.b.c"), pruned);
-        assertUnresolvedAny(message, json, Filter.prune("$..password"), pruned);
-        // prune beats anonymize
-        assertUnresolvedAny(
-                message, json, new Filter(List.of("$.optionalAny.@value"), List.of("$..password"), -1, -1), pruned);
-        assertUnresolvedAny(
-                message, json, new Filter(List.of("$..password"), List.of("$.optionalAny.x.y"), -1, -1), pruned);
+        assertUnresolvedField(Filter.prune("$.optionalAny.a.b.c"), PRUNED_JSON);
+        assertUnresolvedField(Filter.prune("$..password"), PRUNED_JSON);
+    }
+
+    @Test
+    public void combinedPathsFilterAnUnresolvedAny() throws Exception {
+        assertUnresolvedField(new Filter(List.of("$.optionalAny.@value"), List.of("$..password"), -1, -1), PRUNED_JSON);
+        assertUnresolvedField(new Filter(List.of("$..password"), List.of("$.optionalAny.x.y"), -1, -1), PRUNED_JSON);
         // a shorter path filters the whole value, so the paths below it do not count
-        assertUnresolvedAny(
-                message,
-                json,
+        assertUnresolvedField(
                 new Filter(List.of("$.optionalAny.*"), List.of("$.optionalAny.x.y"), -1, -1),
                 "{\"optionalInt32\":1,\"optionalAny\":{\"@type\":\"*\",\"@value\":\"*\"}}");
-        assertUnresolvedAny(
-                message,
-                json,
-                new Filter(List.of("$.optionalAny.x"), List.of("$.optionalAny.x.y"), -1, -1),
-                anonymized);
-        assertUnresolvedAny(
-                message, json, new Filter(List.of("$.optionalAny.x"), List.of("$.optionalAny.*.y"), -1, -1), pruned);
+        assertUnresolvedField(
+                new Filter(List.of("$.optionalAny.x"), List.of("$.optionalAny.x.y"), -1, -1), ANONYMIZED_JSON);
+        assertUnresolvedField(
+                new Filter(List.of("$.optionalAny.x"), List.of("$.optionalAny.*.y"), -1, -1), PRUNED_JSON);
+    }
 
-        // max string length and size
-        assertUnresolvedAny(message, json, Filter.maxStringLength(4), null);
-        assertUnresolvedAny(message, json, Filter.maxSize(40), null);
-        assertUnresolvedAny(message, json, Filter.anonymize("$..x").withMaxSize(70), null);
+    @Test
+    public void limitsApplyToAnUnresolvedAny() throws Exception {
+        assertUnresolvedField(Filter.maxStringLength(4), null);
+        assertUnresolvedField(Filter.maxSize(40), null);
+        assertUnresolvedField(Filter.anonymize("$..x").withMaxSize(70), null);
+    }
 
-        assertUnresolvedAny(
-                any,
-                root,
-                Filter.anonymize("$.@value"),
-                "{\"@type\":\"type.googleapis.com/unknown.Type\",\"@value\":\"*\"}");
-        assertUnresolvedAny(
-                any,
-                root,
-                Filter.anonymize("$.value"),
-                "{\"@type\":\"type.googleapis.com/unknown.Type\",\"@value\":\"*\"}");
-        assertUnresolvedAny(any, root, Filter.prune("$.*"), "{\"@type\":\"[removed]\",\"@value\":\"[removed]\"}");
-        assertUnresolvedAny(any, root, Filter.prune("$.@type"), "{\"@type\":\"[removed]\",\"@value\":\"AAEC/w==\"}");
+    @Test
+    public void pathsMatchAnUnresolvedAnyAsTheRoot() throws Exception {
+        assertUnresolvedRoot(
+                Filter.anonymize("$.@value"), "{\"@type\":\"type.googleapis.com/unknown.Type\",\"@value\":\"*\"}");
+        assertUnresolvedRoot(
+                Filter.anonymize("$.value"), "{\"@type\":\"type.googleapis.com/unknown.Type\",\"@value\":\"*\"}");
+        assertUnresolvedRoot(Filter.prune("$.*"), "{\"@type\":\"[removed]\",\"@value\":\"[removed]\"}");
+        assertUnresolvedRoot(Filter.prune("$.@type"), "{\"@type\":\"[removed]\",\"@value\":\"AAEC/w==\"}");
+    }
+
+    private void assertUnresolvedField(Filter filter, String expected) throws Exception {
+        assertUnresolvedAny(ANY_MESSAGE, ANY_MESSAGE_JSON, filter, expected);
+    }
+
+    private void assertUnresolvedRoot(Filter filter, String expected) throws Exception {
+        assertUnresolvedAny(UNRESOLVED_ANY, UNRESOLVED_ANY_JSON, filter, expected);
     }
 
     /**

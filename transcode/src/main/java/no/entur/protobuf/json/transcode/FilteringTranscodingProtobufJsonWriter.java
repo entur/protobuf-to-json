@@ -619,12 +619,23 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
                         ListValue.parser().parseFrom(bytes, offset, length), values, name, nameSize, anonymize);
             }
             default -> {
-                // scalars
+                if (anonymize) {
+                    return values.writeAnonymized(name, nameSize);
+                }
+                return writeWellKnownScalar(type, bytes, offset, length, values, name, nameSize);
             }
         }
-        if (anonymize) {
-            return values.writeAnonymized(name, nameSize);
-        }
+    }
+
+    private static boolean writeWellKnownScalar(
+            WellKnownType type,
+            byte[] bytes,
+            int offset,
+            int length,
+            FilteredJsonValues values,
+            SerializableString name,
+            int nameSize)
+            throws IOException {
         return switch (type) {
             case FIELD_MASK -> {
                 FieldMask value = FieldMask.parser().parseFrom(bytes, offset, length);

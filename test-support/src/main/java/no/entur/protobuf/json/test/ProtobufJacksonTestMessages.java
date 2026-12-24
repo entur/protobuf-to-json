@@ -63,6 +63,7 @@ public final class ProtobufJacksonTestMessages {
         Map<String, Message> messages = new LinkedHashMap<>();
         try {
             addMessageMarshallerTest(messages);
+            addMessageMarshallerRegressionTests(messages);
             addOptionalTest(messages);
             addProtobufUtilTest(messages);
         } catch (ParseException e) {
@@ -138,7 +139,9 @@ public final class ProtobufJacksonTestMessages {
                 TestAllTypes.newBuilder().setOptionalString("</script>").build());
 
         addPrinterOptions(messages);
+    }
 
+    private static void addMessageMarshallerRegressionTests(Map<String, Message> messages) {
         // https://github.com/curioswitch/curiostack/issues/7
         messages.put(
                 "protoFieldAlreadyCamelCase",

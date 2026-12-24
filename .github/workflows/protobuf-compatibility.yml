@@ -85,6 +85,8 @@ jobs:
           - writer: stream
             version:
               name: oldest supported
+              runtime: 4.27.5
+              protoc: 4.27.5
     env:
       WRITER: ${{ matrix.writer }}
       PROTOBUF_VERSION: ${{ matrix.version.runtime }}
