@@ -54,7 +54,8 @@ public final class BenchmarkFilters {
      * @return the builder
      */
 
-    public static <B extends AbstractProtobufJsonWriterBuilder<B>> B configure(B builder, String filter, String payload, int unfilteredSize) {
+    public static <B extends AbstractProtobufJsonWriterBuilder<B>> B configure(B builder, String filter, String payload,
+            int unfilteredSize) {
         boolean all = filter.equals("all");
         if (all || filter.equals("maxStringLength")) {
             builder.withMaxStringLength(MAX_STRING_LENGTH);

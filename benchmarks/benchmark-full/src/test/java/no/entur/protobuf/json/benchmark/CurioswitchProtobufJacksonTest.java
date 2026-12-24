@@ -23,7 +23,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class CurioswitchProtobufJacksonTest {
 
-    private static final JsonFormat.Printer JSON_FORMAT = JsonFormat.printer().usingTypeRegistry(RandomMessages.createTypeRegistry()).omittingInsignificantWhitespace();
+    private static final JsonFormat.Printer JSON_FORMAT = JsonFormat.printer()
+            .usingTypeRegistry(RandomMessages.createTypeRegistry())
+            .omittingInsignificantWhitespace();
 
     private final MessageMarshaller marshaller = CurioswitchProtobufJackson.createMarshaller();
 
@@ -42,7 +44,9 @@ public class CurioswitchProtobufJacksonTest {
 
     @Test
     public void failsForTimestampsBefore1970WithNanos() throws Exception {
-        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder().setOptionalTimestamp(Timestamp.newBuilder().setSeconds(-1).setNanos(1)).build();
+        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder()
+                .setOptionalTimestamp(Timestamp.newBuilder().setSeconds(-1).setNanos(1))
+                .build();
 
         assertThat(JSON_FORMAT.print(message)).isEqualTo("{\"optionalTimestamp\":\"1969-12-31T23:59:59.000000001Z\"}");
         assertThrows(IllegalArgumentException.class, () -> marshaller.writeValueAsString(message));

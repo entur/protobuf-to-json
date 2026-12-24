@@ -3,7 +3,6 @@ package no.entur.protobuf.json.benchmark.lite;
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonToken;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.Duration;
 import com.google.protobuf.MessageLite;
@@ -123,7 +122,9 @@ public class MessageLiteToJsonTest {
 
     @Test
     public void writesBytesAsBase64() throws Exception {
-        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder().setOptionalBytes(ByteString.copyFrom(new byte[]{0, 1, 2, (byte) 0xff})).build();
+        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder()
+                .setOptionalBytes(ByteString.copyFrom(new byte[]{0, 1, 2, (byte) 0xff}))
+                .build();
 
         assertThat(write(message)).contains("\"optionalBytes\":\"AAEC/w==\"");
     }

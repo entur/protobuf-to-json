@@ -20,7 +20,6 @@ import java.util.List;
 
 final class LiteJsonValues {
 
-
     private static final JsonGenerator.Feature COMBINE_SURROGATES = combineSurrogatesFeature();
 
     private LiteJsonValues() {
@@ -67,14 +66,20 @@ final class LiteJsonValues {
         if (Float.isNaN(value)) {
             return "NaN";
         }
-        return value > 0 ? "Infinity" : "-Infinity";
+        if (value > 0) {
+            return "Infinity";
+        }
+        return "-Infinity";
     }
 
     static String toString(double value) {
         if (Double.isNaN(value)) {
             return "NaN";
         }
-        return value > 0 ? "Infinity" : "-Infinity";
+        if (value > 0) {
+            return "Infinity";
+        }
+        return "-Infinity";
     }
 
     static boolean isFinite(float value) {
@@ -135,32 +140,56 @@ final class LiteJsonValues {
             if (builder.length() > 0) {
                 builder.append(',');
             }
-            boolean firstWord = true;
-            boolean wordStart = true;
-            for (int i = 0; i < path.length(); i++) {
-                char c = path.charAt(i);
-                if (c == '_') {
-                    firstWord = false;
-                    wordStart = true;
-                    continue;
-                }
-                if (wordStart && !firstWord) {
-                    builder.append(toUpperCase(c));
-                } else {
-                    builder.append(toLowerCase(c));
-                }
-                wordStart = false;
-            }
+            appendLowerCamelCase(path, builder);
         }
         return builder.toString();
     }
 
-    private static char toUpperCase(char c) {
-        return c >= 'a' && c <= 'z' ? (char) (c - ('a' - 'A')) : c;
+    private static void appendLowerCamelCase(String path, StringBuilder builder) {
+        boolean firstWord = true;
+        boolean wordStart = true;
+        for (int i = 0; i < path.length(); i++) {
+            char c = path.charAt(i);
+            if (c == '_') {
+                firstWord = false;
+                wordStart = true;
+                continue;
+            }
+            if (wordStart && !firstWord) {
+                builder.append(toUpperCase(c));
+            } else {
+                builder.append(toLowerCase(c));
+            }
+            wordStart = false;
+        }
     }
 
-    private static char toLowerCase(char c) {
-        return c >= 'A' && c <= 'Z' ? (char) (c + ('a' - 'A')) : c;
+    // ---- ASCII characters ----
+
+    static boolean isLowerCase(char c) {
+        return c >= 'a' && c <= 'z';
+    }
+
+    static boolean isUpperCase(char c) {
+        return c >= 'A' && c <= 'Z';
+    }
+
+    static boolean isDigit(char c) {
+        return c >= '0' && c <= '9';
+    }
+
+    static char toUpperCase(char c) {
+        if (isLowerCase(c)) {
+            return (char) (c - ('a' - 'A'));
+        }
+        return c;
+    }
+
+    static char toLowerCase(char c) {
+        if (isUpperCase(c)) {
+            return (char) (c + ('a' - 'A'));
+        }
+        return c;
     }
 
     // ---- any ----

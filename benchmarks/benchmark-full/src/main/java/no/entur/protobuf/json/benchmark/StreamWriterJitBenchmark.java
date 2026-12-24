@@ -54,9 +54,15 @@ public class StreamWriterJitBenchmark {
     private final JsonFactory factory = JsonFactory.builder().build();
     private final ByteArrayOutputStream output = new ByteArrayOutputStream(1 << 20);
 
-    private final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> streamWriter = CodedOutputStreamProtobufJsonWriter.newBuilder().withTypeRegistry(RandomMessages.createTypeRegistry()).build();
-    private final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> transcodeWriter = TranscodingProtobufJsonWriter.newBuilder().withTypeRegistry(RandomMessages.createTypeRegistry()).build();
-    private final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> accessorWriter = AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(RandomMessages.createTypeRegistry()).build();
+    private final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> streamWriter = CodedOutputStreamProtobufJsonWriter.newBuilder()
+            .withTypeRegistry(RandomMessages.createTypeRegistry())
+            .build();
+    private final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> transcodeWriter = TranscodingProtobufJsonWriter.newBuilder()
+            .withTypeRegistry(RandomMessages.createTypeRegistry())
+            .build();
+    private final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> accessorWriter = AccessorProtobufJsonWriter.newBuilder()
+            .withTypeRegistry(RandomMessages.createTypeRegistry())
+            .build();
     private final MessageMarshaller curioswitchMarshaller = CurioswitchProtobufJackson.createMarshaller();
 
     @Setup
@@ -64,7 +70,10 @@ public class StreamWriterJitBenchmark {
         message = BenchmarkPayloads.create(payload);
 
         ByteArrayOutputStream binary = new ByteArrayOutputStream();
-        int iterations = binarySerialization.equals("toByteArrayOnce") ? 1 : 20_000;
+        int iterations = 20_000;
+        if (binarySerialization.equals("toByteArrayOnce")) {
+            iterations = 1;
+        }
         for (int i = 0; i < iterations; i++) {
             if (!binarySerialization.equals("none")) {
                 message.toByteArray();

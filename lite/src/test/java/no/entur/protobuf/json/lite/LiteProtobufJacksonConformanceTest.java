@@ -44,11 +44,10 @@ public class LiteProtobufJacksonConformanceTest {
                 JsonTestProto.TestCustomJsonName.getDefaultInstance(),
                 JsonTestProto.TestRecursive.getDefaultInstance(),
                 JsonTestProto.TestRegression.getDefaultInstance(),
-                JsonTestProto.TestFieldOrder.getDefaultInstance(),
-                Any.getDefaultInstance()}) {
-            String name = type.getClass().getSimpleName();
-            TYPES.put(type instanceof Any ? "google.protobuf.Any" : "json_test." + name, type);
+                JsonTestProto.TestFieldOrder.getDefaultInstance()}) {
+            TYPES.put("json_test." + type.getClass().getSimpleName(), type);
         }
+        TYPES.put("google.protobuf.Any", Any.getDefaultInstance());
     }
 
     private final ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> writer = LiteTestSupport.newBuilder()

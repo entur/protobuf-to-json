@@ -55,22 +55,29 @@ public class ProtobufJsonWriterBenchmark {
 
     @State(Scope.Benchmark)
     public static class JsonFormatState {
-        final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer = JsonFormatProtobufJsonWriter.create(RandomMessages.createTypeRegistry());
+        final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer
+                = JsonFormatProtobufJsonWriter.create(RandomMessages.createTypeRegistry());
     }
 
     @State(Scope.Benchmark)
     public static class TranscodeState {
-        final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer = TranscodingProtobufJsonWriter.newBuilder().withTypeRegistry(RandomMessages.createTypeRegistry()).build();
+        final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer = TranscodingProtobufJsonWriter.newBuilder()
+                .withTypeRegistry(RandomMessages.createTypeRegistry())
+                .build();
     }
 
     @State(Scope.Benchmark)
     public static class StreamState {
-        final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer = CodedOutputStreamProtobufJsonWriter.newBuilder().withTypeRegistry(RandomMessages.createTypeRegistry()).build();
+        final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer = CodedOutputStreamProtobufJsonWriter.newBuilder()
+                .withTypeRegistry(RandomMessages.createTypeRegistry())
+                .build();
     }
 
     @State(Scope.Benchmark)
     public static class AccessorState {
-        final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer = AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(RandomMessages.createTypeRegistry()).build();
+        final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer = AccessorProtobufJsonWriter.newBuilder()
+                .withTypeRegistry(RandomMessages.createTypeRegistry())
+                .build();
     }
 
     @State(Scope.Benchmark)
