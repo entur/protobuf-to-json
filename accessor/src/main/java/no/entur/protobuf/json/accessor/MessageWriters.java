@@ -54,6 +54,10 @@ public final class MessageWriters {
     record Generated(Object writer, MethodHandle handle, List<Class<? extends Message>> nested, boolean transcoding, Throwable failure) {
     }
 
+    /** index of the message among the parameters of the static write methods */
+    private static final int MESSAGE_PARAMETER = 2;
+    private static final int FILTERING_MESSAGE_PARAMETER = 3;
+
     private static final MethodHandle TRANSCODE;
     private static final MethodHandle TRANSCODE_FILTERED;
 
@@ -61,9 +65,11 @@ public final class MessageWriters {
         try {
             MethodHandles.Lookup lookup = MethodHandles.lookup();
             TRANSCODE = lookup.findStatic(MessageWriters.class, "transcode",
-                    MethodType.methodType(void.class, JsonGenerator.class, SerializableString.class, Message.class, AccessorProtobufJsonWriter.class));
+                    MethodType.methodType(void.class, JsonGenerator.class, SerializableString.class, Message.class,
+                            AccessorProtobufJsonWriter.class));
             TRANSCODE_FILTERED = lookup.findStatic(MessageWriters.class, "transcode",
-                    MethodType.methodType(boolean.class, FilteredJsonValues.class, SerializableString.class, int.class, Message.class, boolean.class, FilteringAccessorProtobufJsonWriter.class));
+                    MethodType.methodType(boolean.class, FilteredJsonValues.class, SerializableString.class, int.class, Message.class,
+                            boolean.class, FilteringAccessorProtobufJsonWriter.class));
         } catch (ReflectiveOperationException e) {
             throw new ExceptionInInitializerError(e);
         }
@@ -98,7 +104,10 @@ public final class MessageWriters {
     }
 
     static Generated get(Class<?> type, boolean filtering) {
-        return (filtering ? FILTERING_WRITERS : WRITERS).get(type);
+        if (filtering) {
+            return FILTERING_WRITERS.get(type);
+        }
+        return WRITERS.get(type);
     }
 
     /**
@@ -113,7 +122,11 @@ public final class MessageWriters {
 
     public static CallSite bootstrap(MethodHandles.Lookup caller, String name, MethodType type) {
         boolean filtering = type.returnType() == boolean.class;
-        Class<?> messageType = type.parameterType(filtering ? 3 : 2);
+        int messageParameter = MESSAGE_PARAMETER;
+        if (filtering) {
+            messageParameter = FILTERING_MESSAGE_PARAMETER;
+        }
+        Class<?> messageType = type.parameterType(messageParameter);
         return new ConstantCallSite(get(messageType, filtering).handle().asType(type));
     }
 
@@ -187,14 +200,16 @@ public final class MessageWriters {
 
     // ---- writing with the transcoder ----
 
-    private static void transcode(JsonGenerator generator, SerializableString name, Message message, AccessorProtobufJsonWriter writer) throws IOException {
+    private static void transcode(JsonGenerator generator, SerializableString name, Message message,
+            AccessorProtobufJsonWriter writer) throws IOException {
         if (name != null) {
             generator.writeName(name);
         }
         writer.transcoder.write(message, generator);
     }
 
-    private static boolean transcode(FilteredJsonValues values, SerializableString name, int nameSize, Message message, boolean anonymize, FilteringAccessorProtobufJsonWriter writer) throws IOException {
+    private static boolean transcode(FilteredJsonValues values, SerializableString name, int nameSize, Message message,
+            boolean anonymize, FilteringAccessorProtobufJsonWriter writer) throws IOException {
         MessagePlan plan = writer.plans.get(message.getDescriptorForType());
         if (plan.wellKnownType != null) {
             return writer.transcoder.writeWellKnown(plan.wellKnownType, message, values, name, nameSize, anonymize);

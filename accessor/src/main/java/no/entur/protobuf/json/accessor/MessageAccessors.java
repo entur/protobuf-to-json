@@ -83,9 +83,23 @@ final class MessageAccessors {
                 case DOUBLE -> DOUBLE;
                 case STRING -> STRING;
                 case BYTES -> BYTES;
-                case ENUM -> field.closedEnum ? CLOSED_ENUM : ENUM;
-                case MESSAGE, GROUP -> WellKnownType.of(field.descriptor.getMessageType()) != null ? WELL_KNOWN : MESSAGE;
+                case ENUM -> ofEnum(field);
+                case MESSAGE, GROUP -> ofMessage(field);
             };
+        }
+
+        private static Kind ofEnum(FieldInfo field) {
+            if (field.closedEnum) {
+                return CLOSED_ENUM;
+            }
+            return ENUM;
+        }
+
+        private static Kind ofMessage(FieldInfo field) {
+            if (WellKnownType.of(field.descriptor.getMessageType()) != null) {
+                return WELL_KNOWN;
+            }
+            return MESSAGE;
         }
     }
 
@@ -141,13 +155,28 @@ final class MessageAccessors {
         Field(FieldInfo info, Kind kind, Class<?> type, Method has, Method get, Method count, Kind keyKind) {
             this.info = info;
             this.kind = kind;
-            this.wellKnownType = kind == Kind.WELL_KNOWN ? WellKnownType.of((info.map ? info.mapValue : info).descriptor.getMessageType()) : null;
+            this.wellKnownType = getWellKnownType(info, kind);
             this.type = type;
             this.has = has;
             this.get = get;
             this.count = count;
             this.keyKind = keyKind;
         }
+
+        private static WellKnownType getWellKnownType(FieldInfo info, Kind kind) {
+            if (kind != Kind.WELL_KNOWN) {
+                return null;
+            }
+            FieldInfo valueField = info;
+            if (info.map) {
+                valueField = info.mapValue;
+            }
+            return WellKnownType.of(valueField.descriptor.getMessageType());
+        }
+
+        /**
+         * @return true for repeated fields other than map fields
+         */
 
         boolean isRepeated() {
             return info.repeated && !info.map;
@@ -178,7 +207,7 @@ final class MessageAccessors {
      */
 
     static MessageAccessors of(Class<? extends Message> type, MessagePlan.Plans plans) {
-        if (type == DynamicMessage.class || !Modifier.isPublic(type.getModifiers()) || !Modifier.isFinal(type.getModifiers())) {
+        if (!isGeneratedMessageClass(type)) {
             throw new IllegalArgumentException(type.getName() + " is not a generated message class");
         }
         Descriptor descriptor = getDescriptor(type);
@@ -196,6 +225,11 @@ final class MessageAccessors {
         return new MessageAccessors(type, plan, List.copyOf(fields));
     }
 
+    private static boolean isGeneratedMessageClass(Class<? extends Message> type) {
+        int modifiers = type.getModifiers();
+        return type != DynamicMessage.class && Modifier.isPublic(modifiers) && Modifier.isFinal(modifiers);
+    }
+
     private static Descriptor getDescriptor(Class<? extends Message> type) {
         try {
             Method method = type.getMethod("getDescriptor");
@@ -210,25 +244,49 @@ final class MessageAccessors {
 
     private static Field getField(Class<? extends Message> type, FieldInfo info, String name) {
         if (info.map) {
-            Kind keyKind = Kind.of(info.mapKey);
-            Kind valueKind = Kind.of(info.mapValue);
-            Method get = getMethod(type, "get" + name + (valueKind == Kind.ENUM ? "ValueMap" : "Map"), Map.class);
-            Method count = getMethod(type, "get" + name + "Count", int.class);
-            return new Field(info, valueKind, getMapValueType(get, info.mapValue, valueKind), null, get, count, keyKind);
+            return getMapField(type, info, name);
         }
-        Kind kind = Kind.of(info);
         if (info.repeated) {
-            Method get = getMethod(type, "get" + name + (kind == Kind.ENUM ? "Value" : ""), getValueType(type, info, kind, name), int.class);
-            Method count = getMethod(type, "get" + name + "Count", int.class);
-            return new Field(info, kind, get.getReturnType(), null, get, count, null);
+            return getRepeatedField(type, info, name);
         }
-        Method get = getMethod(type, "get" + name + (kind == Kind.ENUM ? "Value" : ""), getValueType(type, info, kind, name));
-        Method has = info.descriptor.hasPresence() ? getMethod(type, "has" + name, boolean.class) : null;
+        return getSingularField(type, info, name);
+    }
+
+    private static Field getSingularField(Class<? extends Message> type, FieldInfo info, String name) {
+        Kind kind = Kind.of(info);
+        Method get = getMethod(type, getGetterName(name, kind), getValueType(type, info, kind, name));
+        Method has = null;
+        if (info.descriptor.hasPresence()) {
+            has = getMethod(type, "has" + name, boolean.class);
+        }
         return new Field(info, kind, get.getReturnType(), has, get, null, null);
     }
 
+    private static Field getRepeatedField(Class<? extends Message> type, FieldInfo info, String name) {
+        Kind kind = Kind.of(info);
+        Method get = getMethod(type, getGetterName(name, kind), getValueType(type, info, kind, name), int.class);
+        Method count = getMethod(type, "get" + name + "Count", int.class);
+        return new Field(info, kind, get.getReturnType(), null, get, count, null);
+    }
+
+    private static Field getMapField(Class<? extends Message> type, FieldInfo info, String name) {
+        Kind keyKind = Kind.of(info.mapKey);
+        Kind valueKind = Kind.of(info.mapValue);
+        Method get = getMethod(type, getGetterName(name, valueKind) + "Map", Map.class);
+        Method count = getMethod(type, "get" + name + "Count", int.class);
+        return new Field(info, valueKind, getMapValueType(get, info.mapValue, valueKind), null, get, count, keyKind);
+    }
+
+    private static String getGetterName(String name, Kind kind) {
+        if (kind == Kind.ENUM) {
+            // reads the number, which might be unknown
+            return "get" + name + "Value";
+        }
+        return "get" + name;
+    }
+
     /**
-     * @return the type of a single value, or null if it is a message or enum class (checked separately)
+     * @return the type of a single value
      */
 
     private static Class<?> getValueType(Class<? extends Message> type, FieldInfo info, Kind kind, String name) {
@@ -238,7 +296,13 @@ final class MessageAccessors {
         // the class of the message or enum, as returned by the getter
         Class<?> valueType;
         try {
-            valueType = info.repeated ? type.getMethod("get" + name, int.class).getReturnType() : type.getMethod("get" + name).getReturnType();
+            Method getter;
+            if (info.repeated) {
+                getter = type.getMethod("get" + name, int.class);
+            } else {
+                getter = type.getMethod("get" + name);
+            }
+            valueType = getter.getReturnType();
         } catch (NoSuchMethodException e) {
             throw new IllegalArgumentException("No accessor for field " + info.descriptor.getFullName() + " in " + type.getName(), e);
         }
@@ -252,7 +316,7 @@ final class MessageAccessors {
         }
         // e.g. Map<String, NestedMessage>
         Type returnType = get.getGenericReturnType();
-        if (returnType instanceof ParameterizedType parameterized && parameterized.getActualTypeArguments()[1] instanceof Class<?> valueType) {
+        if (returnType instanceof ParameterizedType mapType && mapType.getActualTypeArguments()[1] instanceof Class<?> valueType) {
             checkValueType(valueType, value, kind);
             return valueType;
         }
@@ -262,13 +326,17 @@ final class MessageAccessors {
     private static void checkValueType(Class<?> valueType, FieldInfo info, Kind kind) {
         boolean expected = switch (kind) {
             case CLOSED_ENUM -> valueType.isEnum() && Internal.EnumLite.class.isAssignableFrom(valueType);
-            case MESSAGE -> Message.class.isAssignableFrom(valueType) && valueType != DynamicMessage.class && Modifier.isPublic(valueType.getModifiers());
+            case MESSAGE -> isPublicMessageClass(valueType);
             case WELL_KNOWN -> valueType == WELL_KNOWN_TYPES.get(WellKnownType.of(info.descriptor.getMessageType()));
             default -> false;
         };
         if (!expected) {
             throw new IllegalArgumentException("Unexpected type " + valueType.getName() + " for field " + info.descriptor.getFullName());
         }
+    }
+
+    private static boolean isPublicMessageClass(Class<?> type) {
+        return Message.class.isAssignableFrom(type) && type != DynamicMessage.class && Modifier.isPublic(type.getModifiers());
     }
 
     private static Method getMethod(Class<?> type, String name, Class<?> returnType, Class<?>... parameterTypes) {
@@ -311,15 +379,24 @@ final class MessageAccessors {
         }
         String[] result = new String[names.length];
         for (int i = 0; i < names.length; i++) {
-            result[i] = conflicting[i] ? names[i] + fields.get(i).getNumber() : names[i];
+            result[i] = names[i];
+            if (conflicting[i]) {
+                result[i] += fields.get(i).getNumber();
+            }
         }
         return result;
     }
 
     private static String getCapitalizedName(FieldDescriptor field) {
-        String name = isGroupLike(field) ? field.getMessageType().getName() : field.getName();
+        String name = field.getName();
+        if (isGroupLike(field)) {
+            name = field.getMessageType().getName();
+        }
         String camelCase = underscoresToCamelCase(name);
-        return FORBIDDEN_NAMES.contains(camelCase) ? camelCase + "_" : camelCase;
+        if (FORBIDDEN_NAMES.contains(camelCase)) {
+            return camelCase + "_";
+        }
+        return camelCase;
     }
 
     /**
@@ -336,6 +413,11 @@ final class MessageAccessors {
         return name2.equals(name1 + "Count") || name2.equals(name1 + "List");
     }
 
+    /**
+     * Groups, and editions fields with delimited encoding which are declared like a group: a field named as its message type
+     * in lower case, whose type is declared in the same scope.
+     */
+
     private static boolean isGroupLike(FieldDescriptor field) {
         if (field.getType() != FieldDescriptor.Type.GROUP) {
             return false;
@@ -344,7 +426,10 @@ final class MessageAccessors {
         if (!field.getName().equals(type.getName().toLowerCase(Locale.ROOT)) || type.getFile() != field.getFile()) {
             return false;
         }
-        return field.isExtension() ? type.getContainingType() == field.getExtensionScope() : type.getContainingType() == field.getContainingType();
+        if (field.isExtension()) {
+            return type.getContainingType() == field.getExtensionScope();
+        }
+        return type.getContainingType() == field.getContainingType();
     }
 
     /**
@@ -358,7 +443,11 @@ final class MessageAccessors {
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
             if (c >= 'a' && c <= 'z') {
-                result.append(capitalizeNext ? (char) (c - 'a' + 'A') : c);
+                if (capitalizeNext) {
+                    result.append((char) (c - 'a' + 'A'));
+                } else {
+                    result.append(c);
+                }
                 capitalizeNext = false;
             } else if (c >= 'A' && c <= 'Z') {
                 result.append(c);

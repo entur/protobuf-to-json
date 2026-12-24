@@ -195,9 +195,7 @@ public class AccessorProtobufJsonWriter implements ProtobufJsonWriter<MessageOrB
             try {
                 for (int i = 0; i < warmupIterations; i++) {
                     for (Message message : messages) {
-                        try (JsonGenerator generator = ProtobufJsonWriterSupport.JSON_FACTORY.createGenerator(ObjectWriteContext.empty(), OutputStream.nullOutputStream())) {
-                            writer.write(message, generator);
-                        }
+                        writeDiscarded(writer, message);
                     }
                 }
             } catch (UncheckedIOException e) {
@@ -205,6 +203,13 @@ public class AccessorProtobufJsonWriter implements ProtobufJsonWriter<MessageOrB
             } catch (RuntimeException e) {
                 // e.g. a JacksonException
                 throw new IllegalArgumentException("Unable to write a warmup message", e);
+            }
+        }
+
+        private static void writeDiscarded(ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer, Message message) {
+            OutputStream output = OutputStream.nullOutputStream();
+            try (JsonGenerator generator = ProtobufJsonWriterSupport.JSON_FACTORY.createGenerator(ObjectWriteContext.empty(), output)) {
+                writer.write(message, generator);
             }
         }
     }
@@ -221,15 +226,10 @@ public class AccessorProtobufJsonWriter implements ProtobufJsonWriter<MessageOrB
     }
 
     @Override
-    public boolean write(MessageOrBuilder message, JsonGenerator generator) {
-        Message m;
-        if (message instanceof Message msg) {
-            m = msg;
-        } else {
-            m = ((Message.Builder) message).buildPartial();
-        }
+    public boolean write(MessageOrBuilder messageOrBuilder, JsonGenerator generator) {
+        Message message = ProtobufJsonWriterSupport.toMessage(messageOrBuilder);
         try {
-            MessageWriters.getWriter(m.getClass()).write(generator, null, m, this);
+            MessageWriters.getWriter(message.getClass()).write(generator, null, message, this);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

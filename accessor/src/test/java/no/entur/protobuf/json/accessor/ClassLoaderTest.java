@@ -64,7 +64,9 @@ public class ClassLoaderTest {
         assertThat(type).isNotSameInstanceAs(AccessorNames3.class);
 
         ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer = AccessorProtobufJsonWriter.newBuilder().build();
-        ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> filteringWriter = AccessorProtobufJsonWriter.newBuilder().withPruneKeys("data").build();
+        ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> filteringWriter = AccessorProtobufJsonWriter.newBuilder()
+                .withPruneKeys("data")
+                .build();
         for (int seed = 0; seed < 20; seed++) {
             Message original = new RandomMessages(seed).fill(AccessorNames3.newBuilder());
             Message message = (Message) type.getMethod("parseFrom", byte[].class).invoke(null, (Object) original.toByteArray());

@@ -81,40 +81,51 @@ public abstract class AbstractProtobufJsonWriterTest {
         // protobuf keeps unknown values of closed (proto2) enums as unknown fields,
         // they are then serialized after the known fields - possibly with a higher field number than the last known field
 
-        for (boolean withKnownFields : new boolean[]{true, false}) {
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            CodedOutputStream output = CodedOutputStream.newInstance(bytes);
-            output.writeInt32(number("optional_int32"), 1);
-            output.writeEnum(number("optional_nested_enum"), 99);
+        assertSkipsUnknownClosedEnumValues(List.of(77, 77, 78), List.of(88, 88), List.of(99));
+        // between known values
+        assertSkipsUnknownClosedEnumValues(List.of(1, 77, 2), List.of(1, 88), List.of(99, 1));
+    }
 
-            int repeated = number("repeated_nested_enum");
-            output.writeEnum(repeated, withKnownFields ? 1 : 77);
-            output.writeEnum(repeated, 77);
-            output.writeEnum(repeated, withKnownFields ? 2 : 78);
-
-            int packed = number("packed_nested_enum");
-            output.writeTag(packed, WireFormat.WIRETYPE_LENGTH_DELIMITED);
-            int first = withKnownFields ? 1 : 88;
-            output.writeUInt32NoTag(CodedOutputStream.computeEnumSizeNoTag(first) + CodedOutputStream.computeEnumSizeNoTag(88));
-            output.writeEnumNoTag(first);
-            output.writeEnumNoTag(88);
-
-            int map = number("map_string_nested_enum");
-            for (int value : withKnownFields ? new int[]{99, 1} : new int[]{99}) {
-                ByteArrayOutputStream entryBytes = new ByteArrayOutputStream();
-                CodedOutputStream entry = CodedOutputStream.newInstance(entryBytes);
-                entry.writeString(1, "key" + value);
-                entry.writeEnum(2, value);
-                entry.flush();
-                output.writeBytes(map, ByteString.copyFrom(entryBytes.toByteArray()));
-            }
-            output.flush();
-
-            TestAllTypesProto2 message = TestAllTypesProto2.parseFrom(bytes.toByteArray());
-            assertThat(message.getUnknownFields().asMap()).isNotEmpty();
-
-            assertSameAsJsonFormat(message);
+    private void assertSkipsUnknownClosedEnumValues(List<Integer> repeated, List<Integer> packed, List<Integer> mapValues)
+            throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        CodedOutputStream output = CodedOutputStream.newInstance(bytes);
+        output.writeInt32(number("optional_int32"), 1);
+        output.writeEnum(number("optional_nested_enum"), 99);
+        for (int value : repeated) {
+            output.writeEnum(number("repeated_nested_enum"), value);
         }
+        writePackedEnum(output, number("packed_nested_enum"), packed);
+        for (int value : mapValues) {
+            output.writeBytes(number("map_string_nested_enum"), enumMapEntry("key" + value, value));
+        }
+        output.flush();
+
+        TestAllTypesProto2 message = TestAllTypesProto2.parseFrom(bytes.toByteArray());
+        assertThat(message.getUnknownFields().asMap()).isNotEmpty();
+
+        assertSameAsJsonFormat(message);
+    }
+
+    private static void writePackedEnum(CodedOutputStream output, int number, List<Integer> values) throws IOException {
+        int size = 0;
+        for (int value : values) {
+            size += CodedOutputStream.computeEnumSizeNoTag(value);
+        }
+        output.writeTag(number, WireFormat.WIRETYPE_LENGTH_DELIMITED);
+        output.writeUInt32NoTag(size);
+        for (int value : values) {
+            output.writeEnumNoTag(value);
+        }
+    }
+
+    private static ByteString enumMapEntry(String key, int value) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        CodedOutputStream entry = CodedOutputStream.newInstance(bytes);
+        entry.writeString(1, key);
+        entry.writeEnum(2, value);
+        entry.flush();
+        return ByteString.copyFrom(bytes.toByteArray());
     }
 
     @Test
@@ -124,8 +135,12 @@ public abstract class AbstractProtobufJsonWriterTest {
         assertSameAsJsonFormat(FieldMask.newBuilder().addPaths("foo_bar.baz").build());
         assertSameAsJsonFormat(Int64Value.of(Long.MIN_VALUE));
         assertSameAsJsonFormat(Struct.newBuilder().putFields("a", Value.newBuilder().setStringValue("b").build()).build());
-        assertSameAsJsonFormat(Value.newBuilder().setListValue(ListValue.newBuilder().addValues(Value.newBuilder().setBoolValue(true))).build());
-        assertSameAsJsonFormat(Any.pack(TestAllTypesProto3.newBuilder().setOptionalString("x").setOptionalTimestamp(Timestamp.getDefaultInstance()).build()));
+        ListValue listValue = ListValue.newBuilder().addValues(Value.newBuilder().setBoolValue(true)).build();
+        assertSameAsJsonFormat(Value.newBuilder().setListValue(listValue).build());
+        assertSameAsJsonFormat(Any.pack(TestAllTypesProto3.newBuilder()
+                .setOptionalString("x")
+                .setOptionalTimestamp(Timestamp.getDefaultInstance())
+                .build()));
         assertSameAsJsonFormat(Any.pack(Duration.newBuilder().setSeconds(1).build()));
         assertSameAsJsonFormat(Empty.getDefaultInstance());
         assertSameAsJsonFormat(TestAllTypesProto3.getDefaultInstance());
@@ -186,7 +201,8 @@ public abstract class AbstractProtobufJsonWriterTest {
         // JsonFormat ignores trailing slashes
         Any any = Any.pack(TestAllTypesProto3.newBuilder().setOptionalInt32(1).build());
         assertSameAsJsonFormat(TestAllTypesProto3.newBuilder().setOptionalAny(any.toBuilder().setTypeUrl(any.getTypeUrl() + "/")).build());
-        assertSameAsJsonFormat(Any.pack(Duration.newBuilder().setSeconds(1).build()).toBuilder().setTypeUrl("/google.protobuf.Duration//").build());
+        Any duration = Any.pack(Duration.newBuilder().setSeconds(1).build());
+        assertSameAsJsonFormat(duration.toBuilder().setTypeUrl("/google.protobuf.Duration//").build());
 
         for (String invalid : List.of("invalid", "type.googleapis.com/", "/", "")) {
             Any value = Any.newBuilder().setTypeUrl(invalid).setValue(ByteString.copyFrom(new byte[]{1})).build();
