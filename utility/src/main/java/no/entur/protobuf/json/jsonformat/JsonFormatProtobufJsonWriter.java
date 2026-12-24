@@ -38,14 +38,20 @@ public class JsonFormatProtobufJsonWriter implements ProtobufJsonWriter<MessageO
 
     @Override
     public String writeAsString(MessageOrBuilder message) {
-        int size = message instanceof MessageLite messageLite ? messageLite.getSerializedSize() * 4 : 256;
-        StringBuilder builder = new StringBuilder(Math.max(size, 32));
+        StringBuilder builder = new StringBuilder(estimateLength(message));
         try {
             printer.appendTo(message, builder);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
         return builder.toString();
+    }
+
+    private static int estimateLength(MessageOrBuilder message) {
+        if (message instanceof MessageLite messageLite) {
+            return Math.max(messageLite.getSerializedSize() * 4, 32);
+        }
+        return 256;
     }
 
     public JsonFormat.Printer getPrinter() {

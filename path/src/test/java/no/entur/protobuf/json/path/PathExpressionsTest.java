@@ -1,6 +1,6 @@
 package no.entur.protobuf.json.path;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static com.google.common.truth.Truth.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
@@ -90,8 +90,8 @@ public class PathExpressionsTest {
 
     @Test
     public void anyPrefix() {
-        assertEquals("a", PathExpressions.removeAnyPrefix("$..a"));
-        assertEquals("a/b", PathExpressions.removeAnyPrefix("$..a/b"));
+        assertThat(PathExpressions.removeAnyPrefix("$..a")).isEqualTo("a");
+        assertThat(PathExpressions.removeAnyPrefix("$..a/b")).isEqualTo("a/b");
         assertThrows(IllegalArgumentException.class, () -> PathExpressions.removeAnyPrefix("$.a"));
         assertThrows(IllegalArgumentException.class, () -> PathExpressions.removeAnyPrefix("//a"));
     }

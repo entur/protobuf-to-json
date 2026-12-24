@@ -27,47 +27,60 @@ public final class PathFilter {
      */
 
     public static PathFilter create(List<String> anonymizes, List<String> prunes) {
-        List<String> paths = new ArrayList<>();
-        List<FilterType> types = new ArrayList<>();
-
-        List<AnyPathFilter> any = new ArrayList<>();
+        Builder builder = new Builder();
         if (prunes != null) {
             for (String prune : prunes) {
                 PathExpressions.validatePruneExpression(prune);
-                if (PathExpressions.hasAnyPrefix(prune)) {
-                    any.add(new AnyPathFilter(PathExpressions.removeAnyPrefix(prune), FilterType.PRUNE));
-                } else {
-                    paths.add(prune);
-                    types.add(FilterType.PRUNE);
-                }
+                builder.add(prune, FilterType.PRUNE);
             }
         }
         if (anonymizes != null) {
             for (String anonymize : anonymizes) {
                 PathExpressions.validateAnonymizeExpression(anonymize);
-                if (PathExpressions.hasAnyPrefix(anonymize)) {
-                    any.add(new AnyPathFilter(PathExpressions.removeAnyPrefix(anonymize), FilterType.ANON));
-                } else {
-                    paths.add(anonymize);
-                    types.add(FilterType.ANON);
-                }
+                builder.add(anonymize, FilterType.ANON);
             }
         }
-        AnyPathFilters anyPathFilters = any.isEmpty() ? null : AnyPathFilters.create(any);
-
-        PathItem pathItem = FACTORY.create(NODE_FACTORY.toExpressionNode(paths, types));
-
-        return new PathFilter(pathItem, anyPathFilters, !paths.isEmpty());
+        return builder.build();
     }
 
-    private final PathItem pathItem;
-    private final AnyPathFilters anyPathFilters;
-    private final boolean absolutePaths;
+    /**
+     * Collects validated expressions, the absolute paths and the any-paths separately.
+     */
 
-    private PathFilter(PathItem pathItem, AnyPathFilters anyPathFilters, boolean absolutePaths) {
+    private static final class Builder {
+
+        private final List<String> absolutePaths = new ArrayList<>();
+        private final List<FilterType> absolutePathTypes = new ArrayList<>();
+        private final List<AnyPathFilter> anyPaths = new ArrayList<>();
+
+        void add(String expression, FilterType type) {
+            if (PathExpressions.hasAnyPrefix(expression)) {
+                anyPaths.add(new AnyPathFilter(PathExpressions.removeAnyPrefix(expression), type));
+            } else {
+                absolutePaths.add(expression);
+                absolutePathTypes.add(type);
+            }
+        }
+
+        PathFilter build() {
+            PathItem pathItem = null;
+            if (!absolutePaths.isEmpty()) {
+                pathItem = FACTORY.create(NODE_FACTORY.toExpressionNode(absolutePaths, absolutePathTypes));
+            }
+            AnyPathFilters anyPathFilters = null;
+            if (!anyPaths.isEmpty()) {
+                anyPathFilters = AnyPathFilters.create(anyPaths);
+            }
+            return new PathFilter(pathItem, anyPathFilters);
+        }
+    }
+
+    private final PathItem pathItem;             // null without absolute paths
+    private final AnyPathFilters anyPathFilters; // null without any-paths
+
+    private PathFilter(PathItem pathItem, AnyPathFilters anyPathFilters) {
         this.pathItem = pathItem;
         this.anyPathFilters = anyPathFilters;
-        this.absolutePaths = absolutePaths;
     }
 
     /**
@@ -77,7 +90,7 @@ public final class PathFilter {
      */
 
     public PathMatcher newMatcher() {
-        return new PathMatcher(absolutePaths ? pathItem : null, anyPathFilters);
+        return new PathMatcher(pathItem, anyPathFilters);
     }
 
     /**
@@ -87,7 +100,7 @@ public final class PathFilter {
      */
 
     public boolean hasAbsolutePaths() {
-        return absolutePaths;
+        return pathItem != null;
     }
 
     /**

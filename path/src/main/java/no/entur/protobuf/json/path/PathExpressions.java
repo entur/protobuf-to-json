@@ -85,18 +85,28 @@ public final class PathExpressions {
      */
 
     private static boolean hasSupportedSegments(String expression) {
-        if (expression.indexOf('[') != -1 || expression.indexOf(']') != -1 || expression.indexOf('\\') != -1) {
+        if (hasBracketOrBackslash(expression)) {
             return false;
         }
         for (String segment : expression.split("\\.")) {
             if (hasSurroundingWhitespace(segment)) {
                 return false;
             }
-            if (segment.indexOf('*') != -1 && !segment.equals(STAR)) {
+            if (isPartialWildcard(segment)) {
                 return false;
             }
         }
         return true;
+    }
+
+    private static boolean hasBracketOrBackslash(String expression) {
+        return expression.indexOf('[') != -1
+                || expression.indexOf(']') != -1
+                || expression.indexOf('\\') != -1;
+    }
+
+    private static boolean isPartialWildcard(String segment) {
+        return segment.indexOf('*') != -1 && !segment.equals(STAR);
     }
 
     // like !segment.equals(segment.strip()), which is not available on Android 8

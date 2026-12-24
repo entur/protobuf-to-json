@@ -31,15 +31,19 @@ import java.util.Set;
 public class RandomMessages {
 
     /**
-     * @return the types of the google.protobuf.Any values of the random messages, the benchmark payloads and the protobuf-jackson test messages
+     * @return the types of the google.protobuf.Any values of the random messages, the benchmark payloads and the
+     * protobuf-jackson test messages
      */
 
     public static JsonFormat.TypeRegistry createTypeRegistry() {
         return JsonFormat.TypeRegistry.newBuilder()
                 .add(TestAllTypesProto3.getDescriptor())
                 .add(JsonTestProto.TestAllTypes.getDescriptor())
-                .add(List.of(Int32Value.getDescriptor(), StringValue.getDescriptor(), Timestamp.getDescriptor(), Duration.getDescriptor(),
-                        Struct.getDescriptor(), Value.getDescriptor(), ListValue.getDescriptor(), FieldMask.getDescriptor(), Any.getDescriptor()))
+                .add(List.of(
+                        Int32Value.getDescriptor(), StringValue.getDescriptor(),
+                        Timestamp.getDescriptor(), Duration.getDescriptor(), FieldMask.getDescriptor(),
+                        Struct.getDescriptor(), Value.getDescriptor(), ListValue.getDescriptor(),
+                        Any.getDescriptor()))
                 .build();
     }
 
@@ -62,21 +66,7 @@ public class RandomMessages {
                 continue;
             }
             if (field.isMapField()) {
-                int count = random.nextInt(4);
-                Set<Object> keys = new HashSet<>();
-                for (int i = 0; i < count; i++) {
-                    Message.Builder entry = builder.newBuilderForField(field);
-                    Descriptor entryType = field.getMessageType();
-                    Object key = value(entryType.findFieldByNumber(1), entry, depth);
-                    if (!keys.add(key)) {
-                        continue;
-                    }
-                    entry.setField(entryType.findFieldByNumber(1), key);
-                    if (random.nextInt(8) != 0) { // sometimes without value
-                        entry.setField(entryType.findFieldByNumber(2), value(entryType.findFieldByNumber(2), entry, depth));
-                    }
-                    builder.addRepeatedField(field, entry.build());
-                }
+                fillMap(builder, field, depth);
             } else if (field.isRepeated()) {
                 int count = random.nextInt(4);
                 for (int i = 0; i < count; i++) {
@@ -85,6 +75,28 @@ public class RandomMessages {
             } else {
                 builder.setField(field, value(field, builder, depth));
             }
+        }
+    }
+
+    private void fillMap(Message.Builder builder, FieldDescriptor field, int depth) {
+        Descriptor entryType = field.getMessageType();
+        FieldDescriptor keyField = entryType.findFieldByNumber(1);
+        FieldDescriptor valueField = entryType.findFieldByNumber(2);
+
+        int count = random.nextInt(4);
+        Set<Object> keys = new HashSet<>();
+        for (int i = 0; i < count; i++) {
+            Message.Builder entry = builder.newBuilderForField(field);
+            Object key = value(keyField, entry, depth);
+            if (!keys.add(key)) {
+                continue;
+            }
+            entry.setField(keyField, key);
+            boolean withoutValue = random.nextInt(8) == 0;
+            if (!withoutValue) {
+                entry.setField(valueField, value(valueField, entry, depth));
+            }
+            builder.addRepeatedField(field, entry.build());
         }
     }
 
@@ -117,38 +129,12 @@ public class RandomMessages {
                     .setSeconds(random.nextLong(-62135596800L, 253402300799L))
                     .setNanos(randomNanos())
                     .build());
-            case "google.protobuf.Duration" -> {
-                long seconds = random.nextLong(-315576000000L, 315576000000L);
-                int nanos = randomNanos();
-                builder.mergeFrom(Duration.newBuilder().setSeconds(seconds).setNanos(seconds < 0 ? -nanos : nanos).build());
-            }
-            case "google.protobuf.FieldMask" -> {
-                FieldMask.Builder mask = FieldMask.newBuilder();
-                int count = random.nextInt(3);
-                for (int i = 0; i < count; i++) {
-                    mask.addPaths(random.nextBoolean() ? "foo_bar" : "a.b_c.d");
-                }
-                builder.mergeFrom(mask.build());
-            }
+            case "google.protobuf.Duration" -> builder.mergeFrom(randomDuration());
+            case "google.protobuf.FieldMask" -> builder.mergeFrom(randomFieldMask());
             case "google.protobuf.Struct" -> builder.mergeFrom(randomStruct(depth));
             case "google.protobuf.Value" -> builder.mergeFrom(randomValue(depth));
             case "google.protobuf.ListValue" -> builder.mergeFrom(randomListValue(depth));
-            case "google.protobuf.Any" -> {
-                if (random.nextInt(4) == 0) {
-                    builder.mergeFrom(Any.getDefaultInstance());
-                } else if (random.nextBoolean() || depth > MAX_DEPTH) {
-                    builder.mergeFrom(Any.pack(Int32Value.of(randomInt())));
-                } else if (random.nextBoolean()) {
-                    builder.mergeFrom(Any.pack(Timestamp.newBuilder().setSeconds(random.nextInt()).build()));
-                } else {
-                    TestAllTypesProto3 content = TestAllTypesProto3.newBuilder()
-                            .setOptionalString(randomString())
-                            .setOptionalInt64(randomLong())
-                            .addRepeatedNestedEnum(TestAllTypesProto3.NestedEnum.BAZ)
-                            .build();
-                    builder.mergeFrom(Any.pack(content));
-                }
-            }
+            case "google.protobuf.Any" -> builder.mergeFrom(randomAny(depth));
             default -> {
                 if (depth <= MAX_DEPTH) {
                     fill(builder, depth);
@@ -156,6 +142,46 @@ public class RandomMessages {
             }
         }
         return builder.buildPartial();
+    }
+
+    private Duration randomDuration() {
+        long seconds = random.nextLong(-315576000000L, 315576000000L);
+        int nanos = randomNanos();
+        if (seconds < 0) {
+            // the same sign as the seconds
+            nanos = -nanos;
+        }
+        return Duration.newBuilder().setSeconds(seconds).setNanos(nanos).build();
+    }
+
+    private FieldMask randomFieldMask() {
+        FieldMask.Builder mask = FieldMask.newBuilder();
+        int count = random.nextInt(3);
+        for (int i = 0; i < count; i++) {
+            if (random.nextBoolean()) {
+                mask.addPaths("foo_bar");
+            } else {
+                mask.addPaths("a.b_c.d");
+            }
+        }
+        return mask.build();
+    }
+
+    private Any randomAny(int depth) {
+        if (random.nextInt(4) == 0) {
+            return Any.getDefaultInstance();
+        }
+        if (random.nextBoolean() || depth > MAX_DEPTH) {
+            return Any.pack(Int32Value.of(randomInt()));
+        }
+        if (random.nextBoolean()) {
+            return Any.pack(Timestamp.newBuilder().setSeconds(random.nextInt()).build());
+        }
+        return Any.pack(TestAllTypesProto3.newBuilder()
+                .setOptionalString(randomString())
+                .setOptionalInt64(randomLong())
+                .addRepeatedNestedEnum(TestAllTypesProto3.NestedEnum.BAZ)
+                .build());
     }
 
     private int randomNanos() {
@@ -186,16 +212,28 @@ public class RandomMessages {
     }
 
     private Value randomValue(int depth) {
-        int kind = random.nextInt(depth > MAX_DEPTH ? 4 : 7);
+        int kinds = 7;
+        if (depth > MAX_DEPTH) {
+            // no more structs and lists
+            kinds = 4;
+        }
+        int kind = random.nextInt(kinds);
         return switch (kind) {
             case 0 -> Value.newBuilder().setNullValue(NullValue.NULL_VALUE).build();
-            case 1 -> Value.newBuilder().setNumberValue(random.nextBoolean() ? random.nextInt(1000) : random.nextDouble() * 1e10).build();
+            case 1 -> Value.newBuilder().setNumberValue(randomNumberValue()).build();
             case 2 -> Value.newBuilder().setStringValue(randomString()).build();
             case 3 -> Value.newBuilder().setBoolValue(random.nextBoolean()).build();
             case 4 -> Value.newBuilder().setStructValue(randomStruct(depth)).build();
             case 5 -> Value.newBuilder().setListValue(randomListValue(depth)).build();
             default -> Value.getDefaultInstance(); // kind not set
         };
+    }
+
+    private double randomNumberValue() {
+        if (random.nextBoolean()) {
+            return random.nextInt(1000);
+        }
+        return random.nextDouble() * 1e10;
     }
 
     private int randomInt() {

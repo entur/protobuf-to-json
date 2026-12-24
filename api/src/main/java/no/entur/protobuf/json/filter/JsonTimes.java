@@ -22,6 +22,8 @@ public final class JsonTimes {
     public static final int MAX_DURATION_LENGTH = 24;
 
     private static final int NANOS_PER_SECOND = 1000000000;
+    private static final long SECONDS_PER_DAY = 86400L;
+    private static final long DAYS_PER_ERA = 146097L; // 400 years
 
     private JsonTimes() {
     }
@@ -33,7 +35,10 @@ public final class JsonTimes {
      */
 
     public static boolean isValidTimestamp(long seconds, int nanos) {
-        return seconds >= TIMESTAMP_SECONDS_MIN && seconds <= TIMESTAMP_SECONDS_MAX && nanos >= 0 && nanos < NANOS_PER_SECOND;
+        if (seconds < TIMESTAMP_SECONDS_MIN || seconds > TIMESTAMP_SECONDS_MAX) {
+            return false;
+        }
+        return nanos >= 0 && nanos < NANOS_PER_SECOND;
     }
 
     /**
@@ -49,7 +54,14 @@ public final class JsonTimes {
         if (nanos <= -NANOS_PER_SECOND || nanos >= NANOS_PER_SECOND) {
             return false;
         }
-        return !((seconds < 0 && nanos > 0) || (seconds > 0 && nanos < 0));
+        return !hasDifferentSigns(seconds, nanos);
+    }
+
+    private static boolean hasDifferentSigns(long seconds, int nanos) {
+        if (seconds < 0) {
+            return nanos > 0;
+        }
+        return seconds > 0 && nanos < 0;
     }
 
     /**
@@ -75,34 +87,58 @@ public final class JsonTimes {
      */
 
     public static int formatTimestamp(long seconds, int nanos, char[] buffer) {
-        long days = Math.floorDiv(seconds, 86400L);
-        int secondsOfDay = (int) Math.floorMod(seconds, 86400L);
+        long days = Math.floorDiv(seconds, SECONDS_PER_DAY);
+        int secondsOfDay = (int) Math.floorMod(seconds, SECONDS_PER_DAY);
 
-        // civil date from days since the epoch, in the proleptic Gregorian calendar (Howard Hinnant)
-        long z = days + 719468;
-        long era = (z >= 0 ? z : z - 146096) / 146097;
-        long dayOfEra = z - era * 146097;
+        appendDate(buffer, days);
+        buffer[10] = 'T';
+        appendTimeOfDay(buffer, secondsOfDay);
+        int length = appendNanos(buffer, 19, nanos);
+        buffer[length++] = 'Z';
+        return length;
+    }
+
+    /**
+     * Write yyyy-MM-dd at the start of the buffer: the civil date from days since the epoch, in the proleptic Gregorian
+     * calendar (Howard Hinnant's algorithm, in which years start in March).
+     */
+
+    private static void appendDate(char[] buffer, long daysSinceEpoch) {
+        long days = daysSinceEpoch + 719468; // since 0000-03-01
+        long era = Math.floorDiv(days, DAYS_PER_ERA);
+        long dayOfEra = days - era * DAYS_PER_ERA;
         long yearOfEra = (dayOfEra - dayOfEra / 1460 + dayOfEra / 36524 - dayOfEra / 146096) / 365;
         long dayOfYear = dayOfEra - (365 * yearOfEra + yearOfEra / 4 - yearOfEra / 100);
         long monthIndex = (5 * dayOfYear + 2) / 153;
         int day = (int) (dayOfYear - (153 * monthIndex + 2) / 5 + 1);
-        int month = (int) (monthIndex < 10 ? monthIndex + 3 : monthIndex - 9);
-        int year = (int) (yearOfEra + era * 400 + (month <= 2 ? 1 : 0));
+
+        int year = (int) (yearOfEra + era * 400);
+        int month;
+        if (monthIndex < 10) {
+            month = (int) (monthIndex + 3);
+        } else {
+            // January or February, of the next civil year
+            month = (int) (monthIndex - 9);
+            year++;
+        }
 
         appendDigits(buffer, 0, year, 4);
         buffer[4] = '-';
         appendDigits(buffer, 5, month, 2);
         buffer[7] = '-';
         appendDigits(buffer, 8, day, 2);
-        buffer[10] = 'T';
+    }
+
+    /**
+     * Write HH:mm:ss after the date and the T.
+     */
+
+    private static void appendTimeOfDay(char[] buffer, int secondsOfDay) {
         appendDigits(buffer, 11, secondsOfDay / 3600, 2);
         buffer[13] = ':';
         appendDigits(buffer, 14, (secondsOfDay / 60) % 60, 2);
         buffer[16] = ':';
         appendDigits(buffer, 17, secondsOfDay % 60, 2);
-        int length = appendNanos(buffer, 19, nanos);
-        buffer[length++] = 'Z';
-        return length;
     }
 
     /**

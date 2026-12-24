@@ -1,11 +1,7 @@
 package no.entur.protobuf.json.path;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
+import static com.google.common.truth.Truth.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -15,108 +11,147 @@ public class PathItemFactoryTest {
     private final ExpressionNodeFactory expressionNodeFactory = new ExpressionNodeFactory();
     private final PathItemFactory factory = new PathItemFactory();
 
-    private PathItem create(String[] expressions, FilterType[] types) {
+    private PathItem create(String[] expressions, FilterType... types) {
         return factory.create(expressionNodeFactory.toExpressionNode(expressions, types));
+    }
+
+    /**
+     * Follow a path from the root item, one level per name.
+     */
+
+    private static PathItem walk(PathItem root, String... names) {
+        PathItem item = root;
+        for (int i = 0; i < names.length; i++) {
+            item = item.matchPath(i + 1, names[i]);
+        }
+        return item;
+    }
+
+    private static FilterType typeOf(PathItem root, String... names) {
+        return walk(root, names).getType();
     }
 
     @Test
     public void singlePath() {
-        PathItem root = create(new String[] {"$.a.b.c"}, new FilterType[] {FilterType.ANON});
+        PathItem root = create(new String[] {"$.a.b.c"}, FilterType.ANON);
 
-        assertEquals(FilterType.ANON, root.matchPath(1, "a").matchPath(2, "b").matchPath(3, "c").getType());
+        assertThat(typeOf(root, "a", "b", "c")).isEqualTo(FilterType.ANON);
         // no match keeps the current item
-        assertSame(root, root.matchPath(1, "x"));
+        assertThat(root.matchPath(1, "x")).isSameInstanceAs(root);
         // wrong level keeps the current item
-        assertSame(root, root.matchPath(2, "a"));
+        assertThat(root.matchPath(2, "a")).isSameInstanceAs(root);
     }
 
     @Test
-    public void multiplePaths() {
-        PathItem root = create(new String[] {"$.a.b", "$.a.c"}, new FilterType[] {FilterType.ANON, FilterType.PRUNE});
-        assertEquals(FilterType.ANON, root.matchPath(1, "a").matchPath(2, "b").getType());
-        assertEquals(FilterType.PRUNE, root.matchPath(1, "a").matchPath(2, "c").getType());
-
-        root = create(new String[] {"$.a.b.c", "$.a.b.d"}, new FilterType[] {FilterType.ANON, FilterType.ANON});
-        assertEquals(FilterType.ANON, root.matchPath(1, "a").matchPath(2, "b").matchPath(3, "c").getType());
-        assertEquals(FilterType.ANON, root.matchPath(1, "a").matchPath(2, "b").matchPath(3, "d").getType());
+    public void pathsWithTheSameParent() {
+        PathItem root = create(new String[] {"$.a.b", "$.a.c"}, FilterType.ANON, FilterType.PRUNE);
+        assertThat(typeOf(root, "a", "b")).isEqualTo(FilterType.ANON);
+        assertThat(typeOf(root, "a", "c")).isEqualTo(FilterType.PRUNE);
     }
 
     @Test
-    public void wildcards() {
-        PathItem root = create(new String[] {"$.a.*.c", "$.a.*.d"}, new FilterType[] {FilterType.ANON, FilterType.ANON});
-        assertEquals(FilterType.ANON, root.matchPath(1, "a").matchPath(2, "b").matchPath(3, "c").getType());
-        assertEquals(FilterType.ANON, root.matchPath(1, "a").matchPath(2, "b").matchPath(3, "d").getType());
+    public void pathsWithTheSameGrandparent() {
+        PathItem root = create(new String[] {"$.a.b.c", "$.a.b.d"}, FilterType.ANON, FilterType.ANON);
+        assertThat(typeOf(root, "a", "b", "c")).isEqualTo(FilterType.ANON);
+        assertThat(typeOf(root, "a", "b", "d")).isEqualTo(FilterType.ANON);
+    }
 
-        root = create(new String[] {"$.a.b.c", "$.a.*.d"}, new FilterType[] {FilterType.ANON, FilterType.PRUNE});
-        assertEquals(FilterType.PRUNE, root.matchPath(1, "a").matchPath(2, "x").matchPath(3, "d").getType());
-        assertEquals(FilterType.ANON, root.matchPath(1, "a").matchPath(2, "b").matchPath(3, "c").getType());
+    @Test
+    public void wildcardWithSeveralChildren() {
+        PathItem root = create(new String[] {"$.a.*.c", "$.a.*.d"}, FilterType.ANON, FilterType.ANON);
+        assertThat(typeOf(root, "a", "b", "c")).isEqualTo(FilterType.ANON);
+        assertThat(typeOf(root, "a", "b", "d")).isEqualTo(FilterType.ANON);
+    }
+
+    @Test
+    public void wildcardNextToName() {
+        PathItem root = create(new String[] {"$.a.b.c", "$.a.*.d"}, FilterType.ANON, FilterType.PRUNE);
+        assertThat(typeOf(root, "a", "x", "d")).isEqualTo(FilterType.PRUNE);
+        assertThat(typeOf(root, "a", "b", "c")).isEqualTo(FilterType.ANON);
         // the explicit branch also contains the wildcard branch
-        assertEquals(FilterType.PRUNE, root.matchPath(1, "a").matchPath(2, "b").matchPath(3, "d").getType());
+        assertThat(typeOf(root, "a", "b", "d")).isEqualTo(FilterType.PRUNE);
+    }
 
-        root = create(new String[] {"$.*"}, new FilterType[] {FilterType.ANON});
-        assertEquals(FilterType.ANON, root.matchPath(1, "a").getType());
+    @Test
+    public void wildcardAtTheEnd() {
+        PathItem root = create(new String[] {"$.*"}, FilterType.ANON);
+        assertThat(typeOf(root, "a")).isEqualTo(FilterType.ANON);
+    }
 
-        root = create(new String[] {"$.a.*.c.d", "$.a.*.*.c"}, new FilterType[] {FilterType.ANON, FilterType.PRUNE});
-        assertEquals(FilterType.ANON, root.matchPath(1, "a").matchPath(2, "b").matchPath(3, "c").matchPath(4, "d").getType());
-        assertEquals(FilterType.PRUNE, root.matchPath(1, "a").matchPath(2, "b").matchPath(3, "c").matchPath(4, "c").getType());
+    @Test
+    public void overlappingWildcards() {
+        PathItem root = create(new String[] {"$.a.*.c.d", "$.a.*.*.c"}, FilterType.ANON, FilterType.PRUNE);
+        assertThat(typeOf(root, "a", "b", "c", "d")).isEqualTo(FilterType.ANON);
+        assertThat(typeOf(root, "a", "b", "c", "c")).isEqualTo(FilterType.PRUNE);
+    }
+
+    @Test
+    public void levels() {
+        PathItem root = create(new String[] {"$.a.*.c", "$.a.*.d"}, FilterType.ANON, FilterType.ANON);
+        assertThat(root.getLevel()).isEqualTo(1);
+        assertThat(root.matchPath(1, "a").getLevel()).isEqualTo(2);
+        assertThat(walk(root, "a", "b").getLevel()).isEqualTo(3);
     }
 
     @Test
     public void constrain() {
-        PathItem root = create(new String[] {"$.a.*.c", "$.a.*.d"}, new FilterType[] {FilterType.ANON, FilterType.ANON});
-        assertEquals(1, root.getLevel());
-        assertEquals(2, root.matchPath(1, "a").getLevel());
-        assertEquals(3, root.matchPath(1, "a").matchPath(2, "b").getLevel());
+        PathItem root = create(new String[] {"$.a.*.c", "$.a.*.d"}, FilterType.ANON, FilterType.ANON);
 
-        PathItem matched = root.matchPath(1, "a").matchPath(2, "b").matchPath(3, "c");
-        assertEquals(4, matched.getLevel());
-        assertEquals(4, matched.constrain(4).getLevel());
-        assertEquals(3, matched.constrain(3).getLevel());
-        assertEquals(2, matched.constrain(2).getLevel());
-        assertSame(root, matched.constrain(1));
+        PathItem matched = walk(root, "a", "b", "c");
+        assertThat(matched.getLevel()).isEqualTo(4);
+        assertThat(matched.constrain(4).getLevel()).isEqualTo(4);
+        assertThat(matched.constrain(3).getLevel()).isEqualTo(3);
+        assertThat(matched.constrain(2).getLevel()).isEqualTo(2);
+        assertThat(matched.constrain(1)).isSameInstanceAs(root);
+    }
 
-        root = create(new String[] {"$.a.*.c", "$.a.*.d", "$.a.1.e"}, new FilterType[] {FilterType.ANON, FilterType.ANON, FilterType.PRUNE});
-        PathItem pruned = root.matchPath(1, "a").matchPath(2, "1").matchPath(3, "e");
-        assertEquals(FilterType.PRUNE, pruned.getType());
-        assertSame(root.matchPath(1, "a"), pruned.constrain(2));
+    @Test
+    public void constrainFromNameNextToWildcard() {
+        PathItem root = create(new String[] {"$.a.*.c", "$.a.*.d", "$.a.1.e"}, FilterType.ANON, FilterType.ANON, FilterType.PRUNE);
+        PathItem pruned = walk(root, "a", "1", "e");
+        assertThat(pruned.getType()).isEqualTo(FilterType.PRUNE);
+        assertThat(pruned.constrain(2)).isSameInstanceAs(root.matchPath(1, "a"));
     }
 
     @Test
     public void endPathItem() {
         PathItem end = new EndPathItem(3, null, FilterType.ANON);
-        assertTrue(end.hasType());
-        assertEquals(FilterType.ANON, end.getType());
+        assertThat(end.hasType()).isTrue();
+        assertThat(end.getType()).isEqualTo(FilterType.ANON);
         assertThrows(UnsupportedOperationException.class, () -> end.matchPath(3, "a"));
+    }
 
+    @Test
+    public void singlePathItemHasNoType() {
         SinglePathItem single = new SinglePathItem(1, "a", null);
-        assertFalse(single.hasType());
-        assertNull(single.getType());
+        assertThat(single.hasType()).isFalse();
+        assertThat(single.getType()).isNull();
     }
 
     @Test
     public void handBuiltStateMachine() {
-        // /a/c/f, /a/d/g, /a/e/h
-        SinglePathItem p1 = new SinglePathItem(1, "a", null);
-        MultiPathItem p2 = new MultiPathItem(new String[] {"c", "d", "e"}, 2, p1);
+        // $.a.c.f, $.a.d.g and $.a.e.h
+        SinglePathItem a = new SinglePathItem(1, "a", null);
+        MultiPathItem cde = new MultiPathItem(new String[] {"c", "d", "e"}, 2, a);
 
-        SinglePathItem p31 = new SinglePathItem(3, "f", p2);
-        SinglePathItem p32 = new SinglePathItem(3, "g", p2);
-        SinglePathItem p33 = new SinglePathItem(3, "h", p2);
+        SinglePathItem f = new SinglePathItem(3, "f", cde);
+        SinglePathItem g = new SinglePathItem(3, "g", cde);
+        SinglePathItem h = new SinglePathItem(3, "h", cde);
 
-        p1.setNext(p2);
-        p2.setNext(p31, 0);
-        p2.setNext(p32, 1);
-        p2.setNext(p33, 2);
+        a.setNext(cde);
+        cde.setNext(f, 0);
+        cde.setNext(g, 1);
+        cde.setNext(h, 2);
 
-        p31.setNext(new EndPathItem(4, p31, FilterType.ANON));
-        p32.setNext(new EndPathItem(4, p32, FilterType.ANON));
-        p33.setNext(new EndPathItem(4, p33, FilterType.ANON));
+        f.setNext(new EndPathItem(4, f, FilterType.ANON));
+        g.setNext(new EndPathItem(4, g, FilterType.ANON));
+        h.setNext(new EndPathItem(4, h, FilterType.ANON));
 
-        assertSame(p2, p1.matchPath(1, "a"));
-        assertSame(p31, p2.matchPath(2, "c"));
-        assertEquals(FilterType.ANON, p1.matchPath(1, "a").matchPath(2, "d").matchPath(3, "g").getType());
-        assertEquals(FilterType.ANON, p1.matchPath(1, "a").matchPath(2, "e").matchPath(3, "h").getType());
-        assertSame(p2, p2.matchPath(2, "x"));
+        assertThat(a.matchPath(1, "a")).isSameInstanceAs(cde);
+        assertThat(cde.matchPath(2, "c")).isSameInstanceAs(f);
+        assertThat(typeOf(a, "a", "d", "g")).isEqualTo(FilterType.ANON);
+        assertThat(typeOf(a, "a", "e", "h")).isEqualTo(FilterType.ANON);
+        assertThat(cde.matchPath(2, "x")).isSameInstanceAs(cde);
     }
 
     @Test
@@ -129,9 +164,9 @@ public class PathItemFactoryTest {
         item.setNext(b, 1);
         item.setAny(any);
 
-        assertSame(a, item.matchPath(1, "a"));
-        assertSame(b, item.matchPath(1, "b"));
-        assertSame(any, item.matchPath(1, "c"));
-        assertSame(item, item.matchPath(2, "a"));
+        assertThat(item.matchPath(1, "a")).isSameInstanceAs(a);
+        assertThat(item.matchPath(1, "b")).isSameInstanceAs(b);
+        assertThat(item.matchPath(1, "c")).isSameInstanceAs(any);
+        assertThat(item.matchPath(2, "a")).isSameInstanceAs(item);
     }
 }
