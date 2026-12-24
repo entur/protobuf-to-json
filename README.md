@@ -369,8 +369,8 @@ test and package all modules, including the module path tests and the benchmark 
 ./mvnw verify
 ```
 
-See [AGENTS.md](AGENTS.md) for the repository layout, more build commands and the code conventions, and
-[benchmarks](benchmarks/README.md) for running the benchmarks.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for a tour of the code and the code style, [upgrading
+protobuf](docs/protobuf-upgrades.md), and [benchmarks](benchmarks/README.md) for running the benchmarks.
 
 ## License
 [Apache-2.0](LICENSE.txt).
