@@ -96,7 +96,7 @@ public class CodedOutputStreamProtobufJsonWriter implements ProtobufJsonWriter<M
             return transcoder.write(message, generator);
         }
         try {
-            writeStreaming(toMessage(message), generator);
+            writeStreaming(ProtobufJsonWriterSupport.toMessage(message), generator);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -110,13 +110,6 @@ public class CodedOutputStreamProtobufJsonWriter implements ProtobufJsonWriter<M
         } else {
             new CodedOutputStreamJsonSink(plans, transcoder, generator).write(message);
         }
-    }
-
-    static Message toMessage(MessageOrBuilder messageOrBuilder) {
-        if (messageOrBuilder instanceof Message message) {
-            return message;
-        }
-        return ((Message.Builder) messageOrBuilder).buildPartial();
     }
 
     @Override

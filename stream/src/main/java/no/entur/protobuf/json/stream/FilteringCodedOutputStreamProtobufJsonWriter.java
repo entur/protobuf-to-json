@@ -61,7 +61,7 @@ public class FilteringCodedOutputStreamProtobufJsonWriter implements ProtobufJso
             return transcoder.write(message, generator);
         }
         try {
-            return writeStreaming(CodedOutputStreamProtobufJsonWriter.toMessage(message), generator);
+            return writeStreaming(ProtobufJsonWriterSupport.toMessage(message), generator);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

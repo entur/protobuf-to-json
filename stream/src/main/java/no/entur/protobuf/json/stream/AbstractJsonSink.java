@@ -322,11 +322,7 @@ abstract class AbstractJsonSink implements CodedOutputStreamSink {
      */
 
     private static boolean isUnknownClosedEnumValue(FieldInfo field, long value) {
-        return field.closedEnum && !isKnownEnumValue(field, value);
-    }
-
-    private static boolean isKnownEnumValue(FieldInfo field, long value) {
-        return field.enumNames.getName((int) value) != null || field.enumNames.isNullValue();
+        return field.closedEnum && !field.isKnownEnumNumber((int) value);
     }
 
     private static boolean isStringOrBytes(FieldInfo field) {
