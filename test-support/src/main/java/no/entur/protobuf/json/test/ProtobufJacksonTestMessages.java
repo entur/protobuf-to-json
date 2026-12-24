@@ -100,6 +100,32 @@ public final class ProtobufJacksonTestMessages {
         messages.put("mapFields", testMapAllTypes());
         messages.put("mapFields-int32", TestMap.newBuilder().putInt32ToInt32Map(1, 2).putInt32ToInt32Map(3, 4).build());
 
+        messages.put("wrappers-defaults", wrappersWithDefaults());
+        messages.put("wrappers", wrappersWithValues());
+
+        messages.put("timestamp", TestTimestamp.newBuilder().setTimestampValue(Timestamps.parse("1970-01-01T00:00:00Z")).build());
+        messages.put("duration", TestDuration.newBuilder().setDurationValue(Durations.parse("12345s")).build());
+        messages.put("fieldMask", TestFieldMask.newBuilder()
+                .setFieldMaskValue(FieldMaskUtil.fromString("foo.bar,baz,foo_bar.baz"))
+                .build());
+
+        addStructs(messages);
+        addAnys(messages);
+        messages.put("anyInMaps", anyInMaps());
+
+        messages.put("customJsonName", TestCustomJsonName.newBuilder().setValue(12345).build());
+        messages.put("htmlEscape", TestAllTypes.newBuilder().setOptionalString("</script>").build());
+
+        addPrinterOptions(messages);
+
+        // https://github.com/curioswitch/curiostack/issues/7
+        messages.put("protoFieldAlreadyCamelCase", TestRegression.newBuilder().addFeedIds(1).build());
+        // https://github.com/curioswitch/curiostack/issues/43
+        messages.put("protoFieldReservedName", TestRegression.newBuilder().setClass_("hello").build());
+        messages.put("fieldsOutOfOrder", TestFieldOrder.newBuilder().setValue1("foo").setValue2("bar").build());
+    }
+
+    private static TestWrappers wrappersWithDefaults() {
         TestWrappers.Builder wrappers = TestWrappers.newBuilder();
         wrappers.getBoolValueBuilder().setValue(false);
         wrappers.getInt32ValueBuilder().setValue(0);
@@ -110,9 +136,11 @@ public final class ProtobufJacksonTestMessages {
         wrappers.getDoubleValueBuilder().setValue(0.0);
         wrappers.getStringValueBuilder().setValue("");
         wrappers.getBytesValueBuilder().setValue(ByteString.EMPTY);
-        messages.put("wrappers-defaults", wrappers.build());
+        return wrappers.build();
+    }
 
-        wrappers = TestWrappers.newBuilder();
+    private static TestWrappers wrappersWithValues() {
+        TestWrappers.Builder wrappers = TestWrappers.newBuilder();
         wrappers.getBoolValueBuilder().setValue(true);
         wrappers.getInt32ValueBuilder().setValue(1);
         wrappers.getInt64ValueBuilder().setValue(2);
@@ -122,12 +150,10 @@ public final class ProtobufJacksonTestMessages {
         wrappers.getDoubleValueBuilder().setValue(6.0);
         wrappers.getStringValueBuilder().setValue("7");
         wrappers.getBytesValueBuilder().setValue(ByteString.copyFrom(new byte[] {8}));
-        messages.put("wrappers", wrappers.build());
+        return wrappers.build();
+    }
 
-        messages.put("timestamp", TestTimestamp.newBuilder().setTimestampValue(Timestamps.parse("1970-01-01T00:00:00Z")).build());
-        messages.put("duration", TestDuration.newBuilder().setDurationValue(Durations.parse("12345s")).build());
-        messages.put("fieldMask", TestFieldMask.newBuilder().setFieldMaskValue(FieldMaskUtil.fromString("foo.bar,baz,foo_bar.baz")).build());
-
+    private static void addStructs(Map<String, Message> messages) {
         // a struct with all kinds of values
         TestStruct.Builder struct = TestStruct.newBuilder();
         Struct.Builder structValue = struct.getStructValueBuilder();
@@ -149,7 +175,9 @@ public final class ProtobufJacksonTestMessages {
                         .addValues(Value.newBuilder().setNumberValue(31831.125).build())
                         .addValues(Value.newBuilder().setNullValueValue(0).build()))
                 .build());
+    }
 
+    private static void addAnys(Map<String, Message> messages) throws ParseException {
         TestAllTypes content = TestAllTypes.newBuilder().setOptionalInt32(1234).build();
         messages.put("anyFields", TestAny.newBuilder().setAnyValue(Any.pack(content)).build());
         messages.put("anyFields-defaultAny", TestAny.newBuilder().setAnyValue(Any.getDefaultInstance()).build());
@@ -167,13 +195,17 @@ public final class ProtobufJacksonTestMessages {
         messages.put("anyFields-timestamp", Any.pack(Timestamps.parse("1969-12-31T23:59:59Z")));
         messages.put("anyFields-duration", Any.pack(Durations.parse("12345.10s")));
         messages.put("anyFields-fieldMask", Any.pack(FieldMaskUtil.fromString("foo.bar,baz")));
-        messages.put("anyFields-struct", Any.pack(Struct.newBuilder().putFields("number", Value.newBuilder().setNumberValue(1.125).build()).build()));
+        messages.put("anyFields-struct", Any.pack(Struct.newBuilder()
+                .putFields("number", Value.newBuilder().setNumberValue(1.125).build())
+                .build()));
         messages.put("anyFields-numberValue", Any.pack(Value.newBuilder().setNumberValue(1).build()));
         messages.put("anyFields-nullValue", Any.pack(Value.newBuilder().setNullValue(NullValue.NULL_VALUE).build()));
+    }
 
+    private static TestAny anyInMaps() throws ParseException {
         Value numberValue = Value.newBuilder().setNumberValue(1.125).build();
         Value nullValue = Value.newBuilder().setNullValue(NullValue.NULL_VALUE).build();
-        messages.put("anyInMaps", TestAny.newBuilder()
+        return TestAny.newBuilder()
                 .putAnyMap("int32_wrapper", Any.pack(Int32Value.newBuilder().setValue(123).build()))
                 .putAnyMap("int64_wrapper", Any.pack(Int64Value.newBuilder().setValue(456).build()))
                 .putAnyMap("timestamp", Any.pack(Timestamps.parse("1969-12-31T23:59:59Z")))
@@ -185,11 +217,10 @@ public final class ProtobufJacksonTestMessages {
                 .putAnyMap("any_value_number", Any.pack(Any.pack(numberValue)))
                 .putAnyMap("any_value_default", Any.pack(Any.getDefaultInstance()))
                 .putAnyMap("default", Any.getDefaultInstance())
-                .build());
+                .build();
+    }
 
-        messages.put("customJsonName", TestCustomJsonName.newBuilder().setValue(12345).build());
-        messages.put("htmlEscape", TestAllTypes.newBuilder().setOptionalString("</script>").build());
-
+    private static void addPrinterOptions(Map<String, Message> messages) {
         // includingDefaultValueFields, preservingProtoFieldNames, printingEnumsAsInts, omittingInsignificantWhitespace
         // and sortedMapKeys, with the default options
         messages.put("defaults-testAllTypes", TestAllTypes.getDefaultInstance());
@@ -216,12 +247,6 @@ public final class ProtobufJacksonTestMessages {
                 .putInt32ToInt32Map(2, 2)
                 .putInt32ToInt32Map(-3, -3)
                 .build());
-
-        // https://github.com/curioswitch/curiostack/issues/7
-        messages.put("protoFieldAlreadyCamelCase", TestRegression.newBuilder().addFeedIds(1).build());
-        // https://github.com/curioswitch/curiostack/issues/43
-        messages.put("protoFieldReservedName", TestRegression.newBuilder().setClass_("hello").build());
-        messages.put("fieldsOutOfOrder", TestFieldOrder.newBuilder().setValue1("foo").setValue2("bar").build());
     }
 
     private static void addOptionalTest(Map<String, Message> messages) {
@@ -254,7 +279,9 @@ public final class ProtobufJacksonTestMessages {
         messages.put("toJsonString-twoPaths", fieldMask("foo", "bar_baz"));
 
         // snakeToCamel, via the paths of a field mask
-        for (String path : List.of("a", "abc", "abc_", "Abc", "abc_bdef", "abc__bdef", "abc_bdef_ghi", "Abc_bdef_ghi", "_", "____", "_abc", "_abc_", "_abc_d")) {
+        List<String> paths = List.of("a", "abc", "abc_", "Abc", "abc_bdef", "abc__bdef", "abc_bdef_ghi", "Abc_bdef_ghi",
+                "_", "____", "_abc", "_abc_", "_abc_d");
+        for (String path : paths) {
             messages.put("snakeToCamel-" + path, fieldMask(path));
         }
     }

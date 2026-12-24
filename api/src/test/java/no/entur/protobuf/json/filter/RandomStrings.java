@@ -5,8 +5,10 @@ import java.util.Random;
 public final class RandomStrings {
 
     // quotes, backslash, slash, control characters, 2 and 3 byte UTF-8, and a surrogate pair
-    private static final String[] PARTS = {"a", "b", "z", "A", " ", "\"", "\\", "/", "\n", "\t", "\b", "\f", "\r", "\u0000", "\u0001", "\u001f", "\u007f",
-            "<", "&", "=", "'", "æ", "é", "ࠀ", "€", "中", " ", "😀", "0", "9", "."};
+    private static final String[] PARTS = {
+            "a", "b", "z", "A", " ", "\"", "\\", "/", "\n", "\t", "\b", "\f", "\r", "\u0000", "\u0001", "\u001f",
+            "\u007f", "<", "&", "=", "'", "æ", "é", "ࠀ", "€", "中", " ", "😀", "0", "9", "."
+    };
 
     private RandomStrings() {
     }

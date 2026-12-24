@@ -52,18 +52,29 @@ public final class JsonFilter {
      * @param truncateMessage       truncate message (not escaped)
      */
 
-    public JsonFilter(int maxStringLength, int maxSize, List<String> anonymizes, List<String> prunes, String anonymizeRawJsonValue, String pruneRawJsonValue, String truncateMessage) {
+    public JsonFilter(int maxStringLength, int maxSize, List<String> anonymizes, List<String> prunes,
+                      String anonymizeRawJsonValue, String pruneRawJsonValue, String truncateMessage) {
         if (maxStringLength < -1 || maxStringLength > MAX_STRING_LENGTH) {
-            throw new IllegalArgumentException("Expected -1 or a max string length from 0 to " + MAX_STRING_LENGTH + ", got " + maxStringLength);
+            throw new IllegalArgumentException(
+                    "Expected -1 or a max string length from 0 to " + MAX_STRING_LENGTH + ", got " + maxStringLength);
         }
         if (maxSize < -1) {
             throw new IllegalArgumentException("Expected -1 or a non-negative max size, got " + maxSize);
         }
-        this.maxStringLength = maxStringLength == -1 ? MAX_STRING_LENGTH : maxStringLength;
-        this.maxSizeLimit = maxSize != -1;
-        this.maxSize = maxSize == -1 ? Long.MAX_VALUE : maxSize;
+        if (maxStringLength == -1) {
+            this.maxStringLength = MAX_STRING_LENGTH;
+        } else {
+            this.maxStringLength = maxStringLength;
+        }
 
-        if ((anonymizes != null && !anonymizes.isEmpty()) || (prunes != null && !prunes.isEmpty())) {
+        this.maxSizeLimit = maxSize != -1;
+        if (maxSizeLimit) {
+            this.maxSize = maxSize;
+        } else {
+            this.maxSize = Long.MAX_VALUE;
+        }
+
+        if (hasExpressions(anonymizes) || hasExpressions(prunes)) {
             this.pathFilter = PathFilter.create(anonymizes, prunes);
         } else {
             this.pathFilter = null;
@@ -84,6 +95,10 @@ public final class JsonFilter {
         this.truncateMessageLength = escaped.length();
         this.truncateCharSize = JsonOutputSize.getRawSize(escaped, false);
         this.truncateUtf8Size = JsonOutputSize.getRawSize(escaped, true);
+    }
+
+    private static boolean hasExpressions(List<String> expressions) {
+        return expressions != null && !expressions.isEmpty();
     }
 
     /**
@@ -150,7 +165,10 @@ public final class JsonFilter {
     }
 
     public int getAnonymizeSize(boolean utf8) {
-        return utf8 ? anonymizeUtf8Size : anonymizeCharSize;
+        if (utf8) {
+            return anonymizeUtf8Size;
+        }
+        return anonymizeCharSize;
     }
 
     public String getPruneRawJsonValue() {
@@ -158,7 +176,10 @@ public final class JsonFilter {
     }
 
     public int getPruneSize(boolean utf8) {
-        return utf8 ? pruneUtf8Size : pruneCharSize;
+        if (utf8) {
+            return pruneUtf8Size;
+        }
+        return pruneCharSize;
     }
 
     /**
@@ -197,6 +218,9 @@ public final class JsonFilter {
      */
 
     public int getTruncateMessageSize(boolean utf8) {
-        return utf8 ? truncateUtf8Size : truncateCharSize;
+        if (utf8) {
+            return truncateUtf8Size;
+        }
+        return truncateCharSize;
     }
 }

@@ -1,7 +1,6 @@
 package no.entur.protobuf.json.path.any;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static com.google.common.truth.Truth.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
@@ -10,28 +9,36 @@ import no.entur.protobuf.json.path.FilterType;
 
 public class AnyPathFiltersTest {
 
+    private static AnyPathFilter anonymize(String name) {
+        return new AnyPathFilter(name, FilterType.ANON);
+    }
+
+    private static AnyPathFilter prune(String name) {
+        return new AnyPathFilter(name, FilterType.PRUNE);
+    }
+
     @Test
     public void match() {
-        AnyPathFilters filters = AnyPathFilters.create(new AnyPathFilter("a", FilterType.ANON), new AnyPathFilter("b", FilterType.PRUNE));
+        AnyPathFilters filters = AnyPathFilters.create(anonymize("a"), prune("b"));
 
-        assertEquals(FilterType.ANON, filters.matchPath("a"));
-        assertEquals(FilterType.PRUNE, filters.matchPath("b"));
-        assertNull(filters.matchPath("c"));
-        assertNull(filters.matchPath(""));
+        assertThat(filters.matchPath("a")).isEqualTo(FilterType.ANON);
+        assertThat(filters.matchPath("b")).isEqualTo(FilterType.PRUNE);
+        assertThat(filters.matchPath("c")).isNull();
+        assertThat(filters.matchPath("")).isNull();
     }
 
     @Test
     public void prunePrecedence() {
-        AnyPathFilters filters = AnyPathFilters.create(new AnyPathFilter("a", FilterType.ANON), new AnyPathFilter("a", FilterType.PRUNE), new AnyPathFilter("a", FilterType.ANON));
+        AnyPathFilters filters = AnyPathFilters.create(anonymize("a"), prune("a"), anonymize("a"));
 
-        assertEquals(FilterType.PRUNE, filters.matchPath("a"));
+        assertThat(filters.matchPath("a")).isEqualTo(FilterType.PRUNE);
     }
 
     @Test
     public void strongestType() {
-        assertEquals(FilterType.ANON, AnyPathFilters.create(new AnyPathFilter("a", FilterType.ANON)).getStrongestType());
-        assertEquals(FilterType.PRUNE, AnyPathFilters.create(new AnyPathFilter("a", FilterType.ANON), new AnyPathFilter("b", FilterType.PRUNE)).getStrongestType());
-        assertNull(AnyPathFilters.create().getStrongestType());
+        assertThat(AnyPathFilters.create(anonymize("a")).getStrongestType()).isEqualTo(FilterType.ANON);
+        assertThat(AnyPathFilters.create(anonymize("a"), prune("b")).getStrongestType()).isEqualTo(FilterType.PRUNE);
+        assertThat(AnyPathFilters.create().getStrongestType()).isNull();
     }
 
     @Test

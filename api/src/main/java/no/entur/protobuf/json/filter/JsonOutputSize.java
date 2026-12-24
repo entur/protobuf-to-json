@@ -72,7 +72,11 @@ public final class JsonOutputSize {
             String string = (String) value;
             for (int i = start; i < end; i++) {
                 char c = string.charAt(i);
-                size += c < 0x80 ? ASCII_EXTRA_SIZES[c] : getExtraSize(c, utf8, escapeSurrogates);
+                if (c < 0x80) {
+                    size += ASCII_EXTRA_SIZES[c];
+                } else {
+                    size += getExtraSize(c, utf8, escapeSurrogates);
+                }
             }
         } else {
             for (int i = start; i < end; i++) {
@@ -91,7 +95,11 @@ public final class JsonOutputSize {
         int end = offset + length;
         for (int i = offset; i < end; i++) {
             char c = chars[i];
-            size += c < 0x80 ? ASCII_EXTRA_SIZES[c] : getExtraSize(c, utf8, escapeSurrogates);
+            if (c < 0x80) {
+                size += ASCII_EXTRA_SIZES[c];
+            } else {
+                size += getExtraSize(c, utf8, escapeSurrogates);
+            }
         }
         return size;
     }
@@ -107,7 +115,12 @@ public final class JsonOutputSize {
      */
 
     public static int getQuotedUtf8Size(byte[] bytes, int offset, int length, boolean utf8) {
-        int size = (utf8 ? length : MaxStringLength.getUtf16Length(bytes, offset, length)) + 2;
+        int size = 2; // the quotes
+        if (utf8) {
+            size += length;
+        } else {
+            size += MaxStringLength.getUtf16Length(bytes, offset, length);
+        }
         int end = offset + length;
         for (int i = offset; i < end; i++) {
             byte b = bytes[i];
@@ -209,6 +222,9 @@ public final class JsonOutputSize {
             return 0;
         }
         // 2 bytes up to 0x7FF, 3 bytes otherwise, and 4 bytes for a surrogate pair (2 chars)
-        return c < 0x800 || Character.isSurrogate(c) ? 1 : 2;
+        if (c < 0x800 || Character.isSurrogate(c)) {
+            return 1;
+        }
+        return 2;
     }
 }

@@ -11,7 +11,8 @@ import no.entur.protobuf.json.filter.JsonStrings;
 /**
  * Builder with the filter options, as in json-log-filter:
  * <ul>
- *     <li>anonymize paths: keep the structure, but replace every scalar value with {@code "*"}. Field names and map keys are written as-is</li>
+ *     <li>anonymize paths: keep the structure, but replace every scalar value with {@code "*"}. Field names and map keys are
+ *     written as-is</li>
  *     <li>prune paths: replace the whole value with {@code "[removed]"}</li>
  *     <li>max string length: truncate long string values to {@code "<start>... + <number of removed characters>"}</li>
  *     <li>max size: stop writing at the first value which does not fit, and close the open objects and arrays</li>
@@ -51,7 +52,8 @@ public abstract class AbstractProtobufJsonWriterBuilder<B extends AbstractProtob
 
     public B withMaxStringLength(int maxStringLength) {
         if (maxStringLength < -1 || maxStringLength > JsonFilter.MAX_STRING_LENGTH) {
-            throw new IllegalArgumentException("Expected -1 or a max string length from 0 to " + JsonFilter.MAX_STRING_LENGTH + ", got " + maxStringLength);
+            throw new IllegalArgumentException(
+                    "Expected -1 or a max string length from 0 to " + JsonFilter.MAX_STRING_LENGTH + ", got " + maxStringLength);
         }
         this.maxStringLength = maxStringLength;
         return self();
@@ -224,9 +226,16 @@ public abstract class AbstractProtobufJsonWriterBuilder<B extends AbstractProtob
      */
 
     protected JsonFilter buildFilter() {
-        if (anonymizeFilters.isEmpty() && pruneFilters.isEmpty() && maxStringLength == -1 && maxSize == -1) {
+        if (!hasFilterOption()) {
             return null;
         }
-        return new JsonFilter(maxStringLength, maxSize, anonymizeFilters, pruneFilters, anonymizeRawJsonValue, pruneRawJsonValue, truncateMessage);
+        return new JsonFilter(maxStringLength, maxSize, anonymizeFilters, pruneFilters,
+                anonymizeRawJsonValue, pruneRawJsonValue, truncateMessage);
+    }
+
+    private boolean hasFilterOption() {
+        boolean hasPaths = !anonymizeFilters.isEmpty() || !pruneFilters.isEmpty();
+        boolean hasLimits = maxStringLength != -1 || maxSize != -1;
+        return hasPaths || hasLimits;
     }
 }

@@ -39,7 +39,26 @@ public final class FilterTestMessages {
 
     public static Map<String, Message> create() {
         Map<String, Message> messages = new LinkedHashMap<>();
-        messages.put("allKinds", TestAllTypesProto3.newBuilder()
+        messages.put("allKinds", createAllKinds());
+        messages.put("proto2", TestAllTypesProto2.newBuilder()
+                .setOptionalInt32(0)
+                .setOptionalString("proto2")
+                .setOptionalNestedEnum(TestAllTypesProto2.NestedEnum.BAZ)
+                .setData(TestAllTypesProto2.Data.newBuilder().setGroupInt32(1).setGroupUint32(2))
+                .addRepeatedNestedEnum(TestAllTypesProto2.NestedEnum.FOO)
+                .build());
+        messages.put("rootStruct", Struct.newBuilder()
+                .putFields("a", Value.newBuilder().setStringValue("root struct").build())
+                .putFields("b", Value.newBuilder()
+                        .setListValue(ListValue.newBuilder().addValues(Value.newBuilder().setNumberValue(2)))
+                        .build())
+                .build());
+        messages.put("rootTimestamp", Timestamp.newBuilder().setSeconds(1700000000).setNanos(123456789).build());
+        return Collections.unmodifiableMap(messages);
+    }
+
+    private static TestAllTypesProto3 createAllKinds() {
+        return TestAllTypesProto3.newBuilder()
                 .setOptionalInt32(-1)
                 .setOptionalInt64(Long.MIN_VALUE)
                 .setOptionalFloat(Float.NaN)
@@ -68,12 +87,7 @@ public final class FilterTestMessages {
                 .setOptionalUint64Wrapper(UInt64Value.newBuilder().setValue(-1))
                 .setOptionalDuration(Duration.newBuilder().setSeconds(-1).setNanos(-1))
                 .setOptionalTimestamp(Timestamp.newBuilder().setSeconds(1700000000).setNanos(1))
-                .setOptionalStruct(Struct.newBuilder()
-                        .putFields("a", Value.newBuilder().setStringValue("b 😀").build())
-                        .putFields("c", Value.newBuilder().setListValue(ListValue.newBuilder()
-                                .addValues(Value.newBuilder().setNumberValue(1))
-                                .addValues(Value.newBuilder().setNullValue(NullValue.NULL_VALUE))
-                                .addValues(Value.newBuilder().setStructValue(Struct.newBuilder().putFields("d", Value.newBuilder().setBoolValue(false).build())))).build()))
+                .setOptionalStruct(createStruct())
                 .setOptionalAny(Any.newBuilder()
                         .setTypeUrl(TEST_ALL_TYPES_PROTO3_URL)
                         .setValue(TestAllTypesProto3.newBuilder().setOptionalString("any 😀").addRepeatedInt32(5).build().toByteString()))
@@ -81,19 +95,21 @@ public final class FilterTestMessages {
                         .setTypeUrl("type.googleapis.com/google.protobuf.Int32Value")
                         .setValue(Int32Value.newBuilder().setValue(7).build().toByteString()))
                 .setOptionalValue(Value.newBuilder().setStringValue("value"))
-                .build());
-        messages.put("proto2", TestAllTypesProto2.newBuilder()
-                .setOptionalInt32(0)
-                .setOptionalString("proto2")
-                .setOptionalNestedEnum(TestAllTypesProto2.NestedEnum.BAZ)
-                .setData(TestAllTypesProto2.Data.newBuilder().setGroupInt32(1).setGroupUint32(2))
-                .addRepeatedNestedEnum(TestAllTypesProto2.NestedEnum.FOO)
-                .build());
-        messages.put("rootStruct", Struct.newBuilder()
-                .putFields("a", Value.newBuilder().setStringValue("root struct").build())
-                .putFields("b", Value.newBuilder().setListValue(ListValue.newBuilder().addValues(Value.newBuilder().setNumberValue(2))).build())
-                .build());
-        messages.put("rootTimestamp", Timestamp.newBuilder().setSeconds(1700000000).setNanos(123456789).build());
-        return Collections.unmodifiableMap(messages);
+                .build();
+    }
+
+    private static Struct createStruct() {
+        Struct structInList = Struct.newBuilder()
+                .putFields("d", Value.newBuilder().setBoolValue(false).build())
+                .build();
+        ListValue list = ListValue.newBuilder()
+                .addValues(Value.newBuilder().setNumberValue(1))
+                .addValues(Value.newBuilder().setNullValue(NullValue.NULL_VALUE))
+                .addValues(Value.newBuilder().setStructValue(structInList))
+                .build();
+        return Struct.newBuilder()
+                .putFields("a", Value.newBuilder().setStringValue("b 😀").build())
+                .putFields("c", Value.newBuilder().setListValue(list).build())
+                .build();
     }
 }

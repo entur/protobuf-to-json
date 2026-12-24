@@ -45,7 +45,11 @@ public final class FilterContext {
         this.escapeSurrogates = utf8 && escapeSurrogates;
 
         PathFilter pathFilter = filter.getPathFilter();
-        this.pathMatcher = pathFilter != null ? pathFilter.newMatcher() : null;
+        if (pathFilter != null) {
+            this.pathMatcher = pathFilter.newMatcher();
+        } else {
+            this.pathMatcher = null;
+        }
 
         this.sizing = filter.hasMaxSize();
         if (sizing) {
@@ -110,7 +114,10 @@ public final class FilterContext {
      */
 
     public FilterType matchName(String name) {
-        return pathMatcher != null ? pathMatcher.matchName(level, name) : null;
+        if (pathMatcher == null) {
+            return null;
+        }
+        return pathMatcher.matchName(level, name);
     }
 
     /**
@@ -126,7 +133,10 @@ public final class FilterContext {
      */
 
     public FilterType matchOpaque(String... fieldNames) {
-        return pathMatcher != null ? pathMatcher.matchOpaque(level, fieldNames) : null;
+        if (pathMatcher == null) {
+            return null;
+        }
+        return pathMatcher.matchOpaque(level, fieldNames);
     }
 
     public boolean hasPaths() {
@@ -170,7 +180,7 @@ public final class FilterContext {
             push();
             return true;
         }
-        long size = (elements[depth - 1] ? 1 : 0) + nameSize + 1;
+        long size = separatorSize() + nameSize + 1;
         // the bracket, and room for the closing bracket
         if (written + size > limit - 1) {
             stopped = true;
@@ -181,6 +191,17 @@ public final class FilterContext {
         elements[depth - 1] = true;
         push();
         return true;
+    }
+
+    /**
+     * Size of the comma before the next element of the open object or array.
+     */
+
+    private int separatorSize() {
+        if (elements[depth - 1]) {
+            return 1;
+        }
+        return 0;
     }
 
     private void push() {
@@ -232,7 +253,7 @@ public final class FilterContext {
             written += valueSize;
             return true;
         }
-        long size = (elements[depth - 1] ? 1 : 0) + nameSize + valueSize;
+        long size = separatorSize() + nameSize + valueSize;
         if (written + size > limit) {
             stopped = true;
             return false;
@@ -288,7 +309,9 @@ public final class FilterContext {
      */
 
     public int getTruncatedSize(CharSequence value, int keep, int removed) {
-        return JsonOutputSize.getQuotedSize(value, 0, keep, utf8, escapeSurrogates) + filter.getTruncateMessageSize(utf8) + MaxStringLength.lengthToDigits(removed);
+        return JsonOutputSize.getQuotedSize(value, 0, keep, utf8, escapeSurrogates)
+                + filter.getTruncateMessageSize(utf8)
+                + MaxStringLength.lengthToDigits(removed);
     }
 
     /**
@@ -302,6 +325,8 @@ public final class FilterContext {
      */
 
     public int getTruncatedUtf8Size(byte[] bytes, int offset, int keepBytes, int removed) {
-        return JsonOutputSize.getQuotedUtf8Size(bytes, offset, keepBytes, utf8) + filter.getTruncateMessageSize(utf8) + MaxStringLength.lengthToDigits(removed);
+        return JsonOutputSize.getQuotedUtf8Size(bytes, offset, keepBytes, utf8)
+                + filter.getTruncateMessageSize(utf8)
+                + MaxStringLength.lengthToDigits(removed);
     }
 }

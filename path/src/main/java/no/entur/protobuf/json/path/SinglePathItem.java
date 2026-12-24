@@ -29,7 +29,10 @@ class SinglePathItem extends PathItem {
 
     @Override
     FilterType getTypeWithin(String[] fieldNames) {
-        return contains(fieldNames, fieldName) ? null : next.getStrongestType();
+        if (contains(fieldNames, fieldName)) {
+            return null;
+        }
+        return next.getStrongestType();
     }
 
     @Override

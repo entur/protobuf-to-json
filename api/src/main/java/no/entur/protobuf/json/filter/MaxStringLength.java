@@ -86,16 +86,16 @@ public final class MaxStringLength {
         int characters = 0;
         int i = offset;
         while (i < end) {
-            int b = bytes[i] & 0xFF;
+            int firstByte = bytes[i] & 0xFF;
             int sequenceLength;
             int sequenceCharacters;
-            if (b < 0xC0) {
+            if (firstByte < 0xC0) {
                 sequenceLength = 1;
                 sequenceCharacters = 1;
-            } else if (b < 0xE0) {
+            } else if (firstByte < 0xE0) {
                 sequenceLength = 2;
                 sequenceCharacters = 1;
-            } else if (b < 0xF0) {
+            } else if (firstByte < 0xF0) {
                 sequenceLength = 3;
                 sequenceCharacters = 1;
             } else {
@@ -178,21 +178,37 @@ public final class MaxStringLength {
 
     public static int lengthToDigits(int number) {
         if (number < 100000) {
-            if (number < 100) {
-                return number < 10 ? 1 : 2;
-            }
-            if (number < 1000) {
-                return 3;
-            }
-            return number < 10000 ? 4 : 5;
+            return lengthToDigitsUpTo5(number);
+        }
+        if (number < 1000000) {
+            return 6;
         }
         if (number < 10000000) {
-            return number < 1000000 ? 6 : 7;
+            return 7;
         }
         if (number < 100000000) {
             return 8;
         }
-        return number < 1000000000 ? 9 : 10;
+        if (number < 1000000000) {
+            return 9;
+        }
+        return 10;
+    }
+
+    private static int lengthToDigitsUpTo5(int number) {
+        if (number < 10) {
+            return 1;
+        }
+        if (number < 100) {
+            return 2;
+        }
+        if (number < 1000) {
+            return 3;
+        }
+        if (number < 10000) {
+            return 4;
+        }
+        return 5;
     }
 
     /**

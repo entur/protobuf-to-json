@@ -28,6 +28,9 @@ public enum FilterType {
         if (b == null) {
             return a;
         }
-        return a == PRUNE || b == PRUNE ? PRUNE : ANON;
+        if (a == PRUNE || b == PRUNE) {
+            return PRUNE;
+        }
+        return ANON;
     }
 }
