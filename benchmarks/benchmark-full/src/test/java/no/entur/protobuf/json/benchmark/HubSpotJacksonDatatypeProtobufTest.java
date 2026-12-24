@@ -19,7 +19,9 @@ import static com.google.common.truth.Truth.assertWithMessage;
 
 public class HubSpotJacksonDatatypeProtobufTest {
 
-    private static final JsonFormat.Printer JSON_FORMAT = JsonFormat.printer().usingTypeRegistry(RandomMessages.createTypeRegistry()).omittingInsignificantWhitespace();
+    private static final JsonFormat.Printer JSON_FORMAT = JsonFormat.printer()
+            .usingTypeRegistry(RandomMessages.createTypeRegistry())
+            .omittingInsignificantWhitespace();
 
     private final JsonMapper mapper = HubSpotJacksonDatatypeProtobuf.createMapper();
 
@@ -40,8 +42,10 @@ public class HubSpotJacksonDatatypeProtobufTest {
     public void writesAnyAsRegularMessage() throws Exception {
         TestAllTypesProto3 message = TestAllTypesProto3.newBuilder().setOptionalAny(Any.pack(Int32Value.of(1))).build();
 
-        assertThat(JSON_FORMAT.print(message)).isEqualTo("{\"optionalAny\":{\"@type\":\"type.googleapis.com/google.protobuf.Int32Value\",\"value\":1}}");
-        assertThat(mapper.writeValueAsString(message)).isEqualTo("{\"optionalAny\":{\"typeUrl\":\"type.googleapis.com/google.protobuf.Int32Value\",\"value\":\"CAE=\"}}");
+        assertThat(JSON_FORMAT.print(message))
+                .isEqualTo("{\"optionalAny\":{\"@type\":\"type.googleapis.com/google.protobuf.Int32Value\",\"value\":1}}");
+        assertThat(mapper.writeValueAsString(message))
+                .isEqualTo("{\"optionalAny\":{\"typeUrl\":\"type.googleapis.com/google.protobuf.Int32Value\",\"value\":\"CAE=\"}}");
     }
 
     @Test

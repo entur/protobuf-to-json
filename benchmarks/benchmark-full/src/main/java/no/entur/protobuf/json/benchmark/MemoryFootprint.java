@@ -57,7 +57,8 @@ import java.util.Set;
 
 public class MemoryFootprint {
 
-    private static final List<String> WRITERS = List.of("none", "jsonFormat", "hubspot", "curioswitch", "transcode", "stream", "accessor", "accessorFiltering");
+    private static final List<String> WRITERS = List.of(
+            "none", "jsonFormat", "hubspot", "curioswitch", "transcode", "stream", "accessor", "accessorFiltering");
     private static final List<String> MESSAGE_SETS = List.of("payloads", "descriptors", "all");
 
     private static final long WARMUP_NANOS = 5_000_000_000L;
@@ -139,13 +140,15 @@ public class MemoryFootprint {
                     continue;
                 }
                 Snapshot delta = snapshot.minus(baseline);
-                System.out.printf(Locale.ROOT, "| %s | %d | %.0f | %.0f | %.0f |%n", writer, delta.classes(), delta.metaspace() / 1024.0, delta.codeCache() / 1024.0, delta.heap() / 1024.0);
+                System.out.printf(Locale.ROOT, "| %s | %d | %.0f | %.0f | %.0f |%n", writer, delta.classes(),
+                        delta.metaspace() / 1024.0, delta.codeCache() / 1024.0, delta.heap() / 1024.0);
             }
         }
     }
 
     private static Snapshot run(String java, String writer, String messageSet) throws Exception {
-        List<String> command = List.of(java, "-XX:+UseSerialGC", "-Xmx1g", "-cp", System.getProperty("java.class.path"), MemoryFootprint.class.getName(), writer, messageSet);
+        List<String> command = List.of(java, "-XX:+UseSerialGC", "-Xmx1g", "-cp", System.getProperty("java.class.path"),
+                MemoryFootprint.class.getName(), writer, messageSet);
         Process process = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.INHERIT).start();
         String line;
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
@@ -186,14 +189,34 @@ public class MemoryFootprint {
         }
 
         Snapshot before = Snapshot.take();
-        Write write = switch (writer) {
+        Write write = createWrite(writer, messageSet, typeRegistry, factory, output);
+        long end = System.nanoTime() + WARMUP_NANOS;
+        while (System.nanoTime() < end) {
+            for (Message message : messages) {
+                write.write(message);
+            }
+        }
+        Snapshot after = Snapshot.take();
+        // keep the writer
+        write.write(messages.get(0));
+        return after.minus(before);
+    }
+
+    private static Write createWrite(String writer, String messageSet, JsonFormat.TypeRegistry typeRegistry, JsonFactory factory,
+            ByteArrayOutputStream output) {
+        return switch (writer) {
             case "none" -> message -> {
             };
             case "jsonFormat" -> generator(JsonFormatProtobufJsonWriter.create(typeRegistry), factory, output);
-            case "transcode" -> generator(TranscodingProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry).build(), factory, output);
-            case "stream" -> generator(CodedOutputStreamProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry).build(), factory, output);
-            case "accessor" -> generator(AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry).build(), factory, output);
-            case "accessorFiltering" -> generator(AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry).withMaxSize(Integer.MAX_VALUE).build(), factory, output);
+            case "transcode" -> generator(TranscodingProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry).build(),
+                    factory, output);
+            case "stream" -> generator(CodedOutputStreamProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry).build(),
+                    factory, output);
+            case "accessor" -> generator(AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry).build(),
+                    factory, output);
+            case "accessorFiltering" -> generator(
+                    AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry).withMaxSize(Integer.MAX_VALUE).build(),
+                    factory, output);
             case "hubspot" -> {
                 JsonMapper mapper = HubSpotJacksonDatatypeProtobuf.createMapper();
                 yield message -> {
@@ -214,19 +237,10 @@ public class MemoryFootprint {
             }
             default -> throw new IllegalArgumentException(writer);
         };
-        long end = System.nanoTime() + WARMUP_NANOS;
-        while (System.nanoTime() < end) {
-            for (Message message : messages) {
-                write.write(message);
-            }
-        }
-        Snapshot after = Snapshot.take();
-        // keep the writer
-        write.write(messages.get(0));
-        return after.minus(before);
     }
 
-    private static Write generator(ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer, JsonFactory factory, ByteArrayOutputStream output) {
+    private static Write generator(ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer, JsonFactory factory,
+            ByteArrayOutputStream output) {
         return message -> {
             output.reset();
             try (JsonGenerator generator = factory.createGenerator(output)) {
@@ -244,8 +258,9 @@ public class MemoryFootprint {
                 }
             }
             case "descriptors" -> {
-                for (var file : List.of(DescriptorProtos.getDescriptor(), TypeProto.getDescriptor(), ApiProto.getDescriptor(), StructProto.getDescriptor(),
-                        TestMessagesProto2.getDescriptor(), TestMessagesProto3.getDescriptor(), GithubApi.getDescriptor(), JsonTestProto.getDescriptor())) {
+                for (var file : List.of(DescriptorProtos.getDescriptor(), TypeProto.getDescriptor(), ApiProto.getDescriptor(),
+                        StructProto.getDescriptor(), TestMessagesProto2.getDescriptor(), TestMessagesProto3.getDescriptor(),
+                        GithubApi.getDescriptor(), JsonTestProto.getDescriptor())) {
                     messages.add(file.toProto());
                 }
             }

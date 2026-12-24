@@ -54,7 +54,8 @@ public final class LitePayloads {
 
     public static LiteProtobufJsonWriter.Builder newBuilder() {
         return LiteProtobufJsonWriter.newBuilder()
-                .withAnyType("type.googleapis.com/protobuf_test_messages.proto3.TestAllTypesProto3", TestAllTypesProto3.getDefaultInstance());
+                .withAnyType("type.googleapis.com/protobuf_test_messages.proto3.TestAllTypesProto3",
+                        TestAllTypesProto3.getDefaultInstance());
     }
 
     static int checkSize(int size) {

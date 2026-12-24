@@ -38,7 +38,8 @@ public final class ModulePathCheck {
             .build();
 
     private static final String EXPECTED = "{\"name\":\"Ada\",\"email\":\"ada@example.com\",\"id\":\"42\",\"tags\":[\"a\",\"b\"],"
-            + "\"scores\":{\"x\":1},\"address\":{\"street\":\"Main\",\"city\":\"Oslo\"},\"created\":\"2026-11-04T12:00:00Z\",\"status\":\"ACTIVE\"}";
+            + "\"scores\":{\"x\":1},\"address\":{\"street\":\"Main\",\"city\":\"Oslo\"},"
+            + "\"created\":\"2026-11-04T12:00:00Z\",\"status\":\"ACTIVE\"}";
 
     private static final String EXPECTED_FILTERED = "{\"name\":\"Ada\",\"email\":\"*\",\"id\":\"42\",\"tags\":[\"a\",\"b\"],"
             + "\"scores\":{\"x\":1},\"address\":\"[removed]\",\"created\":\"2026-11-04T12:00:00Z\",\"status\":\"ACTIVE\"}";
@@ -74,8 +75,10 @@ public final class ModulePathCheck {
 
         // registering the message types fails if no writer can be generated, rather than transcoding instead
         check("accessor", EXPECTED, () -> AccessorProtobufJsonWriter.newBuilder().withMessageTypes(Customer.class).build());
-        check("filtering accessor", EXPECTED_FILTERED, () -> filtered(AccessorProtobufJsonWriter.newBuilder()).withMessageTypes(Customer.class).build());
-        check("accessor with warmup", EXPECTED, () -> AccessorProtobufJsonWriter.newBuilder().withWarmup(CUSTOMER).withWarmupIterations(10).build());
+        check("filtering accessor", EXPECTED_FILTERED,
+                () -> filtered(AccessorProtobufJsonWriter.newBuilder()).withMessageTypes(Customer.class).build());
+        check("accessor with warmup", EXPECTED,
+                () -> AccessorProtobufJsonWriter.newBuilder().withWarmup(CUSTOMER).withWarmupIterations(10).build());
 
         check("JsonFormat writer", EXPECTED, () -> JsonFormatProtobufJsonWriter.create(JsonFormat.TypeRegistry.getEmptyTypeRegistry()));
     }

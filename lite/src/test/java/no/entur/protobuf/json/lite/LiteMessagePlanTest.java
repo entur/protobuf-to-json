@@ -30,7 +30,7 @@ public class LiteMessagePlanTest {
         }
         assertThat(fields[0].jsonName).isEqualTo("optionalInt32");
         // all fields of the message, no extensions or nested types
-        assertThat(fields.length).isEqualTo(TestAllTypesProto3.class.getDeclaredFields().length > 0 ? countFieldNumberConstants(TestAllTypesProto3.class) : 0);
+        assertThat(fields).hasLength(countFieldNumberConstants(TestAllTypesProto3.class));
     }
 
     private static int countFieldNumberConstants(Class<?> type) {
@@ -45,7 +45,8 @@ public class LiteMessagePlanTest {
 
     @Test
     public void namesWhichClashWithMethods() {
-        // protoc appends an underscore to the accessors of a field named class: getClass_(). From the tests of curioswitch protobuf-jackson
+        // protoc appends an underscore to the accessors of a field named class: getClass_()
+        // from the tests of curioswitch protobuf-jackson
         Map<Integer, LiteFieldInfo> fields = fields(JsonTestProto.TestRegression.class);
 
         assertThat(fields.get(1).jsonName).isEqualTo("feedIds");
@@ -98,7 +99,7 @@ public class LiteMessagePlanTest {
         Map<Integer, LiteFieldInfo> fields = fields(TestAllTypesProto3.class);
 
         LiteFieldInfo optionalInt32 = fields.get(1);
-        assertThat(optionalInt32.kind).isEqualTo(LiteFieldInfo.SINGULAR);
+        assertThat(optionalInt32.kind).isEqualTo(LiteFieldInfo.Kind.SINGULAR);
         assertThat(optionalInt32.hazzer).isNull();
         assertThat(optionalInt32.valueType).isEqualTo(LiteValueType.INT);
 
@@ -111,12 +112,12 @@ public class LiteMessagePlanTest {
         assertThat(nestedEnum.valueGetter.getName()).isEqualTo("getOptionalNestedEnumValue");
 
         LiteFieldInfo repeatedNestedEnum = fields.get(51);
-        assertThat(repeatedNestedEnum.kind).isEqualTo(LiteFieldInfo.REPEATED);
+        assertThat(repeatedNestedEnum.kind).isEqualTo(LiteFieldInfo.Kind.REPEATED);
         assertThat(repeatedNestedEnum.valueType).isEqualTo(LiteValueType.ENUM);
         assertThat(repeatedNestedEnum.valueGetter.getName()).isEqualTo("getRepeatedNestedEnumValueList");
 
         LiteFieldInfo mapStringNestedEnum = fields.get(73);
-        assertThat(mapStringNestedEnum.kind).isEqualTo(LiteFieldInfo.MAP);
+        assertThat(mapStringNestedEnum.kind).isEqualTo(LiteFieldInfo.Kind.MAP);
         assertThat(mapStringNestedEnum.keyType).isEqualTo(LiteValueType.STRING);
         assertThat(mapStringNestedEnum.getter.getName()).isEqualTo("getMapStringNestedEnumMap");
         assertThat(mapStringNestedEnum.valueGetter.getName()).isEqualTo("getMapStringNestedEnumValueMap");

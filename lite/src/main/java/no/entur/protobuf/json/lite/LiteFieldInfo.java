@@ -12,14 +12,16 @@ import java.lang.reflect.Method;
 
 final class LiteFieldInfo {
 
-    static final int SINGULAR = 0;
-    static final int REPEATED = 1;
-    static final int MAP = 2;
+    enum Kind {
+        SINGULAR,
+        REPEATED,
+        MAP
+    }
 
     final int number;
     final String jsonName;
     final SerializableString name;
-    final int kind;
+    final Kind kind;
 
     /** getX(), getXList() or getXMap() */
     final Method getter;
@@ -41,8 +43,8 @@ final class LiteFieldInfo {
     private final int nameCharSize;
     private final int nameUtf8Size;
 
-    LiteFieldInfo(int number, String jsonName, int kind, Method getter, Method hazzer, Method valueGetter, LiteValueType valueType, Class<?> valueClass,
-            LiteEnumNames enumNames, LiteValueType keyType) {
+    LiteFieldInfo(int number, String jsonName, Kind kind, Method getter, Method hazzer, Method valueGetter,
+            LiteValueType valueType, Class<?> valueClass, LiteEnumNames enumNames, LiteValueType keyType) {
         this.number = number;
         this.jsonName = jsonName;
         this.name = new SerializedString(jsonName);
@@ -66,7 +68,38 @@ final class LiteFieldInfo {
      */
 
     int getNameSize(boolean utf8) {
-        return utf8 ? nameUtf8Size : nameCharSize;
+        if (utf8) {
+            return nameUtf8Size;
+        }
+        return nameCharSize;
+    }
+
+    /**
+     * @return true if the field tells whether it is set, so that it is also written with the default value
+     */
+
+    boolean hasPresence() {
+        return hazzer != null;
+    }
+
+    boolean isEnum() {
+        return valueType == LiteValueType.ENUM || valueType == LiteValueType.NULL_VALUE;
+    }
+
+    /**
+     * @return true if the enum values are read as numbers, as the numbers of unrecognized values are only available that way
+     */
+
+    boolean hasEnumNumbers() {
+        return valueType == LiteValueType.ENUM && valueGetter != null;
+    }
+
+    /**
+     * @return true if the values might be messages, which keep their structure when anonymized
+     */
+
+    boolean mayBeMessage() {
+        return valueType == LiteValueType.MESSAGE || valueType == LiteValueType.DYNAMIC;
     }
 
     @Override

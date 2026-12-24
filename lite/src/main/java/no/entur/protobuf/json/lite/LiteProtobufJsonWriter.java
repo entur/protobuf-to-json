@@ -46,8 +46,8 @@ import java.util.Objects;
  * <br><br>
  * Differences from JsonFormat, as type information is missing in lite messages:
  * <ul>
- *     <li>unsigned 32 and 64-bit field values (uint32, fixed32, uint64, fixed64) above the signed max value are written as negative numbers;
- *     the unsigned well-known wrapper types are written correctly</li>
+ *     <li>unsigned 32 and 64-bit field values (uint32, fixed32, uint64, fixed64) above the signed max value are written as
+ *     negative numbers; the unsigned well-known wrapper types are written correctly</li>
  *     <li>custom json_name options are not available; JSON names are derived from the field names, assuming lower case first letters</li>
  *     <li>proto2 group fields are named after the group type, in lower camel case</li>
  *     <li>extensions are not written</li>
@@ -84,8 +84,9 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
          */
 
         public Builder withAnyType(String typeUrl, MessageLite defaultInstance) {
-            int index = typeUrl.lastIndexOf('/');
-            anyTypes.put(index == -1 ? typeUrl : typeUrl.substring(index + 1), defaultInstance.getDefaultInstanceForType());
+            // the whole type url, if there is no slash
+            String typeName = typeUrl.substring(typeUrl.lastIndexOf('/') + 1);
+            anyTypes.put(typeName, defaultInstance.getDefaultInstanceForType());
             return this;
         }
 
@@ -122,15 +123,15 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
     }
 
     @Override
-    public boolean write(MessageLiteOrBuilder message, JsonGenerator generator) {
-        MessageLite m = toMessage(message);
-        LiteMessagePlan plan = plans.get(m.getClass());
+    public boolean write(MessageLiteOrBuilder messageOrBuilder, JsonGenerator generator) {
+        MessageLite message = toMessage(messageOrBuilder);
+        LiteMessagePlan plan = plans.get(message.getClass());
         boolean utf8 = LiteJsonValues.isUtf8(generator);
         try {
             if (plan.wellKnownType != null) {
-                writeWellKnown(plan.wellKnownType, m, generator, utf8);
+                writeWellKnown(plan.wellKnownType, message, generator, utf8);
             } else {
-                writeMessage(m, plan, generator, utf8, null);
+                writeMessage(message, plan, generator, utf8, null);
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -144,14 +145,20 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
     }
 
     static String writeAsString(ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> writer, MessageLiteOrBuilder message) {
-        int size = message instanceof MessageLite ? ((MessageLite) message).getSerializedSize() * 2 : 256;
-        StringWriter output = new StringWriter(Math.max(size, 32));
+        StringWriter output = new StringWriter(estimateSize(message));
         try (JsonGenerator generator = JSON_FACTORY.createGenerator(output)) {
             writer.write(message, generator);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
         return output.toString();
+    }
+
+    private static int estimateSize(MessageLiteOrBuilder message) {
+        if (message instanceof MessageLite) {
+            return Math.max(((MessageLite) message).getSerializedSize() * 2, 32);
+        }
+        return 256;
     }
 
     static MessageLite toMessage(MessageLiteOrBuilder message) {
@@ -161,7 +168,8 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
         return ((MessageLite.Builder) message).buildPartial();
     }
 
-    private void writeMessage(Object message, LiteMessagePlan plan, JsonGenerator generator, boolean utf8, String typeUrl) throws IOException {
+    private void writeMessage(Object message, LiteMessagePlan plan, JsonGenerator generator, boolean utf8, String typeUrl)
+            throws IOException {
         generator.writeStartObject();
         if (typeUrl != null) {
             generator.writeFieldName(TYPE_NAME);
@@ -174,73 +182,86 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
     private void writeFields(Object message, LiteMessagePlan plan, JsonGenerator generator, boolean utf8) throws IOException {
         for (LiteFieldInfo field : plan.fields) {
             switch (field.kind) {
-                case LiteFieldInfo.SINGULAR: {
-                    if (field.hazzer != null && !LiteJsonValues.has(field.hazzer, message)) {
-                        continue;
-                    }
-                    if (field.valueType == LiteValueType.ENUM || field.valueType == LiteValueType.NULL_VALUE) {
-                        int number = getEnumNumber(field, message);
-                        if (field.hazzer == null && number == 0) {
-                            continue;
-                        }
-                        generator.writeFieldName(field.name);
-                        if (field.valueType == LiteValueType.NULL_VALUE) {
-                            generator.writeNull();
-                        } else {
-                            writeEnum(generator, field.enumNames, number);
-                        }
-                        break;
-                    }
-                    Object value = LiteJsonValues.invoke(field.getter, message);
-                    if (field.hazzer == null && isDefault(field, value)) {
-                        continue;
-                    }
-                    generator.writeFieldName(field.name);
-                    writeValue(generator, field.valueType, value, field.enumNames, utf8);
+                case SINGULAR:
+                    writeSingular(message, field, generator, utf8);
                     break;
-                }
-                case LiteFieldInfo.REPEATED: {
-                    List<?> list = (List<?>) LiteJsonValues.invoke(field.getter, message);
-                    if (list.isEmpty()) {
-                        continue;
-                    }
-                    generator.writeFieldName(field.name);
-                    generator.writeStartArray();
-                    if (field.valueType == LiteValueType.ENUM && field.valueGetter != null) {
-                        // the numbers of unrecognized values are only available here
-                        for (Object number : (List<?>) LiteJsonValues.invoke(field.valueGetter, message)) {
-                            writeEnum(generator, field.enumNames, (Integer) number);
-                        }
-                    } else {
-                        for (Object element : list) {
-                            writeValue(generator, field.valueType, element, field.enumNames, utf8);
-                        }
-                    }
-                    generator.writeEndArray();
+                case REPEATED:
+                    writeRepeated(message, field, generator, utf8);
                     break;
-                }
-                default: {
-                    Map<?, ?> map = (Map<?, ?>) LiteJsonValues.invoke(field.getter, message);
-                    if (map.isEmpty()) {
-                        continue;
-                    }
-                    generator.writeFieldName(field.name);
-                    generator.writeStartObject();
-                    if (field.valueType == LiteValueType.ENUM && field.valueGetter != null) {
-                        for (Map.Entry<?, ?> entry : ((Map<?, ?>) LiteJsonValues.invoke(field.valueGetter, message)).entrySet()) {
-                            generator.writeFieldName(LiteJsonValues.toKey(entry.getKey()));
-                            writeEnum(generator, field.enumNames, (Integer) entry.getValue());
-                        }
-                    } else {
-                        for (Map.Entry<?, ?> entry : map.entrySet()) {
-                            generator.writeFieldName(LiteJsonValues.toKey(entry.getKey()));
-                            writeValue(generator, field.valueType, entry.getValue(), field.enumNames, utf8);
-                        }
-                    }
-                    generator.writeEndObject();
-                }
+                default:
+                    writeMap(message, field, generator, utf8);
             }
         }
+    }
+
+    private void writeSingular(Object message, LiteFieldInfo field, JsonGenerator generator, boolean utf8) throws IOException {
+        if (field.hasPresence() && !LiteJsonValues.has(field.hazzer, message)) {
+            return;
+        }
+        if (field.isEnum()) {
+            writeSingularEnum(message, field, generator);
+            return;
+        }
+        Object value = LiteJsonValues.invoke(field.getter, message);
+        if (!field.hasPresence() && isDefault(field, value)) {
+            return;
+        }
+        generator.writeFieldName(field.name);
+        writeValue(generator, field.valueType, value, field.enumNames, utf8);
+    }
+
+    private static void writeSingularEnum(Object message, LiteFieldInfo field, JsonGenerator generator) throws IOException {
+        int number = getEnumNumber(field, message);
+        if (!field.hasPresence() && number == 0) {
+            return;
+        }
+        generator.writeFieldName(field.name);
+        if (field.valueType == LiteValueType.NULL_VALUE) {
+            generator.writeNull();
+        } else {
+            writeEnum(generator, field.enumNames, number);
+        }
+    }
+
+    private void writeRepeated(Object message, LiteFieldInfo field, JsonGenerator generator, boolean utf8) throws IOException {
+        List<?> elements = (List<?>) LiteJsonValues.invoke(field.getter, message);
+        if (elements.isEmpty()) {
+            return;
+        }
+        generator.writeFieldName(field.name);
+        generator.writeStartArray();
+        if (field.hasEnumNumbers()) {
+            for (Object number : (List<?>) LiteJsonValues.invoke(field.valueGetter, message)) {
+                writeEnum(generator, field.enumNames, (Integer) number);
+            }
+        } else {
+            for (Object element : elements) {
+                writeValue(generator, field.valueType, element, field.enumNames, utf8);
+            }
+        }
+        generator.writeEndArray();
+    }
+
+    private void writeMap(Object message, LiteFieldInfo field, JsonGenerator generator, boolean utf8) throws IOException {
+        Map<?, ?> map = (Map<?, ?>) LiteJsonValues.invoke(field.getter, message);
+        if (map.isEmpty()) {
+            return;
+        }
+        generator.writeFieldName(field.name);
+        generator.writeStartObject();
+        if (field.hasEnumNumbers()) {
+            Map<?, ?> numbers = (Map<?, ?>) LiteJsonValues.invoke(field.valueGetter, message);
+            for (Map.Entry<?, ?> entry : numbers.entrySet()) {
+                generator.writeFieldName(LiteJsonValues.toKey(entry.getKey()));
+                writeEnum(generator, field.enumNames, (Integer) entry.getValue());
+            }
+        } else {
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                generator.writeFieldName(LiteJsonValues.toKey(entry.getKey()));
+                writeValue(generator, field.valueType, entry.getValue(), field.enumNames, utf8);
+            }
+        }
+        generator.writeEndObject();
     }
 
     /**
@@ -291,7 +312,8 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
         }
     }
 
-    private void writeValue(JsonGenerator generator, LiteValueType type, Object value, LiteEnumNames enumNames, boolean utf8) throws IOException {
+    private void writeValue(JsonGenerator generator, LiteValueType type, Object value, LiteEnumNames enumNames, boolean utf8)
+            throws IOException {
         switch (type) {
             case INT:
                 generator.writeNumber((Integer) value);
@@ -315,7 +337,7 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
                 LiteJsonValues.writeBase64(generator, (ByteString) value);
                 break;
             case ENUM:
-                writeEnum(generator, enumNames != null ? enumNames : plans.getEnumNames(((Enum<?>) value).getDeclaringClass()), LiteEnumNames.getNumber(value));
+                writeEnum(generator, plans.getEnumNames(enumNames, value), LiteEnumNames.getNumber(value));
                 break;
             case NULL_VALUE:
                 generator.writeNull();
@@ -360,26 +382,12 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
             case ANY:
                 writeAny((Any) message, generator, utf8);
                 break;
-            case TIMESTAMP: {
-                Timestamp timestamp = (Timestamp) message;
-                if (JsonTimes.isValidTimestamp(timestamp.getSeconds(), timestamp.getNanos())) {
-                    generator.writeString(JsonTimes.formatTimestamp(timestamp.getSeconds(), timestamp.getNanos()));
-                } else {
-                    // out of range; write the fields rather than fail (JsonFormat fails)
-                    writeMessage(message, plans.get(message.getClass()), generator, utf8, null);
-                }
+            case TIMESTAMP:
+                writeTimestamp((Timestamp) message, generator, utf8);
                 break;
-            }
-            case DURATION: {
-                Duration duration = (Duration) message;
-                if (JsonTimes.isValidDuration(duration.getSeconds(), duration.getNanos())) {
-                    generator.writeString(JsonTimes.formatDuration(duration.getSeconds(), duration.getNanos()));
-                } else {
-                    // out of range; write the fields rather than fail (JsonFormat fails)
-                    writeMessage(message, plans.get(message.getClass()), generator, utf8, null);
-                }
+            case DURATION:
+                writeDuration((Duration) message, generator, utf8);
                 break;
-            }
             case FIELD_MASK:
                 generator.writeString(LiteJsonValues.formatFieldMask(((FieldMask) message).getPathsList()));
                 break;
@@ -421,6 +429,24 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
                 break;
             default:
                 throw new IllegalStateException("Unexpected well-known type " + type);
+        }
+    }
+
+    private void writeTimestamp(Timestamp timestamp, JsonGenerator generator, boolean utf8) throws IOException {
+        if (JsonTimes.isValidTimestamp(timestamp.getSeconds(), timestamp.getNanos())) {
+            generator.writeString(JsonTimes.formatTimestamp(timestamp.getSeconds(), timestamp.getNanos()));
+        } else {
+            // out of range; write the fields rather than fail (JsonFormat fails)
+            writeMessage(timestamp, plans.get(timestamp.getClass()), generator, utf8, null);
+        }
+    }
+
+    private void writeDuration(Duration duration, JsonGenerator generator, boolean utf8) throws IOException {
+        if (JsonTimes.isValidDuration(duration.getSeconds(), duration.getNanos())) {
+            generator.writeString(JsonTimes.formatDuration(duration.getSeconds(), duration.getNanos()));
+        } else {
+            // out of range; write the fields rather than fail (JsonFormat fails)
+            writeMessage(duration, plans.get(duration.getClass()), generator, utf8, null);
         }
     }
 
@@ -476,27 +502,30 @@ public class LiteProtobufJsonWriter implements ProtobufJsonWriter<MessageLiteOrB
         if (prototype == null && unresolvedAny == UnresolvedAny.FAIL) {
             throw new InvalidProtocolBufferException("Cannot find type for url: " + typeUrl);
         }
-        MessageLite content = null;
-        LiteMessagePlan plan = null;
-        if (prototype != null) {
-            content = LiteJsonValues.parse(prototype, any.getValue());
-            plan = plans.get(content.getClass());
-            if (plan.wellKnownType == null) {
-                writeMessage(content, plan, generator, utf8, typeUrl);
-                return;
-            }
+        if (prototype == null) {
+            writeUnresolvedAny(any, generator);
+            return;
         }
-        // a well-known type, or an unresolved type: the type url and a value
+        MessageLite content = LiteJsonValues.parse(prototype, any.getValue());
+        LiteMessagePlan plan = plans.get(content.getClass());
+        if (plan.wellKnownType == null) {
+            writeMessage(content, plan, generator, utf8, typeUrl);
+            return;
+        }
         generator.writeStartObject();
         generator.writeFieldName(TYPE_NAME);
         generator.writeString(typeUrl);
-        if (plan != null) {
-            generator.writeFieldName(VALUE_NAME);
-            writeWellKnown(plan.wellKnownType, content, generator, utf8);
-        } else {
-            generator.writeFieldName(UNRESOLVED_VALUE_NAME);
-            LiteJsonValues.writeBase64(generator, any.getValue());
-        }
+        generator.writeFieldName(VALUE_NAME);
+        writeWellKnown(plan.wellKnownType, content, generator, utf8);
+        generator.writeEndObject();
+    }
+
+    private static void writeUnresolvedAny(Any any, JsonGenerator generator) throws IOException {
+        generator.writeStartObject();
+        generator.writeFieldName(TYPE_NAME);
+        generator.writeString(any.getTypeUrl());
+        generator.writeFieldName(UNRESOLVED_VALUE_NAME);
+        LiteJsonValues.writeBase64(generator, any.getValue());
         generator.writeEndObject();
     }
 

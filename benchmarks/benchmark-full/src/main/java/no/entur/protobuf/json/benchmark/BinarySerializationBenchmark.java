@@ -2,6 +2,7 @@ package no.entur.protobuf.json.benchmark;
 
 import com.google.protobuf.Message;
 import com.google.protobuf.MessageOrBuilder;
+import com.google.protobuf.util.JsonFormat;
 import no.entur.protobuf.json.ProtobufJsonWriter;
 import no.entur.protobuf.json.accessor.AccessorProtobufJsonWriter;
 import no.entur.protobuf.json.stream.CodedOutputStreamProtobufJsonWriter;
@@ -84,10 +85,11 @@ public class BinarySerializationBenchmark {
         ByteArrayOutputStream jsonOutput = new ByteArrayOutputStream(1 << 20);
         JsonWrite jsonWrite = switch (json) {
             case "stream", "transcode", "accessor" -> {
+                JsonFormat.TypeRegistry typeRegistry = RandomMessages.createTypeRegistry();
                 ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer = switch (json) {
-                    case "stream" -> CodedOutputStreamProtobufJsonWriter.newBuilder().withTypeRegistry(RandomMessages.createTypeRegistry()).build();
-                    case "transcode" -> TranscodingProtobufJsonWriter.newBuilder().withTypeRegistry(RandomMessages.createTypeRegistry()).build();
-                    default -> AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(RandomMessages.createTypeRegistry()).build();
+                    case "stream" -> CodedOutputStreamProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry).build();
+                    case "transcode" -> TranscodingProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry).build();
+                    default -> AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry).build();
                 };
                 yield () -> {
                     jsonOutput.reset();
@@ -110,7 +112,11 @@ public class BinarySerializationBenchmark {
                     Map<String, Integer> map = new TreeMap<>();
                     for (int i = 0; i < 200; i++) {
                         String key = String.format("key-%d.Value%s", random.nextInt(1000), Integer.toHexString(i));
-                        map.merge(key, pattern.matcher(key).find() ? 1 : 0, Integer::sum);
+                        int matches = 0;
+                        if (pattern.matcher(key).find()) {
+                            matches = 1;
+                        }
+                        map.merge(key, matches, Integer::sum);
                     }
                     jsonOutput.reset();
                     jsonOutput.write(map.toString().getBytes(StandardCharsets.UTF_8));

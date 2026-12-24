@@ -34,7 +34,8 @@ public final class ModulePathCheck {
             .build();
 
     private static final String EXPECTED = "{\"name\":\"Ada\",\"email\":\"ada@example.com\",\"id\":\"42\",\"tags\":[\"a\",\"b\"],"
-            + "\"scores\":{\"x\":1},\"address\":{\"street\":\"Main\",\"city\":\"Oslo\"},\"created\":\"2026-11-04T12:00:00Z\",\"status\":\"ACTIVE\"}";
+            + "\"scores\":{\"x\":1},\"address\":{\"street\":\"Main\",\"city\":\"Oslo\"},"
+            + "\"created\":\"2026-11-04T12:00:00Z\",\"status\":\"ACTIVE\"}";
 
     private static final String EXPECTED_FILTERED = "{\"name\":\"Ada\",\"email\":\"*\",\"id\":\"42\",\"tags\":[\"a\",\"b\"],"
             + "\"scores\":{\"x\":1},\"address\":\"[removed]\",\"created\":\"2026-11-04T12:00:00Z\",\"status\":\"ACTIVE\"}";
@@ -60,7 +61,10 @@ public final class ModulePathCheck {
         checkModule(LiteProtobufJsonWriter.class, "no.entur.protobuf.json.lite");
 
         check("lite", EXPECTED, () -> LiteProtobufJsonWriter.newBuilder().build());
-        check("filtering lite", EXPECTED_FILTERED, () -> LiteProtobufJsonWriter.newBuilder().withAnonymizePaths("$.email").withPrunePaths("$.address").build());
+        check("filtering lite", EXPECTED_FILTERED, () -> LiteProtobufJsonWriter.newBuilder()
+                .withAnonymizePaths("$.email")
+                .withPrunePaths("$.address")
+                .build());
 
         // the fields of a message in a package which is not exported cannot be read: fail rather than write {}
         checks++;

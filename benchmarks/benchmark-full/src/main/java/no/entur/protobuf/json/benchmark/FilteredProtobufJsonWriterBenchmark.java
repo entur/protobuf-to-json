@@ -28,7 +28,8 @@ import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Filtered output of the transcoding, stream and accessor writers, which filter while writing, with the filters of {@linkplain BenchmarkFilters}.
+ * Filtered output of the transcoding, stream and accessor writers, which filter while writing, with the filters of
+ * {@linkplain BenchmarkFilters}.
  * Each benchmark writes a message to a (byte-based) JSON generator, like a JSON log encoder does.
  */
 
@@ -63,9 +64,16 @@ public class FilteredProtobufJsonWriterBenchmark {
         JsonFormat.TypeRegistry typeRegistry = RandomMessages.createTypeRegistry();
         String unfiltered = TranscodingProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry).build().writeAsString(message);
 
-        transcodeWriter = BenchmarkFilters.configure(TranscodingProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry), filter, payload, unfiltered.length()).build();
-        streamWriter = BenchmarkFilters.configure(CodedOutputStreamProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry), filter, payload, unfiltered.length()).build();
-        accessorWriter = BenchmarkFilters.configure(AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry), filter, payload, unfiltered.length()).build();
+        int size = unfiltered.length();
+        transcodeWriter = BenchmarkFilters
+                .configure(TranscodingProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry), filter, payload, size)
+                .build();
+        streamWriter = BenchmarkFilters
+                .configure(CodedOutputStreamProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry), filter, payload, size)
+                .build();
+        accessorWriter = BenchmarkFilters
+                .configure(AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry), filter, payload, size)
+                .build();
 
         // all write the same
         String transcoded = transcodeWriter.writeAsString(message);
