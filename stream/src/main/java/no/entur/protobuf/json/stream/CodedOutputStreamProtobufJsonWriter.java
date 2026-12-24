@@ -19,7 +19,6 @@ import java.io.UncheckedIOException;
 /**
  * {@linkplain ProtobufJsonWriter} which lets a message's generated serialization code write JSON directly, via a
  * {@linkplain com.google.protobuf.CodedOutputStream} which produces JSON instead of the binary format.
- * This is the fastest implementation, and allocates the least.
  * <br><br>
  * CodedOutputStream only has a private constructor, so a subclass is generated at runtime with the ClassFile API (Java 24+).
  * This depends on how protobuf's generated code and CodedOutputStream work internally. If the subclass cannot be generated,
@@ -77,7 +76,7 @@ public class CodedOutputStreamProtobufJsonWriter implements ProtobufJsonWriter<M
     }
 
     protected CodedOutputStreamProtobufJsonWriter(JsonFormat.TypeRegistry typeRegistry, UnresolvedAny unresolvedAny) {
-        this(typeRegistry, unresolvedAny, JsonCodedOutputStreamFactory.isAvailable(false));
+        this(typeRegistry, unresolvedAny, JsonCodedOutputStreamFactory.isAvailable(SinkType.UNFILTERED));
     }
 
     /**
@@ -96,24 +95,28 @@ public class CodedOutputStreamProtobufJsonWriter implements ProtobufJsonWriter<M
         if (!streaming) {
             return transcoder.write(message, generator);
         }
-        Message m;
-        if (message instanceof Message msg) {
-            m = msg;
-        } else {
-            m = ((Message.Builder) message).buildPartial();
-        }
-
-        MessagePlan plan = plans.get(m.getDescriptorForType());
         try {
-            if (plan.wellKnownType != null) {
-                transcoder.writeWellKnown(plan.wellKnownType, m, generator);
-            } else {
-                new CodedOutputStreamJsonSink(plans, transcoder, generator).write(m);
-            }
+            writeStreaming(toMessage(message), generator);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
         return true;
+    }
+
+    private void writeStreaming(Message message, JsonGenerator generator) throws IOException {
+        MessagePlan plan = plans.get(message.getDescriptorForType());
+        if (plan.wellKnownType != null) {
+            transcoder.writeWellKnown(plan.wellKnownType, message, generator);
+        } else {
+            new CodedOutputStreamJsonSink(plans, transcoder, generator).write(message);
+        }
+    }
+
+    static Message toMessage(MessageOrBuilder messageOrBuilder) {
+        if (messageOrBuilder instanceof Message message) {
+            return message;
+        }
+        return ((Message.Builder) messageOrBuilder).buildPartial();
     }
 
     @Override

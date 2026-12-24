@@ -2,6 +2,8 @@ package no.entur.protobuf.json;
 
 import com.google.protobuf.MessageOrBuilder;
 import no.entur.protobuf.json.stream.CodedOutputStreamProtobufJsonWriter;
+import no.entur.protobuf.json.stream.StreamingAssertions;
+import org.junit.jupiter.api.BeforeAll;
 import no.entur.protobuf.json.stream.FilteringCodedOutputStreamProtobufJsonWriter;
 import tools.jackson.core.JsonGenerator;
 
@@ -12,6 +14,11 @@ import static com.google.common.truth.Truth.assertThat;
  */
 
 public class FilteringCodedOutputStreamProtobufJacksonConformanceTest extends AbstractProtobufJacksonConformanceTest {
+
+    @BeforeAll
+    public static void streamWritersDoNotDelegate() {
+        StreamingAssertions.assertStreamWritersDoNotDelegate();
+    }
 
     @Override
     protected ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer() {

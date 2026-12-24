@@ -13,7 +13,7 @@ import com.google.protobuf.Value;
 import com.google.protobuf.WireFormat;
 import org.junit.jupiter.api.Test;
 
-import java.lang.reflect.Proxy;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 
@@ -37,7 +37,7 @@ public class CodedOutputStreamConventionsTest {
 
     @Test
     public void writesTheProbesOfThisProtobufVersion() throws Exception {
-        for (Message probe : CodedOutputStreamConventions.probes()) {
+        for (Message probe : ConventionProbes.create()) {
             CodedOutputStreamConventions.verify(probe, probe);
             CodedOutputStreamConventions.verify(probe, DynamicMessage.parseFrom(probe.getDescriptorForType(), probe.toByteString()));
         }
@@ -111,6 +111,27 @@ public class CodedOutputStreamConventionsTest {
             output.writeTag(NAME, WireFormat.WIRETYPE_LENGTH_DELIMITED);
             output.writeMessageNoTag(NAME_PART);
             output.writeBytes(STRING_VALUE, ByteString.copyFrom(BYTES));
+        });
+    }
+
+    @Test
+    public void acceptsNestedMessagesWrittenInline() throws Exception {
+        // protobuf-java 4.37, see InlineMessageSinkTest
+        assertAccepted(OPTION, output -> {
+            output.writeUInt32NoTag(tag(NAME, WireFormat.WIRETYPE_LENGTH_DELIMITED));
+            output.writeUInt32NoTag(NAME_PART.getSerializedSize());
+            NAME_PART.writeTo(output);
+            output.writeBytes(STRING_VALUE, ByteString.copyFrom(BYTES));
+        });
+    }
+
+    @Test
+    public void rejectsStringsWrittenAsTagLengthAndRawBytes() {
+        assertRejected(PACKED, output -> {
+            writePacked(output);
+            output.writeUInt32NoTag(tag(LEADING_COMMENTS, WireFormat.WIRETYPE_LENGTH_DELIMITED));
+            output.writeUInt32NoTag(1);
+            output.writeRawBytes(new byte[] {'x'});
         });
     }
 
@@ -209,12 +230,12 @@ public class CodedOutputStreamConventionsTest {
         });
     }
 
-    private static void assertAccepted(Message probe, Writer writer) throws Exception {
-        CodedOutputStreamConventions.verify(probe, message(probe, writer));
+    private static void assertAccepted(Message probe, ScriptedMessage.Script script) throws Exception {
+        CodedOutputStreamConventions.verify(probe, ScriptedMessage.create(probe.getDescriptorForType(), script));
     }
 
-    private static void assertRejected(Message probe, Writer writer) {
-        IllegalStateException e = assertThrows(IllegalStateException.class, () -> CodedOutputStreamConventions.verify(probe, message(probe, writer)));
+    private static void assertRejected(Message probe, ScriptedMessage.Script script) {
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> CodedOutputStreamConventions.verify(probe, ScriptedMessage.create(probe.getDescriptorForType(), script)));
         assertThat(e).hasMessageThat().contains(probe.getDescriptorForType().getFullName());
     }
 
@@ -222,7 +243,7 @@ public class CodedOutputStreamConventionsTest {
         return fieldNumber << 3 | wireType;
     }
 
-    private static void writePacked(CodedOutputStream output) throws Exception {
+    private static void writePacked(CodedOutputStream output) throws IOException {
         output.writeUInt32NoTag(tag(PATH, WireFormat.WIRETYPE_LENGTH_DELIMITED));
         output.writeUInt32NoTag(3);
         output.writeInt32NoTag(1);
@@ -235,29 +256,5 @@ public class CodedOutputStreamConventionsTest {
                 .setField(type.findFieldByName("key"), key)
                 .setField(type.findFieldByName("value"), value)
                 .build();
-    }
-
-    private interface Writer {
-        void writeTo(CodedOutputStream output) throws Exception;
-    }
-
-    /**
-     * @return a message of the type of the probe, which the sinks write with the given calls
-     */
-
-    private static Message message(Message probe, Writer writer) {
-        return (Message) Proxy.newProxyInstance(CodedOutputStreamConventionsTest.class.getClassLoader(), new Class<?>[] {Message.class}, (proxy, method, args) -> {
-            switch (method.getName()) {
-                case "getDescriptorForType":
-                    return probe.getDescriptorForType();
-                case "writeTo":
-                    writer.writeTo((CodedOutputStream) args[0]);
-                    return null;
-                case "toString":
-                    return "message of " + probe.getDescriptorForType().getFullName();
-                default:
-                    throw new UnsupportedOperationException(method.getName());
-            }
-        });
     }
 }

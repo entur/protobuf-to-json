@@ -35,7 +35,7 @@ public class FilteringCodedOutputStreamProtobufJsonWriter implements ProtobufJso
     }
 
     protected FilteringCodedOutputStreamProtobufJsonWriter(JsonFormat.TypeRegistry typeRegistry, JsonFilter filter, UnresolvedAny unresolvedAny) {
-        this(typeRegistry, filter, unresolvedAny, JsonCodedOutputStreamFactory.isAvailable(true));
+        this(typeRegistry, filter, unresolvedAny, JsonCodedOutputStreamFactory.isAvailable(SinkType.FILTERING));
     }
 
     /**
@@ -60,23 +60,20 @@ public class FilteringCodedOutputStreamProtobufJsonWriter implements ProtobufJso
         if (!streaming) {
             return transcoder.write(message, generator);
         }
-        Message m;
-        if (message instanceof Message msg) {
-            m = msg;
-        } else {
-            m = ((Message.Builder) message).buildPartial();
-        }
-
-        FilteredJsonValues values = new FilteredJsonValues(filter, generator);
-        MessagePlan plan = plans.get(m.getDescriptorForType());
         try {
-            if (plan.wellKnownType != null) {
-                transcoder.writeWellKnown(plan.wellKnownType, m, values, null, 0, false);
-            } else {
-                new FilteringCodedOutputStreamJsonSink(plans, transcoder, values).write(m);
-            }
+            return writeStreaming(CodedOutputStreamProtobufJsonWriter.toMessage(message), generator);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    private boolean writeStreaming(Message message, JsonGenerator generator) throws IOException {
+        FilteredJsonValues values = new FilteredJsonValues(filter, generator);
+        MessagePlan plan = plans.get(message.getDescriptorForType());
+        if (plan.wellKnownType != null) {
+            transcoder.writeWellKnown(plan.wellKnownType, message, values, null, 0, false);
+        } else {
+            new FilteringCodedOutputStreamJsonSink(plans, transcoder, values).write(message);
         }
         return !values.isStopped();
     }
