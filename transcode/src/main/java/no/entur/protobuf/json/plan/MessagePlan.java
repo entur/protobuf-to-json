@@ -169,7 +169,10 @@ public final class MessagePlan {
          */
 
         public int getNameSize(boolean utf8) {
-            return utf8 ? nameUtf8Size : nameCharSize;
+            if (utf8) {
+                return nameUtf8Size;
+            }
+            return nameCharSize;
         }
 
         /**
@@ -185,6 +188,25 @@ public final class MessagePlan {
             }
             // packed repeated scalars
             return repeated && packable && wireType == WireFormat.WIRETYPE_LENGTH_DELIMITED;
+        }
+
+        /**
+         * Check whether a value of a closed enum should be written.
+         *
+         * @param number enum number
+         * @return false if the number is unknown, as protobuf keeps unknown values of closed enums as unknown fields
+         */
+
+        public boolean isKnownEnumNumber(int number) {
+            return enumNames.getName(number) != null || enumNames.isNullValue();
+        }
+
+        /**
+         * @return number of the default value of an enum field
+         */
+
+        public int getDefaultEnumNumber() {
+            return ((EnumValueDescriptor) descriptor.getDefaultValue()).getNumber();
         }
 
         /**

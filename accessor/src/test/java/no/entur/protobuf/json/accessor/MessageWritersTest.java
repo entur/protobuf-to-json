@@ -12,6 +12,7 @@ import no.entur.protobuf.json.TestSupport;
 import no.entur.protobuf.json.accessor.names.AccessorNamesEditionsProto.AccessorNamesEditions;
 import no.entur.protobuf.json.accessor.names.AccessorNamesProto2.AccessorNames2;
 import no.entur.protobuf.json.accessor.names.AccessorNamesProto3.AccessorNames3;
+import no.entur.protobuf.json.plan.MessagePlan;
 import no.entur.protobuf.json.plan.MessagePlan.Plans;
 import no.entur.protobuf.json.plan.WellKnownType;
 import no.entur.protobuf.json.test.RandomMessages;
@@ -37,8 +38,9 @@ public class MessageWritersTest {
      */
 
     static Set<Class<? extends Message>> testMessageClasses() {
-        List<Class<? extends Message>> roots = new ArrayList<>(List.of(TestAllTypesProto3.class, TestAllTypesProto2.class, SearchResponse.class, Type.class,
-                FileDescriptorProto.class, AccessorNames2.class, AccessorNames3.class, AccessorNamesEditions.class));
+        List<Class<? extends Message>> roots = new ArrayList<>(List.of(
+                TestAllTypesProto3.class, TestAllTypesProto2.class, SearchResponse.class, Type.class, FileDescriptorProto.class,
+                AccessorNames2.class, AccessorNames3.class, AccessorNamesEditions.class));
         for (Message message : ProtobufJacksonTestMessages.create().values()) {
             roots.add(message.getClass());
         }
@@ -67,7 +69,9 @@ public class MessageWritersTest {
                 MessageWriters.Generated generated = MessageWriters.get(type, filtering);
                 assertWithMessage(type.getName()).that(generated.failure()).isNull();
                 // only the well-known types are transcoded
-                assertWithMessage(type.getName()).that(generated.transcoding()).isEqualTo(WellKnownType.of(MessageAccessors.of(type, new Plans()).plan.descriptor) != null);
+                MessagePlan plan = MessageAccessors.of(type, new Plans()).plan;
+                boolean wellKnown = WellKnownType.of(plan.descriptor) != null;
+                assertWithMessage(type.getName()).that(generated.transcoding()).isEqualTo(wellKnown);
             }
         }
     }
@@ -102,7 +106,8 @@ public class MessageWritersTest {
                 .withMaxSize(1000)
                 .build();
 
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> AccessorProtobufJsonWriter.newBuilder().withMessageTypes(DynamicMessage.class).build());
+        AccessorProtobufJsonWriter.Builder builder = AccessorProtobufJsonWriter.newBuilder().withMessageTypes(DynamicMessage.class);
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, builder::build);
         assertThat(e).hasMessageThat().contains(DynamicMessage.class.getName());
     }
 
@@ -133,10 +138,17 @@ public class MessageWritersTest {
     @Test
     public void sameAsJsonFormat() {
         // the messages with accessor names which protoc changes, also as DynamicMessage and builder
-        var comparison = TestSupport.comparison(AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(TestSupport.TYPE_REGISTRY).build());
-        var filteringComparison = TestSupport.comparison(AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(TestSupport.TYPE_REGISTRY).withMaxSize(Integer.MAX_VALUE).build());
+        var comparison = TestSupport.comparison(AccessorProtobufJsonWriter.newBuilder()
+                .withTypeRegistry(TestSupport.TYPE_REGISTRY)
+                .build());
+        var filteringComparison = TestSupport.comparison(AccessorProtobufJsonWriter.newBuilder()
+                .withTypeRegistry(TestSupport.TYPE_REGISTRY)
+                .withMaxSize(Integer.MAX_VALUE)
+                .build());
         for (int seed = 0; seed < 500; seed++) {
-            for (Message.Builder builder : List.<Message.Builder>of(AccessorNames2.newBuilder().setRequiredField("x"), AccessorNames3.newBuilder(), AccessorNamesEditions.newBuilder())) {
+            List<Message.Builder> builders = List.of(
+                    AccessorNames2.newBuilder().setRequiredField("x"), AccessorNames3.newBuilder(), AccessorNamesEditions.newBuilder());
+            for (Message.Builder builder : builders) {
                 Message message = new RandomMessages(seed).fill(builder);
                 TestSupport.assertSameAsJsonFormat(comparison, message, "seed " + seed);
                 TestSupport.assertSameAsJsonFormat(filteringComparison, message, "seed " + seed);

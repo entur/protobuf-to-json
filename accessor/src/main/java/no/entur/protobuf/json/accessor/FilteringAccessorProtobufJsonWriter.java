@@ -41,16 +41,11 @@ public class FilteringAccessorProtobufJsonWriter implements ProtobufJsonWriter<M
     }
 
     @Override
-    public boolean write(MessageOrBuilder message, JsonGenerator generator) {
-        Message m;
-        if (message instanceof Message msg) {
-            m = msg;
-        } else {
-            m = ((Message.Builder) message).buildPartial();
-        }
+    public boolean write(MessageOrBuilder messageOrBuilder, JsonGenerator generator) {
+        Message message = ProtobufJsonWriterSupport.toMessage(messageOrBuilder);
         FilteredJsonValues values = new FilteredJsonValues(filter, generator);
         try {
-            MessageWriters.getFilteringWriter(m.getClass()).write(values, null, 0, m, false, this);
+            MessageWriters.getFilteringWriter(message.getClass()).write(values, null, 0, message, false, this);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

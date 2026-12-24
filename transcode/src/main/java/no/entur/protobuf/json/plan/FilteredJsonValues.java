@@ -1,7 +1,6 @@
 package no.entur.protobuf.json.plan;
 
 import com.google.protobuf.CodedInputStream;
-import com.google.protobuf.UnsafeByteOperations;
 import no.entur.protobuf.json.filter.FilterContext;
 import no.entur.protobuf.json.filter.JsonFilter;
 import no.entur.protobuf.json.filter.JsonOutputSize;
@@ -39,9 +38,10 @@ public final class FilteredJsonValues {
     // the fields of an unresolved google.protobuf.Any, which paths match as usual
     private static final String[] UNRESOLVED_ANY_NAMES = {TYPE_NAME.getValue(), UNRESOLVED_VALUE_NAME.getValue()};
 
-    private static final String NAN = "NaN";
-    private static final String INFINITY = "Infinity";
-    private static final String NEGATIVE_INFINITY = "-Infinity";
+    private static final int QUOTES_SIZE = 2;
+
+    /** room for the number of removed characters, after a truncated string */
+    private static final int MAX_REMOVED_DIGITS = 10;
 
     private final JsonGenerator generator;
     private final JsonFilter filter;
@@ -103,11 +103,17 @@ public final class FilteredJsonValues {
     // ---- names and paths ----
 
     public int getNameSize(FieldInfo field) {
-        return sizing ? field.getNameSize(utf8) : 0;
+        if (!sizing) {
+            return 0;
+        }
+        return field.getNameSize(utf8);
     }
 
     public int getNameSize(SerializableString name) {
-        return sizing ? context.getNameSize(name.getValue()) : 0;
+        if (!sizing) {
+            return 0;
+        }
+        return context.getNameSize(name.getValue());
     }
 
     /**
@@ -118,15 +124,41 @@ public final class FilteredJsonValues {
      */
 
     public FilterType match(FieldInfo field) {
-        return paths ? context.matchName(field.jsonName) : null;
-    }
-
-    public FilterType match(String name) {
-        return paths ? context.matchName(name) : null;
+        return match(field.jsonName);
     }
 
     public FilterType match(SerializableString name) {
-        return paths ? context.matchName(name.getValue()) : null;
+        return match(name.getValue());
+    }
+
+    public FilterType match(String name) {
+        if (!paths) {
+            return null;
+        }
+        return context.matchName(name);
+    }
+
+    /**
+     * Match a field name in the current object, unless all values of the object are anonymized.
+     *
+     * @param field     field
+     * @param anonymize whether all values of the object are anonymized
+     * @return prune, anonymize, or null
+     */
+
+    public FilterType match(FieldInfo field, boolean anonymize) {
+        return match(field.jsonName, anonymize);
+    }
+
+    public FilterType match(SerializableString name, boolean anonymize) {
+        return match(name.getValue(), anonymize);
+    }
+
+    public FilterType match(String name, boolean anonymize) {
+        if (anonymize) {
+            return FilterType.ANON;
+        }
+        return match(name);
     }
 
     /**
@@ -137,7 +169,10 @@ public final class FilteredJsonValues {
      */
 
     public FilterType matchUnresolvedAny() {
-        return paths ? context.matchOpaque(UNRESOLVED_ANY_NAMES) : null;
+        if (!paths) {
+            return null;
+        }
+        return context.matchOpaque(UNRESOLVED_ANY_NAMES);
     }
 
     private void writeName(SerializableString name) {
@@ -222,28 +257,41 @@ public final class FilteredJsonValues {
      */
 
     public boolean writeString(SerializableString name, int nameSize, String value) {
-        int length = value.length();
-        if (length > maxStringLength) {
+        if (value.length() > maxStringLength) {
             int keep = MaxStringLength.getTruncatedLength(value, maxStringLength, truncateMessageLength);
             if (keep != -1) {
-                int removed = length - keep;
-                if (!context.scalar(nameSize, sizing ? context.getTruncatedSize(value, keep, removed) : 0)) {
-                    return false;
-                }
-                writeName(name);
-                char[] message = filter.getTruncateMessageChars();
-                char[] buffer = getCharBuffer(keep + message.length + 10);
-                int bufferLength = MaxStringLength.fill(value, keep, message, removed, buffer);
-                generator.writeString(buffer, 0, bufferLength);
-                return true;
+                return writeTruncatedString(name, nameSize, value, keep);
             }
         }
-        if (!context.scalar(nameSize, sizing ? context.getQuotedSize(value) : 0)) {
+        return writeUntruncated(name, nameSize, value);
+    }
+
+    private boolean writeTruncatedString(SerializableString name, int nameSize, String value, int keep) {
+        int removed = value.length() - keep;
+        int size = 0;
+        if (sizing) {
+            size = context.getTruncatedSize(value, keep, removed);
+        }
+        if (!context.scalar(nameSize, size)) {
             return false;
         }
         writeName(name);
-        JsonValues.writeString(generator, value);
+        writeTruncated(value, keep, removed);
         return true;
+    }
+
+    private void writeTruncated(String value, int keep, int removed) {
+        char[] message = filter.getTruncateMessageChars();
+        char[] buffer = getCharBuffer(keep + message.length + MAX_REMOVED_DIGITS);
+        int bufferLength = MaxStringLength.fill(value, keep, message, removed, buffer);
+        generator.writeString(buffer, 0, bufferLength);
+    }
+
+    private void writeTruncated(byte[] utf8Bytes, int offset, int keepBytes, int removed) {
+        byte[] message = filter.getTruncateMessageUtf8();
+        byte[] buffer = getByteBuffer(keepBytes + message.length + MAX_REMOVED_DIGITS);
+        int bufferLength = MaxStringLength.fill(utf8Bytes, offset, keepBytes, message, removed, buffer);
+        generator.writeUTF8String(buffer, 0, bufferLength);
     }
 
     /**
@@ -252,7 +300,7 @@ public final class FilteredJsonValues {
      */
 
     public boolean writeUntruncated(SerializableString name, int nameSize, String value) {
-        if (!context.scalar(nameSize, sizing ? context.getQuotedSize(value) : 0)) {
+        if (!context.scalar(nameSize, getQuotedSize(value))) {
             return false;
         }
         writeName(name);
@@ -265,12 +313,23 @@ public final class FilteredJsonValues {
      */
 
     public boolean writeUntruncated(SerializableString name, int nameSize, SerializableString value) {
-        if (!context.scalar(nameSize, sizing ? context.getQuotedSize(value.getValue()) : 0)) {
+        if (!context.scalar(nameSize, getQuotedSize(value.getValue()))) {
             return false;
         }
         writeName(name);
         generator.writeString(value);
         return true;
+    }
+
+    /**
+     * @return size of a string value, or 0 if there is no max size
+     */
+
+    private int getQuotedSize(String value) {
+        if (!sizing) {
+            return 0;
+        }
+        return context.getQuotedSize(value);
     }
 
     /**
@@ -280,31 +339,44 @@ public final class FilteredJsonValues {
      */
 
     public boolean writeUtf8(SerializableString name, int nameSize, boolean validateUtf8, byte[] bytes, int offset, int length) {
-        if (!utf8 || (validateUtf8 && !UnsafeByteOperations.unsafeWrap(bytes, offset, length).isValidUtf8())) {
+        if (!utf8 || JsonValues.isMalformed(validateUtf8, bytes, offset, length)) {
             // decoding replaces malformed input, like protobuf does when decoding to a String
             return writeString(name, nameSize, new String(bytes, offset, length, StandardCharsets.UTF_8));
         }
         if (length > maxStringLength) {
             long truncated = MaxStringLength.getTruncatedUtf8(bytes, offset, length, maxStringLength, truncateMessageLength);
             if (truncated != -1) {
-                int keepBytes = MaxStringLength.getKeepBytes(truncated);
-                int removed = MaxStringLength.getRemovedCharacters(truncated);
-                if (!context.scalar(nameSize, sizing ? context.getTruncatedUtf8Size(bytes, offset, keepBytes, removed) : 0)) {
-                    return false;
-                }
-                writeName(name);
-                byte[] message = filter.getTruncateMessageUtf8();
-                byte[] buffer = getByteBuffer(keepBytes + message.length + 10);
-                int bufferLength = MaxStringLength.fill(bytes, offset, keepBytes, message, removed, buffer);
-                generator.writeUTF8String(buffer, 0, bufferLength);
-                return true;
+                return writeTruncatedUtf8(name, nameSize, bytes, offset, truncated);
             }
         }
-        if (!context.scalar(nameSize, sizing ? context.getQuotedUtf8Size(bytes, offset, length) : 0)) {
+        int size = 0;
+        if (sizing) {
+            size = context.getQuotedUtf8Size(bytes, offset, length);
+        }
+        if (!context.scalar(nameSize, size)) {
             return false;
         }
         writeName(name);
         generator.writeUTF8String(bytes, offset, length);
+        return true;
+    }
+
+    /**
+     * @param truncated how much to keep and remove, see {@linkplain MaxStringLength#getTruncatedUtf8}
+     */
+
+    private boolean writeTruncatedUtf8(SerializableString name, int nameSize, byte[] bytes, int offset, long truncated) {
+        int keepBytes = MaxStringLength.getKeepBytes(truncated);
+        int removed = MaxStringLength.getRemovedCharacters(truncated);
+        int size = 0;
+        if (sizing) {
+            size = context.getTruncatedUtf8Size(bytes, offset, keepBytes, removed);
+        }
+        if (!context.scalar(nameSize, size)) {
+            return false;
+        }
+        writeName(name);
+        writeTruncated(bytes, offset, keepBytes, removed);
         return true;
     }
 
@@ -314,35 +386,12 @@ public final class FilteredJsonValues {
 
     public boolean writeBase64(SerializableString name, int nameSize, byte[] bytes, int offset, int length) {
         int base64Length = MaxStringLength.getBase64Length(length);
-        if (base64Length > maxStringLength) {
-            // base64 is ASCII, so the string never needs escaping, and there are no surrogates
-            int removed = base64Length - maxStringLength;
-            if (MaxStringLength.isTruncated(removed, truncateMessageLength)) {
-                int keep = maxStringLength;
-                if (!context.scalar(nameSize, sizing ? keep + 2 + filter.getTruncateMessageSize(utf8) + MaxStringLength.lengthToDigits(removed) : 0)) {
-                    return false;
-                }
-                writeName(name);
-
-                int encodeLength = Math.min(length, ((keep + 3) / 4) * 3);
-                ByteBuffer encoded = Base64.getEncoder().encode(ByteBuffer.wrap(bytes, offset, encodeLength));
-                int encodedOffset = encoded.arrayOffset() + encoded.position();
-                if (utf8) {
-                    byte[] message = filter.getTruncateMessageUtf8();
-                    byte[] buffer = getByteBuffer(keep + message.length + 10);
-                    int bufferLength = MaxStringLength.fill(encoded.array(), encodedOffset, keep, message, removed, buffer);
-                    generator.writeUTF8String(buffer, 0, bufferLength);
-                } else {
-                    String kept = new String(encoded.array(), encodedOffset, keep, StandardCharsets.ISO_8859_1);
-                    char[] message = filter.getTruncateMessageChars();
-                    char[] buffer = getCharBuffer(keep + message.length + 10);
-                    int bufferLength = MaxStringLength.fill(kept, keep, message, removed, buffer);
-                    generator.writeString(buffer, 0, bufferLength);
-                }
-                return true;
-            }
+        // base64 is ASCII, so the string never needs escaping, and there are no surrogates
+        int removed = base64Length - maxStringLength;
+        if (removed > 0 && MaxStringLength.isTruncated(removed, truncateMessageLength)) {
+            return writeTruncatedBase64(name, nameSize, bytes, offset, length, removed);
         }
-        if (!context.scalar(nameSize, base64Length + 2)) {
+        if (!context.scalar(nameSize, base64Length + QUOTES_SIZE)) {
             return false;
         }
         writeName(name);
@@ -350,10 +399,30 @@ public final class FilteredJsonValues {
         return true;
     }
 
+    private boolean writeTruncatedBase64(SerializableString name, int nameSize, byte[] bytes, int offset, int length, int removed) {
+        int keep = maxStringLength;
+        int size = keep + QUOTES_SIZE + filter.getTruncateMessageSize(utf8) + MaxStringLength.lengthToDigits(removed);
+        if (!context.scalar(nameSize, size)) {
+            return false;
+        }
+        writeName(name);
+
+        // each three bytes are encoded as four characters
+        int encodeLength = Math.min(length, ((keep + 3) / 4) * 3);
+        ByteBuffer encoded = Base64.getEncoder().encode(ByteBuffer.wrap(bytes, offset, encodeLength));
+        int encodedOffset = encoded.arrayOffset() + encoded.position();
+        if (utf8) {
+            writeTruncated(encoded.array(), encodedOffset, keep, removed);
+        } else {
+            writeTruncated(new String(encoded.array(), encodedOffset, keep, StandardCharsets.ISO_8859_1), keep, removed);
+        }
+        return true;
+    }
+
     // ---- numbers, booleans and null ----
 
     public boolean writeNumber(SerializableString name, int nameSize, int value) {
-        if (!context.scalar(nameSize, sizing ? JsonOutputSize.getSize(value) : 0)) {
+        if (!context.scalar(nameSize, getSize(value))) {
             return false;
         }
         writeName(name);
@@ -362,7 +431,7 @@ public final class FilteredJsonValues {
     }
 
     public boolean writeNumber(SerializableString name, int nameSize, long value) {
-        if (!context.scalar(nameSize, sizing ? JsonOutputSize.getSize(value) : 0)) {
+        if (!context.scalar(nameSize, getSize(value))) {
             return false;
         }
         writeName(name);
@@ -370,14 +439,29 @@ public final class FilteredJsonValues {
         return true;
     }
 
+    /**
+     * @return size of a number, or 0 if there is no max size
+     */
+
+    private int getSize(long value) {
+        if (!sizing) {
+            return 0;
+        }
+        return JsonOutputSize.getSize(value);
+    }
+
     public boolean writeFloat(SerializableString name, int nameSize, float value) {
         if (Float.isNaN(value)) {
-            return writeUntruncated(name, nameSize, NAN);
+            return writeUntruncated(name, nameSize, JsonValues.NAN);
         }
         if (Float.isInfinite(value)) {
-            return writeUntruncated(name, nameSize, value > 0 ? INFINITY : NEGATIVE_INFINITY);
+            return writeUntruncated(name, nameSize, JsonValues.getInfinityName(value));
         }
-        if (!context.scalar(nameSize, sizing ? Float.toString(value).length() : 0)) {
+        int size = 0;
+        if (sizing) {
+            size = Float.toString(value).length();
+        }
+        if (!context.scalar(nameSize, size)) {
             return false;
         }
         writeName(name);
@@ -387,12 +471,16 @@ public final class FilteredJsonValues {
 
     public boolean writeDouble(SerializableString name, int nameSize, double value) {
         if (Double.isNaN(value)) {
-            return writeUntruncated(name, nameSize, NAN);
+            return writeUntruncated(name, nameSize, JsonValues.NAN);
         }
         if (Double.isInfinite(value)) {
-            return writeUntruncated(name, nameSize, value > 0 ? INFINITY : NEGATIVE_INFINITY);
+            return writeUntruncated(name, nameSize, JsonValues.getInfinityName(value));
         }
-        if (!context.scalar(nameSize, sizing ? Double.toString(value).length() : 0)) {
+        int size = 0;
+        if (sizing) {
+            size = Double.toString(value).length();
+        }
+        if (!context.scalar(nameSize, size)) {
             return false;
         }
         writeName(name);
@@ -401,7 +489,11 @@ public final class FilteredJsonValues {
     }
 
     public boolean writeBoolean(SerializableString name, int nameSize, boolean value) {
-        if (!context.scalar(nameSize, value ? JsonOutputSize.TRUE : JsonOutputSize.FALSE)) {
+        int size = JsonOutputSize.FALSE;
+        if (value) {
+            size = JsonOutputSize.TRUE;
+        }
+        if (!context.scalar(nameSize, size)) {
             return false;
         }
         writeName(name);

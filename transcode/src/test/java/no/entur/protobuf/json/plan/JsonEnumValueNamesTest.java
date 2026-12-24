@@ -74,7 +74,9 @@ public class JsonEnumValueNamesTest {
         assertThat(JsonEnumValueNames.getJsonName(color.findValueByNumber(0))).isEqualTo("COLOR_UNSPECIFIED");
 
         Descriptor paint = descriptor.findMessageTypeByName("Paint");
-        DynamicMessage message = DynamicMessage.newBuilder(paint).setField(paint.findFieldByName("color"), color.findValueByNumber(1)).build();
+        DynamicMessage message = DynamicMessage.newBuilder(paint)
+                .setField(paint.findFieldByName("color"), color.findValueByNumber(1))
+                .build();
         String json = TranscodingProtobufJsonWriter.newBuilder().build().writeAsString(message);
         assertThat(json).isEqualTo("{\"color\":\"red\"}");
         assertThat(JsonFormat.printer().omittingInsignificantWhitespace().print(message)).isEqualTo(json);

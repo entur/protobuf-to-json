@@ -20,7 +20,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class TranscodingProtobufJsonWriterTest extends AbstractProtobufJsonWriterTest {
 
-    private final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer = TranscodingProtobufJsonWriter.newBuilder().withTypeRegistry(TestSupport.TYPE_REGISTRY).build();
+    private final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer = TranscodingProtobufJsonWriter.newBuilder()
+            .withTypeRegistry(TestSupport.TYPE_REGISTRY)
+            .build();
 
     @Override
     protected ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer() {
@@ -35,18 +37,23 @@ public class TranscodingProtobufJsonWriterTest extends AbstractProtobufJsonWrite
                 .withTypeRegistry(empty)
                 .withUnresolvedAny(UnresolvedAny.VALUE)
                 .build();
-        ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> failing = TranscodingProtobufJsonWriter.newBuilder().withTypeRegistry(empty).build();
+        ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> failing = TranscodingProtobufJsonWriter.newBuilder()
+                .withTypeRegistry(empty)
+                .build();
 
         // as the lite writer, which always knows the well-known types
         Any bytes = Any.pack(BytesValue.of(ByteString.copyFrom(new byte[]{0, 1, 2, (byte) 0xff})));
         Any duration = Any.pack(Duration.newBuilder().setSeconds(1).build());
-        assertThat(TestSupport.writeBytes(unresolving, bytes)).isEqualTo("{\"@type\":\"" + bytes.getTypeUrl() + "\",\"value\":\"AAEC/w==\"}");
-        assertThat(TestSupport.writeChars(unresolving, Any.pack(duration))).isEqualTo("{\"@type\":\"" + Any.pack(duration).getTypeUrl() + "\",\"value\":"
+        assertThat(TestSupport.writeBytes(unresolving, bytes))
+                .isEqualTo("{\"@type\":\"" + bytes.getTypeUrl() + "\",\"value\":\"AAEC/w==\"}");
+        assertThat(TestSupport.writeChars(unresolving, Any.pack(duration)))
+                .isEqualTo("{\"@type\":\"" + Any.pack(duration).getTypeUrl() + "\",\"value\":"
                 + "{\"@type\":\"" + duration.getTypeUrl() + "\",\"value\":\"1s\"}}");
 
         // other types are not resolved
         Any message = Any.pack(TestAllTypesProto3.newBuilder().setOptionalInt32(1).build());
-        assertThat(TestSupport.writeBytes(unresolving, message)).isEqualTo("{\"@type\":\"" + message.getTypeUrl() + "\",\"@value\":\"CAE=\"}");
+        assertThat(TestSupport.writeBytes(unresolving, message))
+                .isEqualTo("{\"@type\":\"" + message.getTypeUrl() + "\",\"@value\":\"CAE=\"}");
 
         // by default, the same as JsonFormat, which fails if a well-known type is not registered
         for (Any any : List.of(bytes, duration, message)) {

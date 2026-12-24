@@ -27,5 +27,6 @@ public interface FilteringMessageWriter {
      * @throws IOException if writing fails
      */
 
-    boolean write(FilteredJsonValues values, SerializableString name, int nameSize, Message message, boolean anonymize, FilteringAccessorProtobufJsonWriter writer) throws IOException;
+    boolean write(FilteredJsonValues values, SerializableString name, int nameSize, Message message, boolean anonymize,
+            FilteringAccessorProtobufJsonWriter writer) throws IOException;
 }

@@ -30,7 +30,6 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import static com.google.common.truth.Truth.assertThat;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * The tests of curioswitch protobuf-jackson (https://github.com/curioswitch/protobuf-jackson, MIT License, Copyright (c) Choko
@@ -64,7 +63,8 @@ public abstract class AbstractProtobufJacksonConformanceTest {
 
     @Test
     public void optionalSetToDefaultValue() throws Exception {
-        assertThat(writer().writeAsString(TestAllTypes.newBuilder().setVeryOptionalInt32(0).build())).isEqualTo("{\"veryOptionalInt32\":0}");
+        assertThat(writer().writeAsString(TestAllTypes.newBuilder().setVeryOptionalInt32(0).build()))
+                .isEqualTo("{\"veryOptionalInt32\":0}");
     }
 
     // MessageMarshallerTest
@@ -72,7 +72,8 @@ public abstract class AbstractProtobufJacksonConformanceTest {
     @Test
     public void htmlEscape() throws Exception {
         // JsonFormat escapes HTML characters as unicode (</script>), escaping is left to the generator here
-        assertThat(writer().writeAsString(TestAllTypes.newBuilder().setOptionalString("</script>").build())).isEqualTo("{\"optionalString\":\"</script>\"}");
+        assertThat(writer().writeAsString(TestAllTypes.newBuilder().setOptionalString("</script>").build()))
+                .isEqualTo("{\"optionalString\":\"</script>\"}");
     }
 
     @Test
@@ -82,13 +83,16 @@ public abstract class AbstractProtobufJacksonConformanceTest {
 
     @Test
     public void protoFieldReservedName() throws Exception {
-        assertThat(writer().writeAsString(ProtobufJacksonTestMessages.create().get("protoFieldReservedName"))).isEqualTo("{\"class\":\"hello\"}");
-        assertThat(writer().writeAsString(ProtobufJacksonTestMessages.create().get("protoFieldAlreadyCamelCase"))).isEqualTo("{\"feedIds\":[\"1\"]}");
+        assertThat(writer().writeAsString(ProtobufJacksonTestMessages.create().get("protoFieldReservedName")))
+                .isEqualTo("{\"class\":\"hello\"}");
+        assertThat(writer().writeAsString(ProtobufJacksonTestMessages.create().get("protoFieldAlreadyCamelCase")))
+                .isEqualTo("{\"feedIds\":[\"1\"]}");
     }
 
     @Test
     public void anyWithTypeNotInTypeRegistry() {
-        // MessageMarshallerIncrementalTest: types must be registered. Here, like for JsonFormat, only the types of google.protobuf.Any values
+        // MessageMarshallerIncrementalTest: types must be registered. Here, like for JsonFormat, only the types of
+        // google.protobuf.Any values
         TestAny message = TestAny.newBuilder().setAnyValue(Any.pack(SearchResponse.newBuilder().setTotalCount(10).build())).build();
 
         TestSupport.assertInvalidProtocolBuffer(() -> writer().writeAsString(message));
@@ -117,7 +121,8 @@ public abstract class AbstractProtobufJacksonConformanceTest {
     }
 
     private void assertDuration(Duration duration, String expected) throws IOException {
-        assertThat(writer().writeAsString(TestDuration.newBuilder().setDurationValue(duration).build())).isEqualTo("{\"durationValue\":\"" + expected + "\"}");
+        assertThat(writer().writeAsString(TestDuration.newBuilder().setDurationValue(duration).build()))
+                .isEqualTo("{\"durationValue\":\"" + expected + "\"}");
     }
 
     @Test
@@ -130,7 +135,8 @@ public abstract class AbstractProtobufJacksonConformanceTest {
     }
 
     private void assertInvalidDuration(Duration duration, String expected) throws IOException {
-        assertThat(writer().writeAsString(TestDuration.newBuilder().setDurationValue(duration).build())).isEqualTo("{\"durationValue\":" + expected + "}");
+        assertThat(writer().writeAsString(TestDuration.newBuilder().setDurationValue(duration).build()))
+                .isEqualTo("{\"durationValue\":" + expected + "}");
     }
 
     @Test
@@ -145,13 +151,15 @@ public abstract class AbstractProtobufJacksonConformanceTest {
     }
 
     private void assertTimestamp(Timestamp timestamp, String expected) throws IOException {
-        assertThat(writer().writeAsString(TestTimestamp.newBuilder().setTimestampValue(timestamp).build())).isEqualTo("{\"timestampValue\":\"" + expected + "\"}");
+        assertThat(writer().writeAsString(TestTimestamp.newBuilder().setTimestampValue(timestamp).build()))
+                .isEqualTo("{\"timestampValue\":\"" + expected + "\"}");
     }
 
     @Test
     public void timestampInvalidStringFormat() throws Exception {
         // JsonFormat fails
-        assertThat(writer().writeAsString(TestTimestamp.newBuilder().setTimestampValue(Timestamp.newBuilder().setNanos(1000000000)).build()))
+        Timestamp invalid = Timestamp.newBuilder().setNanos(1000000000).build();
+        assertThat(writer().writeAsString(TestTimestamp.newBuilder().setTimestampValue(invalid).build()))
                 .isEqualTo("{\"timestampValue\":{\"nanos\":1000000000}}");
     }
 
@@ -194,7 +202,8 @@ public abstract class AbstractProtobufJacksonConformanceTest {
             writer().write(message, buffer);
 
             StringWriter output = new StringWriter();
-            try (JsonParser parser = buffer.asParser(ObjectReadContext.empty()); JsonGenerator generator = TestSupport.MAPPER.createGenerator(output)) {
+            try (JsonParser parser = buffer.asParser(ObjectReadContext.empty());
+                 JsonGenerator generator = TestSupport.MAPPER.createGenerator(output)) {
                 parser.nextToken();
                 generator.copyCurrentStructure(parser);
             }
