@@ -68,6 +68,8 @@
         <support.directory>${project.basedir}/../support</support.directory>
 
         <protobuf.version>4.36.2</protobuf.version>
+        <!-- the compiler, which generates the test messages; can be older than the runtime, but not newer -->
+        <protoc.version>${protobuf.version}</protoc.version>
         <jackson3.version>3.3.0</jackson3.version>
         <jackson2.version>2.23.0</jackson2.version>
         <jmh.version>1.37</jmh.version>
@@ -78,6 +80,10 @@
         <protobuf-jackson.version>2.8.1</protobuf-jackson.version>
         <gummy-bears.version>0.16.0</gummy-bears.version>
 
+        <!-- removed when all modules comply -->
+        <checkstyle.skip>true</checkstyle.skip>
+        <checkstyle.version>14.5.0</checkstyle.version>
+        <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
         <maven-clean-plugin.version>3.5.0</maven-clean-plugin.version>
         <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
         <maven-deploy-plugin.version>3.1.4</maven-deploy-plugin.version>
@@ -344,7 +350,7 @@
                     <artifactId>protobuf-maven-plugin</artifactId>
                     <version>${protobuf-maven-plugin.version}</version>
                     <configuration>
-                        <protoc>${protobuf.version}</protoc>
+                        <protoc>${protoc.version}</protoc>
                         <sourceDirectories>
                             <sourceDirectory>${support.directory}/protobuf</sourceDirectory>
                         </sourceDirectories>
@@ -439,6 +445,38 @@
         </pluginManagement>
 
         <plugins>
+            <plugin>
+                <!-- keeps the code easy to read, see CONTRIBUTING.md -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-checkstyle-plugin</artifactId>
+                <version>${maven-checkstyle-plugin.version}</version>
+                <dependencies>
+                    <dependency>
+                        <groupId>com.puppycrawl.tools</groupId>
+                        <artifactId>checkstyle</artifactId>
+                        <version>${checkstyle.version}</version>
+                    </dependency>
+                </dependencies>
+                <configuration>
+                    <configLocation>${maven.multiModuleProjectDirectory}/config/checkstyle/checkstyle.xml</configLocation>
+                    <suppressionsLocation>${maven.multiModuleProjectDirectory}/config/checkstyle/suppressions.xml</suppressionsLocation>
+                    <!-- not the generated sources -->
+                    <sourceDirectories>
+                        <sourceDirectory>${project.basedir}/src/main/java</sourceDirectory>
+                    </sourceDirectories>
+                    <includeTestSourceDirectory>true</includeTestSourceDirectory>
+                    <consoleOutput>true</consoleOutput>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>check-readability</id>
+                        <phase>process-sources</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <!--
                     Stage NOTICE before process-resources. maven.multiModuleProjectDirectory is the reactor root
