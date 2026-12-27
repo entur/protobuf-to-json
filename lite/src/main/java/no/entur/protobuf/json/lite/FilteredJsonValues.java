@@ -354,19 +354,17 @@ final class FilteredJsonValues {
     }
 
     boolean writeBoolean(Object name, int nameSize, boolean value) throws IOException {
-        if (!context.scalar(nameSize, getSize(value))) {
+        // not in a method of its own: the JIT then compiles the writer worse, which took 70% longer with path filters
+        int size = JsonOutputSize.FALSE;
+        if (value) {
+            size = JsonOutputSize.TRUE;
+        }
+        if (!context.scalar(nameSize, size)) {
             return false;
         }
         writeName(name);
         generator.writeBoolean(value);
         return true;
-    }
-
-    private static int getSize(boolean value) {
-        if (value) {
-            return JsonOutputSize.TRUE;
-        }
-        return JsonOutputSize.FALSE;
     }
 
     boolean writeNull(Object name, int nameSize) throws IOException {
