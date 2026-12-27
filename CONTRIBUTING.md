@@ -14,7 +14,8 @@ A single module, with what it depends on: `./mvnw verify -pl transcode -am`.
 ## A tour of the code
 
 All writers implement `ProtobufJsonWriter`, and have a builder with the same filter options. Each has two versions: one without
-filtering, which is as fast as possible, and one with. They write the same JSON, but read the message in different ways:
+filtering, which is as fast as possible, and one with. They write the same JSON (`lite` with a few
+[differences](README.md#protobuf-lite-message-writer)), but read the message in different ways:
 
 | Module | Start reading at | How it reads the message |
 |---|---|---|

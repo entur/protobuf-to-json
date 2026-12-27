@@ -348,9 +348,10 @@ public final class ReferenceFilter {
             }
             case START_ARRAY: {
                 List<Object> elements = new ArrayList<>();
-                JsonToken next;
-                while ((next = parser.nextToken()) != JsonToken.END_ARRAY) {
+                JsonToken next = parser.nextToken();
+                while (next != JsonToken.END_ARRAY) {
                     elements.add(parse(parser, next));
+                    next = parser.nextToken();
                 }
                 return new ArrayValue(elements);
             }

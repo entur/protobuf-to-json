@@ -5,8 +5,9 @@ Dependabot opens a pull request for each protobuf release. If its checks pass, m
 ## Find out which writer fails
 
 The [Protobuf compatibility](../.github/workflows/protobuf-compatibility.yml) workflow tests each writer with several protobuf
-versions, in separate jobs. It runs on pull requests which change `pom.xml` or `accessor`, and every week with the newest
-release; the weekly run opens an issue if it fails. To test another version, start it by hand with that version, or run locally:
+versions, in separate jobs. It runs on pull requests which change `pom.xml` or the code of the writers, and every week with the newest
+release; the weekly run opens an issue if it fails, or comments on the open one. The `accessor` jobs also run the tests of `transcode`,
+which it builds on: if both fail, start with `transcode`. To test another version, start it by hand with that version, or run locally:
 
 ```bash
 ./mvnw verify -pl accessor -am -Dprotobuf.version=4.37.0

@@ -111,6 +111,22 @@ public final class ProtobufJacksonTestMessages {
         messages.put("wrappers-defaults", wrappersWithDefaults());
         messages.put("wrappers", wrappersWithValues());
 
+        addTimestampDurationAndFieldMask(messages);
+        addStructs(messages);
+        addAnys(messages);
+        messages.put("anyInMaps", anyInMaps());
+
+        messages.put(
+                "customJsonName",
+                TestCustomJsonName.newBuilder().setValue(12345).build());
+        messages.put(
+                "htmlEscape",
+                TestAllTypes.newBuilder().setOptionalString("</script>").build());
+
+        addPrinterOptions(messages);
+    }
+
+    private static void addTimestampDurationAndFieldMask(Map<String, Message> messages) throws ParseException {
         messages.put(
                 "timestamp",
                 TestTimestamp.newBuilder()
@@ -126,19 +142,6 @@ public final class ProtobufJacksonTestMessages {
                 TestFieldMask.newBuilder()
                         .setFieldMaskValue(FieldMaskUtil.fromString("foo.bar,baz,foo_bar.baz"))
                         .build());
-
-        addStructs(messages);
-        addAnys(messages);
-        messages.put("anyInMaps", anyInMaps());
-
-        messages.put(
-                "customJsonName",
-                TestCustomJsonName.newBuilder().setValue(12345).build());
-        messages.put(
-                "htmlEscape",
-                TestAllTypes.newBuilder().setOptionalString("</script>").build());
-
-        addPrinterOptions(messages);
     }
 
     private static void addMessageMarshallerRegressionTests(Map<String, Message> messages) {

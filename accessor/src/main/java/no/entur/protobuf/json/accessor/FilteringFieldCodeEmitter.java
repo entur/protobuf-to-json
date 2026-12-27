@@ -302,17 +302,21 @@ final class FilteringFieldCodeEmitter extends FieldCodeEmitter {
             default -> {
                 loadValue.run();
                 loadAnonymize.run();
-                code.invokestatic(
-                        CD_Values,
-                        scalarMethod(field.kind),
-                        MethodTypeDesc.of(
-                                CD_boolean,
-                                CD_FilteredJsonValues,
-                                CD_SerializableString,
-                                CD_int,
-                                valueDesc(field),
-                                CD_boolean));
+                callScalarMethod(field);
             }
         }
+    }
+
+    private void callScalarMethod(Field field) {
+        code.invokestatic(
+                CD_Values,
+                scalarMethod(field.kind),
+                MethodTypeDesc.of(
+                        CD_boolean,
+                        CD_FilteredJsonValues,
+                        CD_SerializableString,
+                        CD_int,
+                        valueDesc(field),
+                        CD_boolean));
     }
 }

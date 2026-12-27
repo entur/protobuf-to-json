@@ -120,13 +120,14 @@ public final class TokenReplay {
         writeName(name);
         generator.writeStartArray();
         boolean writing = true;
-        JsonToken next;
-        while ((next = parser.nextToken()) != JsonToken.END_ARRAY) {
+        JsonToken next = parser.nextToken();
+        while (next != JsonToken.END_ARRAY) {
             if (writing) {
                 writing = writeValue(next, null, anonymize);
             } else {
                 parser.skipChildren();
             }
+            next = parser.nextToken();
         }
         context.endArray();
         generator.writeEndArray();

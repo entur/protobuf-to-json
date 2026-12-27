@@ -646,6 +646,32 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
                         name,
                         nameSize,
                         BoolValue.parser().parseFrom(bytes, offset, length).getValue());
+            case STRING_VALUE ->
+                values.writeString(
+                        name,
+                        nameSize,
+                        StringValue.parser().parseFrom(bytes, offset, length).getValue());
+            case BYTES_VALUE -> {
+                byte[] value = BytesValue.parser()
+                        .parseFrom(bytes, offset, length)
+                        .getValue()
+                        .toByteArray();
+                yield values.writeBase64(name, nameSize, value, 0, value.length);
+            }
+            default -> writeWellKnownNumber(type, bytes, offset, length, values, name, nameSize);
+        };
+    }
+
+    private static boolean writeWellKnownNumber(
+            WellKnownType type,
+            byte[] bytes,
+            int offset,
+            int length,
+            FilteredJsonValues values,
+            SerializableString name,
+            int nameSize)
+            throws IOException {
+        return switch (type) {
             case INT32_VALUE ->
                 values.writeNumber(
                         name,
@@ -665,18 +691,6 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
                 long value =
                         UInt64Value.parser().parseFrom(bytes, offset, length).getValue();
                 yield values.writeUntruncated(name, nameSize, Long.toUnsignedString(value));
-            }
-            case STRING_VALUE ->
-                values.writeString(
-                        name,
-                        nameSize,
-                        StringValue.parser().parseFrom(bytes, offset, length).getValue());
-            case BYTES_VALUE -> {
-                byte[] value = BytesValue.parser()
-                        .parseFrom(bytes, offset, length)
-                        .getValue()
-                        .toByteArray();
-                yield values.writeBase64(name, nameSize, value, 0, value.length);
             }
             case FLOAT_VALUE ->
                 values.writeFloat(
