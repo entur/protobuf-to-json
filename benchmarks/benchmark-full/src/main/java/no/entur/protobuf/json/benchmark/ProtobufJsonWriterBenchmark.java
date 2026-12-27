@@ -8,7 +8,6 @@ import java.util.concurrent.TimeUnit;
 import no.entur.protobuf.json.ProtobufJsonWriter;
 import no.entur.protobuf.json.accessor.AccessorProtobufJsonWriter;
 import no.entur.protobuf.json.jsonformat.JsonFormatProtobufJsonWriter;
-import no.entur.protobuf.json.stream.CodedOutputStreamProtobufJsonWriter;
 import no.entur.protobuf.json.test.BenchmarkPayloads;
 import no.entur.protobuf.json.test.RandomMessages;
 import no.entur.protobuf.json.transcode.TranscodingProtobufJsonWriter;
@@ -29,7 +28,7 @@ import tools.jackson.core.json.JsonFactory;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Compare JsonFormat and other libraries with the transcoding, stream and accessor writers, without filtering:
+ * Compare JsonFormat and other libraries with the transcoding and accessor writers, without filtering:
  * {@linkplain HubSpotJacksonDatatypeProtobuf} and {@linkplain CurioswitchProtobufJackson} (Jackson 2). All write the payloads like
  * JsonFormat does. Each benchmark writes a message as UTF-8 JSON to an output stream, via a JSON generator like a JSON log encoder does.
  */
@@ -65,14 +64,6 @@ public class ProtobufJsonWriterBenchmark {
     }
 
     @State(Scope.Benchmark)
-    public static class StreamState {
-        final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer =
-                CodedOutputStreamProtobufJsonWriter.newBuilder()
-                        .withTypeRegistry(RandomMessages.createTypeRegistry())
-                        .build();
-    }
-
-    @State(Scope.Benchmark)
     public static class AccessorState {
         final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer = AccessorProtobufJsonWriter.newBuilder()
                 .withTypeRegistry(RandomMessages.createTypeRegistry())
@@ -97,8 +88,7 @@ public class ProtobufJsonWriterBenchmark {
 
     /**
      * Serialize a message to binary, like an application which sends it (e.g. with gRPC) does. This affects how the JIT
-     * compiles the generated serialization code, which the stream writer also uses: if the message types are never
-     * serialized to binary, the stream writer is up to twice as slow.
+     * compiles the generated serialization code, which the transcoding writer also uses.
      *
      * @param message message
      * @throws IOException if the message could not be written
@@ -125,15 +115,6 @@ public class ProtobufJsonWriterBenchmark {
 
     @Benchmark
     public int transcode(TranscodeState state) throws IOException {
-        output.reset();
-        try (JsonGenerator generator = factory.createGenerator(output)) {
-            state.writer.write(message, generator);
-        }
-        return output.size();
-    }
-
-    @Benchmark
-    public int stream(StreamState state) throws IOException {
         output.reset();
         try (JsonGenerator generator = factory.createGenerator(output)) {
             state.writer.write(message, generator);

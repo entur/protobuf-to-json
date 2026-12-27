@@ -14,7 +14,6 @@ import no.entur.protobuf.json.jsonformat.JsonFormatProtobufJsonWriter;
 import no.entur.protobuf.json.moduletest.full.messages.Address;
 import no.entur.protobuf.json.moduletest.full.messages.Customer;
 import no.entur.protobuf.json.moduletest.full.messages.Status;
-import no.entur.protobuf.json.stream.CodedOutputStreamProtobufJsonWriter;
 import no.entur.protobuf.json.transcode.TranscodingProtobufJsonWriter;
 
 /**
@@ -63,7 +62,6 @@ public final class ModulePathCheck {
     private void run() {
         checkModule(ModulePathCheck.class, "no.entur.protobuf.json.moduletest.full");
         checkModule(TranscodingProtobufJsonWriter.class, "no.entur.protobuf.json.transcode");
-        checkModule(CodedOutputStreamProtobufJsonWriter.class, "no.entur.protobuf.json.stream");
         checkModule(AccessorProtobufJsonWriter.class, "no.entur.protobuf.json.accessor");
         checkModule(JsonFormatProtobufJsonWriter.class, "no.entur.protobuf.json.utility");
 
@@ -75,15 +73,6 @@ public final class ModulePathCheck {
                 "filtering transcode",
                 EXPECTED_FILTERED,
                 () -> filtered(TranscodingProtobufJsonWriter.newBuilder()).build());
-
-        check(
-                "stream",
-                EXPECTED,
-                () -> CodedOutputStreamProtobufJsonWriter.newBuilder().build());
-        check(
-                "filtering stream",
-                EXPECTED_FILTERED,
-                () -> filtered(CodedOutputStreamProtobufJsonWriter.newBuilder()).build());
 
         // registering the message types fails if no writer can be generated, rather than transcoding instead
         check(

@@ -47,7 +47,6 @@
         <module>path</module>
         <module>api</module>
         <module>transcode</module>
-        <module>stream</module>
         <module>accessor</module>
         <module>lite</module>
         <module>utility</module>
@@ -128,11 +127,6 @@
                 <artifactId>protobuf-to-json-transcode</artifactId>
                 <version>${project.version}</version>
                 <type>test-jar</type>
-            </dependency>
-            <dependency>
-                <groupId>no.entur.protobuf-to-json</groupId>
-                <artifactId>protobuf-to-json-stream</artifactId>
-                <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>no.entur.protobuf-to-json</groupId>
@@ -578,7 +572,7 @@
                                     <version>[3.9,)</version>
                                 </requireMavenVersion>
                                 <requireJavaVersion>
-                                    <!-- the stream and accessor modules target Java 24, the benchmarks Java 25 -->
+                                    <!-- the accessor module targets Java 24, the benchmarks Java 25 -->
                                     <version>[25,)</version>
                                 </requireJavaVersion>
                             </rules>

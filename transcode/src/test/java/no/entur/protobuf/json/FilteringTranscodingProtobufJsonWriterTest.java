@@ -35,7 +35,7 @@ public class FilteringTranscodingProtobufJsonWriterTest extends AbstractFilterin
 
     @Test
     public void unresolvedAnyResolvesWellKnownTypes() throws Exception {
-        // the stream and accessor writers write google.protobuf.Any values with this writer
+        // the accessor writer writes google.protobuf.Any values with this writer
         ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer = TranscodingProtobufJsonWriter.newBuilder()
                 .withTypeRegistry(JsonFormat.TypeRegistry.getEmptyTypeRegistry())
                 .withUnresolvedAny(UnresolvedAny.VALUE)

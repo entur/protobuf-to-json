@@ -7,7 +7,6 @@ import no.entur.protobuf.json.benchmark.ProtobufJsonWriterBenchmark.AccessorStat
 import no.entur.protobuf.json.benchmark.ProtobufJsonWriterBenchmark.CurioswitchState;
 import no.entur.protobuf.json.benchmark.ProtobufJsonWriterBenchmark.HubSpotState;
 import no.entur.protobuf.json.benchmark.ProtobufJsonWriterBenchmark.JsonFormatState;
-import no.entur.protobuf.json.benchmark.ProtobufJsonWriterBenchmark.StreamState;
 import no.entur.protobuf.json.benchmark.ProtobufJsonWriterBenchmark.TranscodeState;
 import no.entur.protobuf.json.test.BenchmarkPayloads;
 import org.openjdk.jmh.annotations.Benchmark;
@@ -53,11 +52,6 @@ public class ProtobufJsonStringBenchmark {
 
     @Benchmark
     public String transcode(TranscodeState state) throws IOException {
-        return state.writer.writeAsString(message);
-    }
-
-    @Benchmark
-    public String stream(StreamState state) throws IOException {
         return state.writer.writeAsString(message);
     }
 

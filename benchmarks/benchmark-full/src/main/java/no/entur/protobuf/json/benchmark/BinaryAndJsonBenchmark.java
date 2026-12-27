@@ -8,7 +8,6 @@ import no.entur.protobuf.json.benchmark.ProtobufJsonWriterBenchmark.AccessorStat
 import no.entur.protobuf.json.benchmark.ProtobufJsonWriterBenchmark.CurioswitchState;
 import no.entur.protobuf.json.benchmark.ProtobufJsonWriterBenchmark.HubSpotState;
 import no.entur.protobuf.json.benchmark.ProtobufJsonWriterBenchmark.JsonFormatState;
-import no.entur.protobuf.json.benchmark.ProtobufJsonWriterBenchmark.StreamState;
 import no.entur.protobuf.json.benchmark.ProtobufJsonWriterBenchmark.TranscodeState;
 import no.entur.protobuf.json.test.BenchmarkPayloads;
 import org.openjdk.jmh.annotations.Benchmark;
@@ -87,16 +86,6 @@ public class BinaryAndJsonBenchmark {
 
     @Benchmark
     public int transcode(TranscodeState state) throws IOException {
-        int size = message.toByteArray().length;
-        output.reset();
-        try (JsonGenerator generator = factory.createGenerator(output)) {
-            state.writer.write(message, generator);
-        }
-        return size + output.size();
-    }
-
-    @Benchmark
-    public int stream(StreamState state) throws IOException {
         int size = message.toByteArray().length;
         output.reset();
         try (JsonGenerator generator = factory.createGenerator(output)) {

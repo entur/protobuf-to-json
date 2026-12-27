@@ -58,7 +58,7 @@
     <build>
         <plugins>
             <plugin>
-                <!-- the writer tests are reused by the stream module -->
+                <!-- the writer tests are reused by the accessor module -->
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
                 <executions>

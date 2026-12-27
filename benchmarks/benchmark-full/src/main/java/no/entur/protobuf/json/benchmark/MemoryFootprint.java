@@ -28,7 +28,6 @@ import java.util.Set;
 import no.entur.protobuf.json.ProtobufJsonWriter;
 import no.entur.protobuf.json.accessor.AccessorProtobufJsonWriter;
 import no.entur.protobuf.json.jsonformat.JsonFormatProtobufJsonWriter;
-import no.entur.protobuf.json.stream.CodedOutputStreamProtobufJsonWriter;
 import no.entur.protobuf.json.test.BenchmarkPayloads;
 import no.entur.protobuf.json.test.ProtobufJacksonTestMessages;
 import no.entur.protobuf.json.test.RandomMessages;
@@ -55,8 +54,8 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public class MemoryFootprint {
 
-    private static final List<String> WRITERS = List.of(
-            "none", "jsonFormat", "hubspot", "curioswitch", "transcode", "stream", "accessor", "accessorFiltering");
+    private static final List<String> WRITERS =
+            List.of("none", "jsonFormat", "hubspot", "curioswitch", "transcode", "accessor", "accessorFiltering");
     private static final List<String> MESSAGE_SETS = List.of("payloads", "descriptors", "all");
 
     private static final long WARMUP_NANOS = 5_000_000_000L;
@@ -244,13 +243,6 @@ public class MemoryFootprint {
             case "transcode" ->
                 generator(
                         TranscodingProtobufJsonWriter.newBuilder()
-                                .withTypeRegistry(typeRegistry)
-                                .build(),
-                        factory,
-                        output);
-            case "stream" ->
-                generator(
-                        CodedOutputStreamProtobufJsonWriter.newBuilder()
                                 .withTypeRegistry(typeRegistry)
                                 .build(),
                         factory,

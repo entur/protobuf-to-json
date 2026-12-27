@@ -21,10 +21,6 @@
         </dependency>
         <dependency>
             <groupId>no.entur.protobuf-to-json</groupId>
-            <artifactId>protobuf-to-json-stream</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>no.entur.protobuf-to-json</groupId>
             <artifactId>protobuf-to-json-accessor</artifactId>
         </dependency>
         <!-- JsonFormat as a writer -->

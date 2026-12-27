@@ -20,7 +20,6 @@ filtering, which is as fast as possible, and one with. They write the same JSON,
 |---|---|---|
 | `transcode` | `TranscodingProtobufJsonWriter` | serializes it to bytes, and reads those field by field |
 | `accessor` | `MessageWriters`, and [its README](accessor/README.md) | with code generated for each message type, which calls the getters |
-| `stream` | `CodedOutputStreamProtobufJsonWriter`, then `AbstractJsonSink` | lets protobuf serialize it, to a `CodedOutputStream` which writes JSON |
 | `lite` | `LiteProtobufJsonWriter` | with reflection over the getters, for protobuf lite |
 
 What they share:
@@ -30,7 +29,7 @@ What they share:
 - the `plan` package in `transcode` has what must be known about each message type (`MessagePlan`), and writes single values
   (`JsonValues`, and `FilteredJsonValues` with filtering)
 
-The `accessor` and `stream` writers fall back to `transcode` for messages they cannot handle.
+The `accessor` writer falls back to `transcode` for messages it cannot handle.
 
 How the output is tested: without filtering it must be the same as protobuf's `JsonFormat`, and with filtering the same as
 `ReferenceFilter`, a simple and slow implementation of the filters, applied to the unfiltered output. Both are checked with random

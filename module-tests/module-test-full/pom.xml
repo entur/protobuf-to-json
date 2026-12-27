@@ -12,7 +12,7 @@
 
     <artifactId>protobuf-to-json-module-test-full</artifactId>
     <name>protobuf-to-json-module-test-full</name>
-    <description>Writes full protobuf messages with the transcode, stream, accessor and JsonFormat writers, from a named module on the module path</description>
+    <description>Writes full protobuf messages with the transcode, accessor and JsonFormat writers, from a named module on the module path</description>
 
     <properties>
         <module.test.main>no.entur.protobuf.json.moduletest.full/no.entur.protobuf.json.moduletest.full.ModulePathCheck</module.test.main>
@@ -22,10 +22,6 @@
         <dependency>
             <groupId>no.entur.protobuf-to-json</groupId>
             <artifactId>protobuf-to-json-accessor</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>no.entur.protobuf-to-json</groupId>
-            <artifactId>protobuf-to-json-stream</artifactId>
         </dependency>
         <dependency>
             <groupId>no.entur.protobuf-to-json</groupId>

@@ -31,7 +31,7 @@ public class TranscodingProtobufJsonWriterTest extends AbstractProtobufJsonWrite
 
     @Test
     public void unresolvedAnyResolvesWellKnownTypes() throws Exception {
-        // the stream and accessor writers write google.protobuf.Any values with this writer
+        // the accessor writer writes google.protobuf.Any values with this writer
         JsonFormat.TypeRegistry empty = JsonFormat.TypeRegistry.getEmptyTypeRegistry();
         ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> unresolving = TranscodingProtobufJsonWriter.newBuilder()
                 .withTypeRegistry(empty)

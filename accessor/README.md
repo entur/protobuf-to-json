@@ -2,7 +2,7 @@
 
 The fastest writer for full protobuf messages: code generated at runtime, per message type, reads the fields with their
 accessors (the getters of the generated message classes) and writes them to a Jackson 3 generator. The other writers
-serialize the message to get at its fields (the transcoding and stream writers), or use protobuf's reflection (`JsonFormat`).
+serialize the message to get at its fields (the transcoding writer), or use protobuf's reflection (`JsonFormat`).
 
 The output is the same as for the other full protobuf writers (the ProtoJSON format, like `JsonFormat`, with the
 differences listed in the [README](../README.md)), and so is the filtering. Requires Java 24 or later (for the ClassFile API).
@@ -121,8 +121,7 @@ were calls, and optimized the rest less well: about 30% slower. Called out of li
 compiled once.
 
 Strings are copied to a (per thread) `char[]` before they are written: Jackson 3 writes short `String`s one `charAt` at a
-time, which was up to a third slower than writing the characters of an array. The stream writer and the filtering
-writers do the same.
+time, which was up to a third slower than writing the characters of an array. The filtering writers do the same.
 
 ### Filtering
 
@@ -165,15 +164,14 @@ From [PERFORMANCE.md](../PERFORMANCE.md), time per message in microseconds:
 |---|---|---|---|---|---|
 | `JsonFormat` | 4.48 | 42.3 | 127 | 369 | 755 |
 | curioswitch protobuf-jackson | 0.910 | 14.9 | 50.3 | 140 | 285 |
-| stream | 0.673 | **9.58** | 29.6 | 85.5 | 172 |
-| accessor | **0.449** | 9.68 | **24.3** | **72.2** | **143** |
+| accessor | **0.449** | **9.68** | **24.3** | **72.2** | **143** |
 
  * CPU: the fastest of the writers in most cases, also with filtering.
  * It does not run protobuf's serialization code, so it does not slow down binary serialization of the same message types,
-   and its speed does not depend on it either; see [the stream writer and the JIT](../PERFORMANCE.md#the-stream-writer-and-the-jit).
+   and its speed does not depend on it either; see [binary serialization](../PERFORMANCE.md#binary-serialization).
  * Memory: it allocates the least per message, but uses more memory per message type than the other writers of this
    project: about 1 MB of metaspace for generating code, and about 2 KB per field of the message types it has written, against
-   about half a KB for the stream writer; see [memory per message type](../PERFORMANCE.md#memory-per-message-type).
+   about half a KB for the transcoding writer; see [memory per message type](../PERFORMANCE.md#memory-per-message-type).
 
 ## Tests
 
