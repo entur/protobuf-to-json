@@ -107,12 +107,12 @@ Lite writer, lite messages:
 
 | Filter | small | medium | large | xlarge | xxlarge |
 |---|---|---|---|---|---|
-| `none` | 1.96 | 23.6 | 52.4 | 234 | 472 |
-| `maxStringLength` | 2.05 | 13.4 | 45.3 | 120 | 234 |
-| `maxSize` | 0.300 | 15.9 | 44.1 | 157 | 329 |
-| `anyPaths3` | 2.06 | 28.9 | 35.4 | 246 | 482 |
-| `mixedPaths5` | 2.00 | 29.3 | 42.8 | 257 | 545 |
-| `all` | 0.289 | 14.6 | 44.4 | 137 | 305 |
+| `none` | 1.96 | 23.5 | 53.3 | 237 | 472 |
+| `maxStringLength` | 1.99 | 13.1 | 44.2 | 118 | 238 |
+| `maxSize` | 0.296 | 19.5 | 41.3 | 157 | 329 |
+| `anyPaths3` | 2.02 | 17.0 | 35.8 | 259 | 524 |
+| `mixedPaths5` | 2.00 | 17.7 | 42.7 | 264 | 545 |
+| `all` | 0.296 | 13.3 | 44.2 | 122 | 241 |
 
 With max size, the writers stop when the output is full, but until then they count the size of every value they write: the
 transcoding writer from the UTF-8 bytes, and the accessor writer from the `String`s, character by character,
