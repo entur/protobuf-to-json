@@ -2,6 +2,8 @@
 
 High-performance protobuf-to-JSON conversion. With or without filtering. Regular or lite messages. Multiple writers.
 
+> This branch keeps the `stream` writer, which is not maintained: see [stream/README.md](stream/README.md). Use `main` for everything else.
+
 ## Usage
 Add a writer module, here the `accessor` writer (see [Choosing a writer](#choosing-a-writer) and
 [Maven coordinates](#maven-coordinates) for the others):
