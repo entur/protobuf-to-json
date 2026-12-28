@@ -76,9 +76,8 @@ public abstract class AbstractProtobufJsonWriterTest {
 
     @Test
     public void skipsUnknownClosedEnumValues() throws Exception {
-        // protobuf keeps unknown values of closed (proto2) enums as unknown fields,
-        // they are then serialized after the known fields - possibly with a higher field number than the last known
-        // field
+        // protobuf keeps unknown values of closed (proto2) enums as unknown fields, which are serialized
+        // after the known fields - possibly with a higher field number than the last known field
 
         assertSkipsUnknownClosedEnumValues(List.of(77, 77, 78), List.of(88, 88), List.of(99));
         // between known values

@@ -290,8 +290,8 @@ public abstract class AbstractFilteringProtobufJsonWriterTest {
     protected String assertSameAsReferenceFilter(
             MessageOrBuilder message, String json, Filter filter, String description) throws Exception {
         ReferenceFilter referenceFilter = filter.toReferenceFilter();
-        // the reference filter only sees JSON, so tell it which strings are not text, and where the unresolved Any
-        // values are
+        // the reference filter only sees JSON, so tell it which strings are not text,
+        // and where the unresolved Any values are
         Set<List<Object>> untruncated =
                 UntruncatedValues.find(json, message.getDescriptorForType(), TestSupport.TYPE_REGISTRY);
         Set<List<Object>> unresolved =

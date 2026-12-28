@@ -38,7 +38,8 @@ import tools.jackson.core.io.SerializedString;
  */
 final class AccessorJsonValues {
 
-    // what to do with a field, after filtering by path
+    // what to do with a field, after filtering by path; numbers rather than an enum, as the generated code compares
+    // them
     public static final int WRITE = 0;
     public static final int ANONYMIZE = 1;
     public static final int DONE = 2;

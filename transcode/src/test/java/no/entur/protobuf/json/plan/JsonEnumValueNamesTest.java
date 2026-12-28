@@ -27,9 +27,8 @@ public class JsonEnumValueNamesTest {
 
     @Test
     public void looksUpCustomNamesWhenProtobufJavaUtilHasTheOption() {
-        // protobuf-java-util 4.36 and later, with a protobuf-java its generated code accepts; the build also runs the
-        // tests
-        // with an older protobuf version
+        // protobuf-java-util 4.36 and later, with a protobuf-java its generated code accepts;
+        // the build also runs the tests with an older protobuf version
         boolean option;
         try {
             Class.forName(OPTIONS_PROTO);
