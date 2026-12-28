@@ -36,4 +36,11 @@ message AccessorNames3 {
   map<uint64, AccessorNames3> children = 16;
   bytes data = 17;
   optional bytes optional_data = 18;
+
+  // an open enum, and a field with the name of the accessor of its number: with protoc 4.30 and later, both get their field
+  // numbers appended (older versions only generate code which compiles if one of them is repeated)
+  Kind code = 19;
+  repeated string code_value = 20;
+  repeated Kind status = 21;
+  string status_value = 22;
 }

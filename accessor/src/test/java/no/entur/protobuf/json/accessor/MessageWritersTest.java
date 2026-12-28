@@ -22,11 +22,13 @@ import no.entur.protobuf.json.TestSupport;
 import no.entur.protobuf.json.accessor.names.AccessorNamesEditionsProto.AccessorNamesEditions;
 import no.entur.protobuf.json.accessor.names.AccessorNamesProto2.AccessorNames2;
 import no.entur.protobuf.json.accessor.names.AccessorNamesProto3.AccessorNames3;
+import no.entur.protobuf.json.accessor.older.OlderProtocProto.OlderProtoc;
 import no.entur.protobuf.json.plan.MessagePlan;
 import no.entur.protobuf.json.plan.MessagePlan.Plans;
 import no.entur.protobuf.json.plan.WellKnownType;
 import no.entur.protobuf.json.test.ProtobufJacksonTestMessages;
 import no.entur.protobuf.json.test.RandomMessages;
+import no.entur.protobuf.json.test.delimited.DelimitedMessages.DelimitedMessage;
 import no.entur.protobuf.json.test.protobufjackson.GithubApi.SearchResponse;
 import org.junit.jupiter.api.Test;
 
@@ -44,7 +46,9 @@ public class MessageWritersTest {
                 FileDescriptorProto.class,
                 AccessorNames2.class,
                 AccessorNames3.class,
-                AccessorNamesEditions.class));
+                AccessorNamesEditions.class,
+                OlderProtoc.class,
+                DelimitedMessage.class));
         for (Message message : ProtobufJacksonTestMessages.create().values()) {
             roots.add(message.getClass());
         }
@@ -178,12 +182,30 @@ public class MessageWritersTest {
             List<Message.Builder> builders = List.of(
                     AccessorNames2.newBuilder().setRequiredField("x"),
                     AccessorNames3.newBuilder(),
-                    AccessorNamesEditions.newBuilder());
+                    AccessorNamesEditions.newBuilder(),
+                    OlderProtoc.newBuilder());
             for (Message.Builder builder : builders) {
                 Message message = new RandomMessages(seed).fill(builder);
                 TestSupport.assertSameAsJsonFormat(comparison, message, "seed " + seed);
                 TestSupport.assertSameAsJsonFormat(filteringComparison, message, "seed " + seed);
             }
         }
+    }
+
+    @Test
+    public void filtersFieldsOfOlderGeneratedCode() {
+        OlderProtoc message = OlderProtoc.newBuilder()
+                .setCode(OlderProtoc.Kind.KIND_A)
+                .addCodeValue("visible")
+                .addCodeValue2("hidden")
+                .build();
+
+        String json = AccessorProtobufJsonWriter.newBuilder()
+                .withMessageTypes(OlderProtoc.class) // fails if it would be transcoded
+                .withAnonymizePaths("$.codeValue2")
+                .build()
+                .writeAsString(message);
+
+        assertThat(json).isEqualTo("{\"code\":\"KIND_A\",\"codeValue\":[\"visible\"],\"codeValue2\":[\"*\"]}");
     }
 }

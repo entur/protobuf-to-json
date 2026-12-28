@@ -217,8 +217,11 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
         FilterType type = values.match(field, anonymize);
         int nameSize = values.getNameSize(field);
         if (type == FilterType.PRUNE) {
+            if (!values.writePruned(field.name, nameSize)) {
+                return false;
+            }
             input.skipField(tag);
-            return values.writePruned(field.name, nameSize);
+            return true;
         }
         return writeValue(input, field, values, field.name, nameSize, type == FilterType.ANON);
     }
@@ -477,7 +480,7 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
             return writeMessageValue(input, field.getMessagePlan(), values, name, nameSize, anonymize);
         }
         if (field.type == FieldDescriptor.Type.GROUP) {
-            return writeGroupValue(input, field.getMessagePlan(), values, name, nameSize, anonymize);
+            return writeGroupValue(input, field, values, name, nameSize, anonymize);
         }
         if (anonymize) {
             input.skipScalar(field);
@@ -509,14 +512,23 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
         };
     }
 
+    /**
+     * Write a message which is encoded as a group: the fields, then an end tag, without a length.
+     */
     private boolean writeGroupValue(
             WireInput input,
-            MessagePlan plan,
+            FieldInfo field,
             FilteredJsonValues values,
             SerializableString name,
             int nameSize,
             boolean anonymize)
             throws IOException {
+        MessagePlan plan = field.getMessagePlan();
+        if (plan.wellKnownType != null) {
+            int position = input.position();
+            int length = input.skipGroup(field);
+            return writeWellKnown(plan.wellKnownType, input.bytes, position, length, values, name, nameSize, anonymize);
+        }
         if (!values.startObject(name, nameSize)) {
             return false;
         }
@@ -855,7 +867,7 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
         }
         MessagePlan plan = anyTypeResolver.resolve(any.getTypeUrl());
         if (plan != null && plan.wellKnownType == null) {
-            byte[] content = any.getValue().toByteArray();
+            byte[] content = AnyContent.read(any.getValue(), plan);
             return writeMessage(content, 0, content.length, plan, values, any.getTypeUrl(), name, nameSize, anonymize);
         }
         // a well-known type, or an unresolved type: the type url and a value

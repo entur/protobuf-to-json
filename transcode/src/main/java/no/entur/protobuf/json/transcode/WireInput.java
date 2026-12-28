@@ -1,6 +1,8 @@
 package no.entur.protobuf.json.transcode;
 
 import com.google.protobuf.CodedInputStream;
+import com.google.protobuf.InvalidProtocolBufferException;
+import com.google.protobuf.UnsafeByteOperations;
 import com.google.protobuf.WireFormat;
 import java.io.IOException;
 import no.entur.protobuf.json.plan.JsonValues;
@@ -14,15 +16,18 @@ final class WireInput {
 
     private static final int MAP_KEY_NUMBER = 1;
     private static final int MAP_VALUE_NUMBER = 2;
+    private static final int TAG_TYPE_BITS = 3;
 
     final byte[] bytes;
     private final int offset;
     private final CodedInputStream stream;
 
-    WireInput(byte[] bytes, int offset, int length) {
+    WireInput(byte[] bytes, int offset, int length) throws IOException {
         this.bytes = bytes;
         this.offset = offset;
         this.stream = CodedInputStream.newInstance(bytes, offset, length);
+        // so that there always is a limit, see readLength
+        stream.pushLimit(length);
     }
 
     /**
@@ -48,6 +53,24 @@ final class WireInput {
         return tag == 0 || WireFormat.getTagWireType(tag) == WireFormat.WIRETYPE_END_GROUP;
     }
 
+    /**
+     * Check that the fields of a message ended with the end of its bytes, not with the end tag of a group.
+     */
+    void checkEndOfMessage() throws IOException {
+        stream.checkLastTagWas(0);
+    }
+
+    /**
+     * Check that the fields of a group ended with its own end tag.
+     */
+    void checkEndOfGroup(FieldInfo field) throws IOException {
+        stream.checkLastTagWas(getEndGroupTag(field));
+    }
+
+    private static int getEndGroupTag(FieldInfo field) {
+        return field.number << TAG_TYPE_BITS | WireFormat.WIRETYPE_END_GROUP;
+    }
+
     static boolean isMapKey(int tag, FieldInfo keyField) {
         return WireFormat.getTagFieldNumber(tag) == MAP_KEY_NUMBER && keyField.accepts(WireFormat.getTagWireType(tag));
     }
@@ -66,8 +89,15 @@ final class WireInput {
 
     // ---- lengths and limits ----
 
+    /**
+     * @return the length of the bytes which follow, which are all within the current message
+     */
     int readLength() throws IOException {
-        return stream.readRawVarint32();
+        int length = stream.readRawVarint32();
+        if (length < 0 || length > stream.getBytesUntilLimit()) {
+            throw new InvalidProtocolBufferException("Invalid length of a field: " + length);
+        }
+        return length;
     }
 
     int pushLimit(int length) throws IOException {
@@ -111,7 +141,26 @@ final class WireInput {
      * Skip the value of a field whose tag was read.
      */
     void skipField(int tag) throws IOException {
-        stream.skipField(tag);
+        boolean skipped = stream.skipField(tag);
+        if (!skipped) {
+            throw new InvalidProtocolBufferException("Unexpected end of a group");
+        }
+    }
+
+    /**
+     * Skip the fields of a group whose start tag was read, and its end tag.
+     *
+     * @return the length of the fields
+     */
+    int skipGroup(FieldInfo field) throws IOException {
+        int start = position();
+        int endOfFields = start;
+        for (int tag = readTag(); !isEndOfFields(tag); tag = readTag()) {
+            skipField(tag);
+            endOfFields = position();
+        }
+        checkEndOfGroup(field);
+        return endOfFields - start;
     }
 
     /**
@@ -124,6 +173,22 @@ final class WireInput {
             case WireFormat.WIRETYPE_FIXED64 -> readFixed64();
             default -> readVarint();
         }
+    }
+
+    /**
+     * Skip a string, and check it if protobuf does so when it parses a message.
+     */
+    void skipString(FieldInfo field) throws IOException {
+        int length = readLength();
+        // the writers replace invalid UTF-8 in the fields which have validateUtf8, as protobuf allows it
+        if (!field.validateUtf8 && !isValidUtf8(length)) {
+            throw new InvalidProtocolBufferException("Invalid UTF-8 in field " + field.descriptor.getFullName());
+        }
+        skipBytes(length);
+    }
+
+    private boolean isValidUtf8(int length) {
+        return UnsafeByteOperations.unsafeWrap(bytes, position(), length).isValidUtf8();
     }
 
     void skipBytes(int length) throws IOException {
