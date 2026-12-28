@@ -23,8 +23,8 @@ class MultiPathItem extends PathItem {
         this.next = new PathItem[fieldNames.length];
     }
 
-    void setNext(PathItem next, int i) {
-        this.next[i] = next;
+    void setNext(PathItem next, int index) {
+        this.next[index] = next;
     }
 
     @Override

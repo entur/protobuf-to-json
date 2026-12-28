@@ -49,9 +49,8 @@ public class FilteredLiteProtobufJsonWriterBenchmark {
     public void setup() throws IOException {
         message = LitePayloads.load(payload);
 
-        // with a byte-based generator, like in the benchmark: the JIT compiles the writer for the kinds of generators
-        // it has
-        // written to, see LiteWriterJitBenchmark
+        // with a byte-based generator, like in the benchmark: the JIT compiles the writer
+        // for the kinds of generators it has written to, see LiteWriterJitBenchmark
         ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> unfiltered =
                 LitePayloads.newBuilder().build();
         output.reset();

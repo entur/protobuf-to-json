@@ -95,8 +95,8 @@ public abstract class AbstractProtobufJacksonConformanceTest {
 
     @Test
     public void anyWithTypeNotInTypeRegistry() {
-        // MessageMarshallerIncrementalTest: types must be registered. Here, like for JsonFormat, only the types of
-        // google.protobuf.Any values
+        // MessageMarshallerIncrementalTest: types must be registered.
+        // Here, like for JsonFormat, only the types of google.protobuf.Any values
         TestAny message = TestAny.newBuilder()
                 .setAnyValue(
                         Any.pack(SearchResponse.newBuilder().setTotalCount(10).build()))

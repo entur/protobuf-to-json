@@ -103,9 +103,8 @@ final class LiteJsonValues {
 
     // ---- bytes ----
 
-    // Jackson's MIME_NO_LINEFEEDS variant is standard base64 with padding, like java.util.Base64, which is not
-    // available
-    // before Android 8
+    // Jackson's MIME_NO_LINEFEEDS variant is standard base64 with padding,
+    // like java.util.Base64, which is not available before Android 8
 
     static String encodeBase64(ByteString value) {
         return Base64Variants.MIME_NO_LINEFEEDS.encode(value.toByteArray());

@@ -83,8 +83,8 @@ public class LiteMessagePlanTest {
         expected.put(415, "fieldName15");
         expected.put(416, "fieldName16");
         expected.put(417, "fieldName17");
-        // known differences: a leading upper case letter cannot be told apart from the capitalization of the accessor
-        // names
+        // known differences: a leading upper case letter cannot be told apart
+        // from the capitalization of the accessor names
         expected.put(408, "fieldName8"); // JsonFormat: FieldName8
         expected.put(410, "fieldName10"); // JsonFormat: FieldName10
         expected.put(418, "fieldName18"); // JsonFormat: FieldName18

@@ -121,7 +121,7 @@ class ExpressionNodeFactory {
      */
     private static List<List<String>> removeCoveredPaths(Collection<List<String>> paths) {
         List<List<String>> shortestFirst = new ArrayList<>(paths);
-        shortestFirst.sort((a, b) -> Integer.compare(a.size(), b.size()));
+        shortestFirst.sort((first, second) -> Integer.compare(first.size(), second.size()));
 
         List<List<String>> remaining = new ArrayList<>(shortestFirst.size());
         for (List<String> path : shortestFirst) {

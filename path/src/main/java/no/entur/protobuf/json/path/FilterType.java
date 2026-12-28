@@ -15,18 +15,18 @@ public enum FilterType {
      * Resolve two filter types which apply to the same value. The type which reveals the least wins,
      * i.e. prune takes precedence over anonymize.
      *
-     * @param a filter type, or null
-     * @param b filter type, or null
+     * @param first  filter type, or null
+     * @param second filter type, or null
      * @return the strongest filter type, or null if both are null
      */
-    public static FilterType strongest(FilterType a, FilterType b) {
-        if (a == null) {
-            return b;
+    public static FilterType strongest(FilterType first, FilterType second) {
+        if (first == null) {
+            return second;
         }
-        if (b == null) {
-            return a;
+        if (second == null) {
+            return first;
         }
-        if (a == PRUNE || b == PRUNE) {
+        if (first == PRUNE || second == PRUNE) {
             return PRUNE;
         }
         return ANON;

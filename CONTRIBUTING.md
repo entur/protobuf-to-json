@@ -44,7 +44,7 @@ Spotless checks the format in every build. It does not check the rest, so keep a
 - at most two `&&` or `||` in a condition: give the parts names, such as `isPublicGetter(method)`
 - no assignments within conditions or other expressions
 - methods of at most 60 lines, which do one thing
-- names which say what something is; no single letters, except for loop indexes
+- names which say what something is; no single letters, except for loop indexes, `c` for a character and `e` for an exception
 - enums for states, rather than numbers or several booleans
 - tests use [Truth](https://truth.dev): `assertThat(actual).isEqualTo(expected)`. Use JUnit's `assertThrows` for exceptions
 - a comment explains why, when the code cannot
