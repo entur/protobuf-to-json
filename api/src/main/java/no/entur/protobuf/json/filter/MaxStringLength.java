@@ -153,13 +153,13 @@ public final class MaxStringLength {
      * Length of the base64 encoding (with padding).
      *
      * @param length number of bytes
-     * @return number of characters
+     * @return number of characters, which can be more than an int
      */
-    public static int getBase64Length(int length) {
-        return ((length + 2) / 3) * 4;
+    public static long getBase64Length(int length) {
+        return (length + 2L) / 3 * 4;
     }
 
-    public static boolean isTruncated(int removed, int truncateMessageLength) {
+    public static boolean isTruncated(long removed, int truncateMessageLength) {
         // if truncate message + digits is smaller than the removed characters
         return removed - truncateMessageLength - lengthToDigits(removed) > 0;
     }
@@ -170,7 +170,7 @@ public final class MaxStringLength {
      * @param number number
      * @return number of digits
      */
-    public static int lengthToDigits(int number) {
+    public static int lengthToDigits(long number) {
         if (number < 100000) {
             return lengthToDigitsUpTo5(number);
         }
@@ -189,7 +189,7 @@ public final class MaxStringLength {
         return 10;
     }
 
-    private static int lengthToDigitsUpTo5(int number) {
+    private static int lengthToDigitsUpTo5(long number) {
         if (number < 10) {
             return 1;
         }
@@ -215,7 +215,7 @@ public final class MaxStringLength {
      * @param buffer  buffer, at least {@code keep + message.length + 10} long
      * @return number of characters written
      */
-    public static int fill(CharSequence value, int keep, char[] message, int removed, char[] buffer) {
+    public static int fill(CharSequence value, int keep, char[] message, long removed, char[] buffer) {
         if (value instanceof String) {
             // a bulk copy
             ((String) value).getChars(0, keep, buffer, 0);
@@ -239,7 +239,7 @@ public final class MaxStringLength {
      * @param buffer    buffer, at least {@code keepBytes + message.length + 10} long
      * @return number of bytes written
      */
-    public static int fill(byte[] bytes, int offset, int keepBytes, byte[] message, int removed, byte[] buffer) {
+    public static int fill(byte[] bytes, int offset, int keepBytes, byte[] message, long removed, byte[] buffer) {
         System.arraycopy(bytes, offset, buffer, 0, keepBytes);
         System.arraycopy(message, 0, buffer, keepBytes, message.length);
         int length = keepBytes + message.length;
@@ -251,7 +251,7 @@ public final class MaxStringLength {
         return length + digits;
     }
 
-    private static int appendDigits(int number, char[] buffer, int offset) {
+    private static int appendDigits(long number, char[] buffer, int offset) {
         int digits = lengthToDigits(number);
         for (int i = offset + digits - 1; i >= offset; i--) {
             buffer[i] = (char) ('0' + number % 10);

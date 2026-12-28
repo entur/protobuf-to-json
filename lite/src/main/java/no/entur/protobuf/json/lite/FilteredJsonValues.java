@@ -232,7 +232,7 @@ final class FilteredJsonValues {
     /**
      * Write the first characters of a string, and the truncate message.
      */
-    private void writeKept(String value, int keep, int removed) throws IOException {
+    private void writeKept(String value, int keep, long removed) throws IOException {
         char[] message = filter.getTruncateMessageChars();
         char[] buffer = getCharBuffer(keep + message.length + MAX_DIGITS);
         int bufferLength = MaxStringLength.fill(value, keep, message, removed, buffer);
@@ -268,11 +268,14 @@ final class FilteredJsonValues {
      * Write bytes as base64. A truncated value only encodes the bytes which are kept.
      */
     boolean writeBase64(Object name, int nameSize, ByteString value) throws IOException {
-        int base64Length = MaxStringLength.getBase64Length(value.size());
+        // more than an int for more than 1.6 GB
+        long base64Length = MaxStringLength.getBase64Length(value.size());
         // base64 is ASCII, so the string never needs escaping, and there are no surrogates
-        int removed = base64Length - maxStringLength;
-        if (removed > 0 && MaxStringLength.isTruncated(removed, truncateMessageLength)) {
-            return writeTruncatedBase64(name, nameSize, value, removed);
+        if (filter.hasMaxStringLength() && base64Length > maxStringLength) {
+            long removed = base64Length - maxStringLength;
+            if (MaxStringLength.isTruncated(removed, truncateMessageLength)) {
+                return writeTruncatedBase64(name, nameSize, value, removed);
+            }
         }
         if (!context.scalar(nameSize, base64Length + 2)) {
             return false;
@@ -282,7 +285,7 @@ final class FilteredJsonValues {
         return true;
     }
 
-    private boolean writeTruncatedBase64(Object name, int nameSize, ByteString value, int removed) throws IOException {
+    private boolean writeTruncatedBase64(Object name, int nameSize, ByteString value, long removed) throws IOException {
         int keep = maxStringLength;
         if (sizing && !context.scalar(nameSize, getTruncatedBase64Size(keep, removed))) {
             return false;
@@ -304,7 +307,7 @@ final class FilteredJsonValues {
         return true;
     }
 
-    private int getTruncatedBase64Size(int keep, int removed) {
+    private int getTruncatedBase64Size(int keep, long removed) {
         int quotes = 2;
         return keep + quotes + filter.getTruncateMessageSize(utf8) + MaxStringLength.lengthToDigits(removed);
     }

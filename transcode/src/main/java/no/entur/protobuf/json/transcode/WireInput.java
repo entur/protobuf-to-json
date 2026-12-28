@@ -20,20 +20,14 @@ final class WireInput {
 
     final byte[] bytes;
     private final int offset;
-    private final int end;
-    private final boolean checkUtf8;
     private final CodedInputStream stream;
 
-    /**
-     * @param checkUtf8 whether to check the strings which protobuf checks when it parses a message. This is only needed for
-     *                  bytes which protobuf has not parsed or written, i.e. the content of a google.protobuf.Any.
-     */
-    WireInput(byte[] bytes, int offset, int length, boolean checkUtf8) {
+    WireInput(byte[] bytes, int offset, int length) throws IOException {
         this.bytes = bytes;
         this.offset = offset;
-        this.end = offset + length;
-        this.checkUtf8 = checkUtf8;
         this.stream = CodedInputStream.newInstance(bytes, offset, length);
+        // so that there always is a limit, see readLength
+        stream.pushLimit(length);
     }
 
     /**
@@ -96,34 +90,14 @@ final class WireInput {
     // ---- lengths and limits ----
 
     /**
-     * @return the length of the bytes which follow, which are all within the input
+     * @return the length of the bytes which follow, which are all within the current message
      */
     int readLength() throws IOException {
         int length = stream.readRawVarint32();
-        if (length < 0 || length > end - position()) {
+        if (length < 0 || length > stream.getBytesUntilLimit()) {
             throw new InvalidProtocolBufferException("Invalid length of a field: " + length);
         }
         return length;
-    }
-
-    /**
-     * Read the length of a string, and check the string which follows if necessary.
-     */
-    int readStringLength(FieldInfo field) throws IOException {
-        int length = readLength();
-        if (isUtf8Required(field) && !isValidUtf8(length)) {
-            throw new InvalidProtocolBufferException("Invalid UTF-8 in field " + field.descriptor.getFullName());
-        }
-        return length;
-    }
-
-    private boolean isUtf8Required(FieldInfo field) {
-        // the writers replace invalid UTF-8 in the fields which have validateUtf8, as protobuf allows it
-        return checkUtf8 && !field.validateUtf8;
-    }
-
-    private boolean isValidUtf8(int length) {
-        return UnsafeByteOperations.unsafeWrap(bytes, position(), length).isValidUtf8();
     }
 
     int pushLimit(int length) throws IOException {
@@ -157,15 +131,8 @@ final class WireInput {
             case WireFormat.WIRETYPE_VARINT -> JsonValues.varintKey(keyField, readVarint());
             case WireFormat.WIRETYPE_FIXED32 -> JsonValues.fixed32Key(keyField, readFixed32());
             case WireFormat.WIRETYPE_FIXED64 -> JsonValues.fixed64Key(keyField, readFixed64());
-            default -> readStringMapKey(keyField);
+            default -> stream.readString();
         };
-    }
-
-    private String readStringMapKey(FieldInfo keyField) throws IOException {
-        if (isUtf8Required(keyField)) {
-            return stream.readStringRequireUtf8();
-        }
-        return stream.readString();
     }
 
     // ---- skipping ----
@@ -206,6 +173,22 @@ final class WireInput {
             case WireFormat.WIRETYPE_FIXED64 -> readFixed64();
             default -> readVarint();
         }
+    }
+
+    /**
+     * Skip a string, and check it if protobuf does so when it parses a message.
+     */
+    void skipString(FieldInfo field) throws IOException {
+        int length = readLength();
+        // the writers replace invalid UTF-8 in the fields which have validateUtf8, as protobuf allows it
+        if (!field.validateUtf8 && !isValidUtf8(length)) {
+            throw new InvalidProtocolBufferException("Invalid UTF-8 in field " + field.descriptor.getFullName());
+        }
+        skipBytes(length);
+    }
+
+    private boolean isValidUtf8(int length) {
+        return UnsafeByteOperations.unsafeWrap(bytes, position(), length).isValidUtf8();
     }
 
     void skipBytes(int length) throws IOException {

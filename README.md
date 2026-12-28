@@ -108,6 +108,8 @@ No JSON key is written twice:
 
 * fields are expected in increasing field number order, as protobuf serializes them; a field number seen again after
   a higher one (e.g. in the unknown fields) is skipped.
+  The content of a `google.protobuf.Any` can have its fields in any order, as with `JsonFormat`: it might come from another
+  protobuf implementation. It is checked before it is written, and if necessary parsed and brought in order.
 * map entries with a key already written are skipped, keeping the first entry (protobuf keeps the last when
   parsing). Generated messages never have duplicate keys, but e.g. a `DynamicMessage` can; `JsonFormat` then writes
   the key twice.

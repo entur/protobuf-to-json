@@ -48,7 +48,7 @@ import tools.jackson.core.SerializableString;
  * <br><br>
  * To never write duplicate JSON keys, fields must appear in increasing field number order, like protobuf
  * serializes them. A field which appears again after a higher field number (e.g. in the unknown fields)
- * is skipped.
+ * is skipped. The content of a google.protobuf.Any is brought in order first, if necessary.
  * <br><br>
  * Differences from JsonFormat:
  * <ul>
@@ -158,10 +158,7 @@ public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<Message
             generator.writeName(TYPE_NAME);
             JsonValues.writeString(generator, typeUrl);
         }
-        boolean checkUtf8 = typeUrl != null;
-        WireInput input = new WireInput(bytes, offset, length, checkUtf8);
-        writeFields(input, plan, generator);
-        input.checkEndOfMessage();
+        writeFields(new WireInput(bytes, offset, length), plan, generator);
         generator.writeEndObject();
     }
 
@@ -334,7 +331,7 @@ public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<Message
             case MESSAGE -> writeMessageValue(input, field.getMessagePlan(), generator);
             case GROUP -> writeGroupValue(input, field, generator);
             case STRING -> {
-                int length = input.readStringLength(field);
+                int length = input.readLength();
                 JsonValues.writeUtf8(generator, field, input.bytes, input.position(), length);
                 input.skipBytes(length);
             }
@@ -359,7 +356,6 @@ public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<Message
         int limit = input.pushLimit(length);
         generator.writeStartObject();
         writeFields(input, plan, generator);
-        input.checkEndOfMessage();
         generator.writeEndObject();
         input.popLimit(limit);
     }
@@ -377,7 +373,6 @@ public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<Message
         }
         generator.writeStartObject();
         writeFields(input, plan, generator);
-        input.checkEndOfGroup(field);
         generator.writeEndObject();
     }
 
@@ -540,12 +535,13 @@ public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<Message
         }
         String typeUrl = any.getTypeUrl();
         MessagePlan plan = anyTypeResolver.resolve(typeUrl);
-        byte[] content = any.getValue().toByteArray();
         if (plan != null && plan.wellKnownType == null) {
+            byte[] content = AnyContent.read(any.getValue(), plan);
             writeMessage(content, 0, content.length, plan, generator, typeUrl);
             return;
         }
         // a well-known type, or an unresolved type: the type url and a value
+        byte[] content = any.getValue().toByteArray();
         generator.writeStartObject();
         generator.writeName(TYPE_NAME);
         JsonValues.writeString(generator, typeUrl);

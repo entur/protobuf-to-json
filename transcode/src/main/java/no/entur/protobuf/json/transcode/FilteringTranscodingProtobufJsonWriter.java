@@ -142,12 +142,7 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
             writing = writeTypeUrl(values, typeUrl, anonymize);
         }
         if (writing) {
-            boolean checkUtf8 = typeUrl != null;
-            WireInput input = new WireInput(bytes, offset, length, checkUtf8);
-            writing = writeFields(input, plan, values, anonymize);
-            if (writing) {
-                input.checkEndOfMessage();
-            }
+            writing = writeFields(new WireInput(bytes, offset, length), plan, values, anonymize);
         }
         values.endObject();
         return writing;
@@ -499,7 +494,7 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
             throws IOException {
         return switch (field.type) {
             case STRING -> {
-                int length = input.readStringLength(field);
+                int length = input.readLength();
                 boolean written =
                         values.writeUtf8(name, nameSize, field.validateUtf8, input.bytes, input.position(), length);
                 input.skipBytes(length);
@@ -538,9 +533,6 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
             return false;
         }
         boolean writing = writeFields(input, plan, values, anonymize);
-        if (writing) {
-            input.checkEndOfGroup(field);
-        }
         values.endObject();
         return writing;
     }
@@ -565,9 +557,6 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
         }
         int limit = input.pushLimit(length);
         boolean writing = writeFields(input, plan, values, anonymize);
-        if (writing) {
-            input.checkEndOfMessage();
-        }
         input.popLimit(limit);
         values.endObject();
         return writing;
@@ -878,7 +867,7 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
         }
         MessagePlan plan = anyTypeResolver.resolve(any.getTypeUrl());
         if (plan != null && plan.wellKnownType == null) {
-            byte[] content = any.getValue().toByteArray();
+            byte[] content = AnyContent.read(any.getValue(), plan);
             return writeMessage(content, 0, content.length, plan, values, any.getTypeUrl(), name, nameSize, anonymize);
         }
         // a well-known type, or an unresolved type: the type url and a value

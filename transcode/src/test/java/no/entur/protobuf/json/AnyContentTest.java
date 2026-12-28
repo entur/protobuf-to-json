@@ -6,8 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.google.protobuf.Any;
 import com.google.protobuf.ByteString;
+import com.google.protobuf.CodedInputStream;
 import com.google.protobuf.CodedOutputStream;
 import com.google.protobuf.Descriptors.Descriptor;
+import com.google.protobuf.Descriptors.FieldDescriptor;
 import com.google.protobuf.InvalidProtocolBufferException;
 import com.google.protobuf.Message;
 import com.google.protobuf.MessageOrBuilder;
@@ -17,7 +19,10 @@ import com.google.protobuf_test_messages.proto2.TestMessagesProto2.TestAllTypesP
 import com.google.protobuf_test_messages.proto3.TestMessagesProto3.TestAllTypesProto3;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.StringWriter;
 import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 import no.entur.protobuf.json.test.RandomMessages;
@@ -213,6 +218,140 @@ public class AnyContentTest {
         } catch (RuntimeException e) {
             throw new AssertionError(description, e);
         }
+    }
+
+    @Test
+    public void damagedContentIsNotWritten() throws Exception {
+        // the bytes field ends after its message, within the string, which is anonymized
+        ByteString message = bytes(output -> {
+            output.writeTag(number("optional_bytes"), WireFormat.WIRETYPE_LENGTH_DELIMITED);
+            output.writeUInt32NoTag(9);
+        });
+        Any bytesField = proto3(output -> {
+            output.writeBytes(number("recursive_message"), message);
+            output.writeString(number("repeated_string"), "hidden");
+        });
+        Any unknownField = proto3(output -> {
+            output.writeString(number("repeated_string"), "hidden");
+            output.writeTag(9999, WireFormat.WIRETYPE_LENGTH_DELIMITED);
+            output.writeUInt32NoTag(5);
+        });
+        for (Any any : List.of(bytesField, unknownField)) {
+            assertInvalid(any);
+            for (ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer : writers) {
+                StringWriter output = new StringWriter();
+                try (JsonGenerator generator = TestSupport.MAPPER.createGenerator(output)) {
+                    TestSupport.assertInvalidProtocolBuffer(() -> writer.write(any, generator));
+                }
+                assertThat(output.toString()).isEmpty();
+            }
+        }
+    }
+
+    @Test
+    public void deeplyNestedMessages() throws Exception {
+        // protobuf allows about 100 levels, depending on its version
+        assertSameAsJsonFormat(nestedMessages(95));
+        assertInvalid(nestedMessages(105));
+        assertInvalid(nestedMessages(10_000));
+    }
+
+    private static Any nestedMessages(int depth) throws IOException {
+        ByteString content = ByteString.EMPTY;
+        for (int i = 0; i < depth; i++) {
+            ByteString message = content;
+            content = bytes(output -> output.writeBytes(number("recursive_message"), message));
+        }
+        return any(TestAllTypesProto3.getDescriptor(), content);
+    }
+
+    // ---- fields in another order than protobuf writes them in ----
+
+    @Test
+    public void mapEntryWithTheValueBeforeTheKey() throws Exception {
+        Any any = mapEntries("map_string_string", output -> {
+            output.writeString(2, "secret");
+            output.writeString(1, "password");
+        });
+        assertSameAsJsonFormat(any);
+        assertThat(newBuilder()
+                        .withAnonymizePaths("$.mapStringString.password")
+                        .build()
+                        .writeAsString(any))
+                .endsWith("\"mapStringString\":{\"password\":\"*\"}}");
+    }
+
+    @Test
+    public void fieldsOutOfOrder() throws Exception {
+        // e.g. Go writes the fields of a oneof last
+        assertSameAsJsonFormat(proto3(output -> {
+            output.writeInt32(number("fieldname1"), 1);
+            output.writeString(number("oneof_string"), "a");
+        }));
+        // protobuf keeps the last value, merges messages, and joins repeated fields
+        assertSameAsJsonFormat(proto3(output -> {
+            output.writeString(number("optional_string"), "first");
+            output.writeString(number("optional_string"), "last");
+        }));
+        assertSameAsJsonFormat(proto3(output -> {
+            output.writeMessage(
+                    number("recursive_message"),
+                    TestAllTypesProto3.newBuilder().setOptionalInt32(1).build());
+            output.writeMessage(
+                    number("recursive_message"),
+                    TestAllTypesProto3.newBuilder().setOptionalInt64(2).build());
+        }));
+        assertSameAsJsonFormat(proto3(output -> {
+            output.writeString(number("repeated_string"), "a");
+            output.writeInt32(9999, 1);
+            output.writeString(number("repeated_string"), "b");
+            output.writeInt32(number("optional_int32"), 1);
+            output.writeString(number("repeated_string"), "c");
+        }));
+        // the last field of a oneof
+        assertSameAsJsonFormat(proto3(output -> {
+            output.writeUInt32(number("oneof_uint32"), 1);
+            output.writeString(number("oneof_string"), "a");
+        }));
+        // an unknown value of a closed enum
+        assertSameAsJsonFormat(proto2(output -> {
+            output.writeEnum(21, 99);
+            output.writeInt32(1, 1);
+        }));
+    }
+
+    @Test
+    public void shuffledFields() throws Exception {
+        var comparison = TestSupport.comparison(plain);
+        var filteringComparison = TestSupport.comparison(filtering);
+        for (int seed = 0; seed < 500; seed++) {
+            Message message = new RandomMessages(seed).fill(TestAllTypesProto3.newBuilder());
+            ByteString content = shuffle(message.toByteString(), message.getDescriptorForType(), new Random(seed));
+
+            Any any = any(message.getDescriptorForType(), content);
+            TestSupport.assertSameAsJsonFormat(comparison, any, "seed " + seed);
+            TestSupport.assertSameAsJsonFormat(filteringComparison, any, "seed " + seed);
+        }
+    }
+
+    /**
+     * Shuffle the fields of a message and of the messages and map entries in it.
+     */
+    private static ByteString shuffle(ByteString message, Descriptor type, Random random) throws IOException {
+        List<ByteString> fields = new ArrayList<>();
+        CodedInputStream input = message.newCodedInput();
+        for (int tag = input.readTag(); tag != 0; tag = input.readTag()) {
+            FieldDescriptor field = type.findFieldByNumber(WireFormat.getTagFieldNumber(tag));
+            int fieldTag = tag;
+            if (field.getJavaType() == FieldDescriptor.JavaType.MESSAGE) {
+                ByteString value = shuffle(input.readBytes(), field.getMessageType(), random);
+                fields.add(bytes(output -> output.writeBytes(field.getNumber(), value)));
+            } else {
+                fields.add(bytes(output -> input.skipField(fieldTag, output)));
+            }
+        }
+        Collections.shuffle(fields, random);
+        return ByteString.copyFrom(fields);
     }
 
     // ---- map entries which protobuf reads, but does not write itself ----
