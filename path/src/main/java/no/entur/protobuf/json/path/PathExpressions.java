@@ -10,15 +10,17 @@ import java.util.Collection;
  *     <li>any-paths match a field name at any depth: {@code $..a}, without wildcards</li>
  * </ul>
  * Arrays are transparent, so {@code $.items.price} matches {@code price} in every object of the {@code items} array.
- * Field names containing dots cannot be matched; other characters, including {@code /}, are matched as is.
- * Bracket notation, backslashes, partial wildcards and whitespace around path segments are not supported.
+ * Field names containing dots cannot be matched; {@code /} is matched as is.
+ * Bracket notation, backslashes, {@code |}, partial wildcards and whitespace around path segments are not supported.
  * <br><br>
  * Ported from json-log-filter (Apache-2.0), without its slash notation.
  */
 public final class PathExpressions {
 
     private static final String SYNTAX_ABSOLUTE_PATH = "^\\$\\.(.*)[^\\.]+$";
-    private static final String SYNTAX_ANY_PATH = "^\\$(\\.\\.[^\\.|\\*]+)$";
+    private static final String SYNTAX_ANY_PATH = "^\\$(\\.\\.[^\\.\\*]+)$";
+
+    private static final String UNSUPPORTED_CHARACTERS = "[]\\|";
 
     public static final String ANY_PREFIX = "$..";
 
@@ -60,7 +62,7 @@ public final class PathExpressions {
 
     private static String syntax() {
         return "Expected expression on the form $.a.b.c with wildcards or $..a without wildcards. "
-                + "Bracket notation, backslashes, partial wildcards and whitespace around path segments are not supported";
+                + "Bracket notation, backslashes, |, partial wildcards and whitespace around path segments are not supported";
     }
 
     public static boolean isValidExpression(String expression) {
@@ -76,13 +78,14 @@ public final class PathExpressions {
     /**
      * Reject syntax which is not supported, and so would silently never match: JSONPath bracket notation
      * (arrays are transparent, so use $.items.card rather than $.items[*].card), partial wildcards
-     * like 'a*', backslashes and whitespace around a path segment.
+     * like 'a*', backslashes and whitespace around a path segment. Also reject |, which
+     * json-log-filter does not support either.
      *
      * @param expression expression to check
      * @return true if each segment is supported
      */
     private static boolean hasSupportedSegments(String expression) {
-        if (hasBracketOrBackslash(expression)) {
+        if (hasUnsupportedCharacter(expression)) {
             return false;
         }
         for (String segment : expression.split("\\.")) {
@@ -96,8 +99,13 @@ public final class PathExpressions {
         return true;
     }
 
-    private static boolean hasBracketOrBackslash(String expression) {
-        return expression.indexOf('[') != -1 || expression.indexOf(']') != -1 || expression.indexOf('\\') != -1;
+    private static boolean hasUnsupportedCharacter(String expression) {
+        for (int i = 0; i < expression.length(); i++) {
+            if (UNSUPPORTED_CHARACTERS.indexOf(expression.charAt(i)) != -1) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean isPartialWildcard(String segment) {

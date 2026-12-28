@@ -38,6 +38,7 @@ import java.util.Set;
 import java.util.function.Supplier;
 import no.entur.protobuf.json.filter.JsonFilter;
 import no.entur.protobuf.json.filter.ReferenceFilter;
+import no.entur.protobuf.json.path.OverlappingPaths;
 import no.entur.protobuf.json.path.PathExpressions;
 import no.entur.protobuf.json.test.BenchmarkPayloads;
 import no.entur.protobuf.json.test.FilterTestMessages;
@@ -510,6 +511,25 @@ public abstract class AbstractFilteringProtobufJsonWriterTest {
                 Filter filter = randomFilter(random, candidates, size).withUnresolvedAny(UnresolvedAny.VALUE);
                 assertSameAsReferenceFilter(message, json, filter, "seed " + seed);
             }
+        }
+    }
+
+    /**
+     * With overlapping wildcards which are resolved while filtering, and reach into the unresolved Any values.
+     */
+    @Test
+    public void overlappingWildcardsFilterAnUnresolvedAny() throws Exception {
+        List<String> overlapping = OverlappingPaths.create();
+        List<List<String>> prunes = List.of(
+                List.of(),
+                List.of("$.optionalAny.x.y"),
+                List.of("$.*.*.y"),
+                List.of("$.optionalAny.key1.y"),
+                List.of("$.optionalAny.@value"));
+        List<String> expected = List.of(ANONYMIZED_JSON, PRUNED_JSON, PRUNED_JSON, ANONYMIZED_JSON, PRUNED_JSON);
+        for (int i = 0; i < prunes.size(); i++) {
+            OverlappingPaths.assertNotMerged(overlapping, prunes.get(i));
+            assertUnresolvedField(new Filter(overlapping, prunes.get(i), -1, -1), expected.get(i));
         }
     }
 

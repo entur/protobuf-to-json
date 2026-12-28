@@ -3,7 +3,6 @@ package no.entur.protobuf.json.path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +13,22 @@ import java.util.Map;
  * Ported from json-log-filter (Apache-2.0).
  */
 class ExpressionNodeFactory {
+
+    /**
+     * Default limit for the number of nodes added by merging wildcards into their siblings. Larger trees take more memory,
+     * and are slow when they do not fit in the CPU caches.
+     */
+    static final int MAX_WILDCARD_COPIES = 1024;
+
+    private final int maxWildcardCopies;
+
+    ExpressionNodeFactory() {
+        this(MAX_WILDCARD_COPIES);
+    }
+
+    ExpressionNodeFactory(int maxWildcardCopies) {
+        this.maxWildcardCopies = maxWildcardCopies;
+    }
 
     ExpressionNode toExpressionNode(String[] expressions, FilterType[] types) {
         // if the same path is both pruned and anonymized, prune takes precedence
@@ -27,7 +42,7 @@ class ExpressionNodeFactory {
         for (List<String> path : removeCoveredPaths(typesByPath.keySet())) {
             addPath(root, path, typesByPath.get(path));
         }
-        applyWildcardsToSiblings(root);
+        new WildcardMerger(maxWildcardCopies).merge(root);
         return root;
     }
 
@@ -52,61 +67,6 @@ class ExpressionNodeFactory {
             parent.add(child);
         }
         return child;
-    }
-
-    /**
-     * Let the wildcards also apply to the named nodes next to them, level by level. For example,
-     * <pre>
-     * $.one.two.three.five
-     * $.one.two.*.three1
-     * </pre>
-     * is logically the same as
-     * <pre>
-     * $.one.two.three.five
-     * $.one.two.three.three1
-     * $.one.two.*.three1
-     * </pre>
-     * so the children of a wildcard are added to its siblings. Likewise,
-     * <pre>
-     * $.one.two.three.five
-     * $.one.two.* (anonymize)
-     * </pre>
-     * is logically the same as
-     * <pre>
-     * $.one.two.three (anonymize)
-     * $.one.two.* (anonymize)
-     * </pre>
-     * so a wildcard leaf covers its siblings as a whole.
-     */
-    private static void applyWildcardsToSiblings(ExpressionNode root) {
-        List<ExpressionNode> nodes = Collections.singletonList(root);
-        while (!nodes.isEmpty()) {
-            List<ExpressionNode> nextNodes = new ArrayList<>();
-            for (ExpressionNode node : nodes) {
-                nextNodes.addAll(node.getChildren());
-
-                ExpressionNode star = node.find(PathExpressions.STAR);
-                if (star != null) {
-                    applyWildcard(star, node.getChildren());
-                }
-            }
-            nodes = nextNodes;
-        }
-    }
-
-    private static void applyWildcard(ExpressionNode star, List<ExpressionNode> siblings) {
-        for (ExpressionNode sibling : siblings) {
-            if (sibling == star) {
-                continue;
-            }
-            if (star.hasFilterType()) {
-                sibling.cover(star.getFilterType());
-            } else {
-                for (ExpressionNode starChild : star.getChildren()) {
-                    sibling.append(starChild);
-                }
-            }
-        }
     }
 
     /**
