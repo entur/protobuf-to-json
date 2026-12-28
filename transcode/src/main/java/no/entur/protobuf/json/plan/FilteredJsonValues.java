@@ -382,9 +382,11 @@ public final class FilteredJsonValues {
     public boolean writeBase64(SerializableString name, int nameSize, byte[] bytes, int offset, int length) {
         int base64Length = MaxStringLength.getBase64Length(length);
         // base64 is ASCII, so the string never needs escaping, and there are no surrogates
-        int removed = base64Length - maxStringLength;
-        if (removed > 0 && MaxStringLength.isTruncated(removed, truncateMessageLength)) {
-            return writeTruncatedBase64(name, nameSize, bytes, offset, length, removed);
+        if (base64Length > maxStringLength) {
+            int removed = base64Length - maxStringLength;
+            if (MaxStringLength.isTruncated(removed, truncateMessageLength)) {
+                return writeTruncatedBase64(name, nameSize, bytes, offset, length, removed);
+            }
         }
         if (!context.scalar(nameSize, base64Length + QUOTES_SIZE)) {
             return false;

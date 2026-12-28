@@ -43,6 +43,8 @@ import no.entur.protobuf.json.test.BenchmarkPayloads;
 import no.entur.protobuf.json.test.FilterTestMessages;
 import no.entur.protobuf.json.test.RandomMessages;
 import no.entur.protobuf.json.test.UntruncatedValues;
+import no.entur.protobuf.json.test.delimited.DelimitedMessages.DelimitedMessage;
+import no.entur.protobuf.json.test.delimited.DelimitedMessages.Login;
 import org.junit.jupiter.api.Test;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonGenerator;
@@ -217,6 +219,24 @@ public abstract class AbstractFilteringProtobufJsonWriterTest {
     @Test
     public void proto2() throws Exception {
         compareRandomMessages(TestAllTypesProto2::newBuilder);
+    }
+
+    @Test
+    public void delimited() throws Exception {
+        compareRandomMessages(DelimitedMessage::newBuilder);
+    }
+
+    @Test
+    public void filtersTheContentOfADelimitedAny() throws Exception {
+        Login login = Login.newBuilder().setUser("user").setPassword("secret").build();
+        DelimitedMessage message =
+                DelimitedMessage.newBuilder().setAny(Any.pack(login)).build();
+        String any = "\"any\":{\"@type\":\"type.googleapis.com/delimited.Login\",\"user\":\"user\",\"password\":\"*\"}";
+        Filter filter = Filter.anonymize("$..password");
+
+        assertThat(write(message, filter)).isEqualTo("{" + any + "}");
+        assertThat(write(Any.pack(message), filter))
+                .isEqualTo("{\"@type\":\"type.googleapis.com/delimited.DelimitedMessage\"," + any + "}");
     }
 
     @Test

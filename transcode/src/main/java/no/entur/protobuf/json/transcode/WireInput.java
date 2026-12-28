@@ -1,6 +1,8 @@
 package no.entur.protobuf.json.transcode;
 
 import com.google.protobuf.CodedInputStream;
+import com.google.protobuf.InvalidProtocolBufferException;
+import com.google.protobuf.UnsafeByteOperations;
 import com.google.protobuf.WireFormat;
 import java.io.IOException;
 import no.entur.protobuf.json.plan.JsonValues;
@@ -14,14 +16,23 @@ final class WireInput {
 
     private static final int MAP_KEY_NUMBER = 1;
     private static final int MAP_VALUE_NUMBER = 2;
+    private static final int TAG_TYPE_BITS = 3;
 
     final byte[] bytes;
     private final int offset;
+    private final int end;
+    private final boolean checkUtf8;
     private final CodedInputStream stream;
 
-    WireInput(byte[] bytes, int offset, int length) {
+    /**
+     * @param checkUtf8 whether to check the strings which protobuf checks when it parses a message. This is only needed for
+     *                  bytes which protobuf has not parsed or written, i.e. the content of a google.protobuf.Any.
+     */
+    WireInput(byte[] bytes, int offset, int length, boolean checkUtf8) {
         this.bytes = bytes;
         this.offset = offset;
+        this.end = offset + length;
+        this.checkUtf8 = checkUtf8;
         this.stream = CodedInputStream.newInstance(bytes, offset, length);
     }
 
@@ -48,6 +59,24 @@ final class WireInput {
         return tag == 0 || WireFormat.getTagWireType(tag) == WireFormat.WIRETYPE_END_GROUP;
     }
 
+    /**
+     * Check that the fields of a message ended with the end of its bytes, not with the end tag of a group.
+     */
+    void checkEndOfMessage() throws IOException {
+        stream.checkLastTagWas(0);
+    }
+
+    /**
+     * Check that the fields of a group ended with its own end tag.
+     */
+    void checkEndOfGroup(FieldInfo field) throws IOException {
+        stream.checkLastTagWas(getEndGroupTag(field));
+    }
+
+    private static int getEndGroupTag(FieldInfo field) {
+        return field.number << TAG_TYPE_BITS | WireFormat.WIRETYPE_END_GROUP;
+    }
+
     static boolean isMapKey(int tag, FieldInfo keyField) {
         return WireFormat.getTagFieldNumber(tag) == MAP_KEY_NUMBER && keyField.accepts(WireFormat.getTagWireType(tag));
     }
@@ -66,8 +95,35 @@ final class WireInput {
 
     // ---- lengths and limits ----
 
+    /**
+     * @return the length of the bytes which follow, which are all within the input
+     */
     int readLength() throws IOException {
-        return stream.readRawVarint32();
+        int length = stream.readRawVarint32();
+        if (length < 0 || length > end - position()) {
+            throw new InvalidProtocolBufferException("Invalid length of a field: " + length);
+        }
+        return length;
+    }
+
+    /**
+     * Read the length of a string, and check the string which follows if necessary.
+     */
+    int readStringLength(FieldInfo field) throws IOException {
+        int length = readLength();
+        if (isUtf8Required(field) && !isValidUtf8(length)) {
+            throw new InvalidProtocolBufferException("Invalid UTF-8 in field " + field.descriptor.getFullName());
+        }
+        return length;
+    }
+
+    private boolean isUtf8Required(FieldInfo field) {
+        // the writers replace invalid UTF-8 in the fields which have validateUtf8, as protobuf allows it
+        return checkUtf8 && !field.validateUtf8;
+    }
+
+    private boolean isValidUtf8(int length) {
+        return UnsafeByteOperations.unsafeWrap(bytes, position(), length).isValidUtf8();
     }
 
     int pushLimit(int length) throws IOException {
@@ -101,8 +157,15 @@ final class WireInput {
             case WireFormat.WIRETYPE_VARINT -> JsonValues.varintKey(keyField, readVarint());
             case WireFormat.WIRETYPE_FIXED32 -> JsonValues.fixed32Key(keyField, readFixed32());
             case WireFormat.WIRETYPE_FIXED64 -> JsonValues.fixed64Key(keyField, readFixed64());
-            default -> stream.readString();
+            default -> readStringMapKey(keyField);
         };
+    }
+
+    private String readStringMapKey(FieldInfo keyField) throws IOException {
+        if (isUtf8Required(keyField)) {
+            return stream.readStringRequireUtf8();
+        }
+        return stream.readString();
     }
 
     // ---- skipping ----
@@ -111,7 +174,26 @@ final class WireInput {
      * Skip the value of a field whose tag was read.
      */
     void skipField(int tag) throws IOException {
-        stream.skipField(tag);
+        boolean skipped = stream.skipField(tag);
+        if (!skipped) {
+            throw new InvalidProtocolBufferException("Unexpected end of a group");
+        }
+    }
+
+    /**
+     * Skip the fields of a group whose start tag was read, and its end tag.
+     *
+     * @return the length of the fields
+     */
+    int skipGroup(FieldInfo field) throws IOException {
+        int start = position();
+        int endOfFields = start;
+        for (int tag = readTag(); !isEndOfFields(tag); tag = readTag()) {
+            skipField(tag);
+            endOfFields = position();
+        }
+        checkEndOfGroup(field);
+        return endOfFields - start;
     }
 
     /**

@@ -21,6 +21,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import no.entur.protobuf.json.test.delimited.DelimitedMessages.DelimitedMessage;
 import no.entur.protobuf.json.test.protobufjackson.JsonTestProto;
 
 /**
@@ -36,6 +37,7 @@ public class RandomMessages {
         return JsonFormat.TypeRegistry.newBuilder()
                 .add(TestAllTypesProto3.getDescriptor())
                 .add(JsonTestProto.TestAllTypes.getDescriptor())
+                .add(DelimitedMessage.getDescriptor())
                 .add(List.of(
                         Int32Value.getDescriptor(),
                         StringValue.getDescriptor(),

@@ -158,7 +158,10 @@ public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<Message
             generator.writeName(TYPE_NAME);
             JsonValues.writeString(generator, typeUrl);
         }
-        writeFields(new WireInput(bytes, offset, length), plan, generator);
+        boolean checkUtf8 = typeUrl != null;
+        WireInput input = new WireInput(bytes, offset, length, checkUtf8);
+        writeFields(input, plan, generator);
+        input.checkEndOfMessage();
         generator.writeEndObject();
     }
 
@@ -329,13 +332,9 @@ public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<Message
     private void writeValue(WireInput input, FieldInfo field, JsonGenerator generator) throws IOException {
         switch (field.type) {
             case MESSAGE -> writeMessageValue(input, field.getMessagePlan(), generator);
-            case GROUP -> {
-                generator.writeStartObject();
-                writeFields(input, field.getMessagePlan(), generator);
-                generator.writeEndObject();
-            }
+            case GROUP -> writeGroupValue(input, field, generator);
             case STRING -> {
-                int length = input.readLength();
+                int length = input.readStringLength(field);
                 JsonValues.writeUtf8(generator, field, input.bytes, input.position(), length);
                 input.skipBytes(length);
             }
@@ -360,8 +359,26 @@ public class TranscodingProtobufJsonWriter implements ProtobufJsonWriter<Message
         int limit = input.pushLimit(length);
         generator.writeStartObject();
         writeFields(input, plan, generator);
+        input.checkEndOfMessage();
         generator.writeEndObject();
         input.popLimit(limit);
+    }
+
+    /**
+     * Write a message which is encoded as a group: the fields, then an end tag, without a length.
+     */
+    private void writeGroupValue(WireInput input, FieldInfo field, JsonGenerator generator) throws IOException {
+        MessagePlan plan = field.getMessagePlan();
+        if (plan.wellKnownType != null) {
+            int position = input.position();
+            int length = input.skipGroup(field);
+            writeWellKnown(plan.wellKnownType, input.bytes, position, length, generator);
+            return;
+        }
+        generator.writeStartObject();
+        writeFields(input, plan, generator);
+        input.checkEndOfGroup(field);
+        generator.writeEndObject();
     }
 
     /**

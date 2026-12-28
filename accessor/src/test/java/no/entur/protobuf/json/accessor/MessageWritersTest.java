@@ -27,6 +27,7 @@ import no.entur.protobuf.json.plan.MessagePlan.Plans;
 import no.entur.protobuf.json.plan.WellKnownType;
 import no.entur.protobuf.json.test.ProtobufJacksonTestMessages;
 import no.entur.protobuf.json.test.RandomMessages;
+import no.entur.protobuf.json.test.delimited.DelimitedMessages.DelimitedMessage;
 import no.entur.protobuf.json.test.protobufjackson.GithubApi.SearchResponse;
 import org.junit.jupiter.api.Test;
 
@@ -44,7 +45,8 @@ public class MessageWritersTest {
                 FileDescriptorProto.class,
                 AccessorNames2.class,
                 AccessorNames3.class,
-                AccessorNamesEditions.class));
+                AccessorNamesEditions.class,
+                DelimitedMessage.class));
         for (Message message : ProtobufJacksonTestMessages.create().values()) {
             roots.add(message.getClass());
         }

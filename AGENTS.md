@@ -21,7 +21,8 @@ benchmarks/           JMH benchmarks, Java 25 (benchmark-full, benchmark-lite; n
 module-tests/         Named application modules (module-test-full, module-test-lite; not published) which write messages with
                       the writers on the module path; exec-maven-plugin runs them in the integration-test phase
 docs/                 protobuf-upgrades.md: what to do when a protobuf upgrade fails
-support/protobuf/     Test .proto files: protobuf conformance test messages, curioswitch protobuf-jackson test messages
+support/protobuf/     Test .proto files: protobuf conformance test messages, curioswitch protobuf-jackson test messages,
+                      and messages for special cases, such as delimited encoding
 .github/              GitHub Actions: branch verification, protobuf compatibility (each writer with several protobuf versions), CodeQL, Maven Central releases (entur/gha-maven-central), dependabot
 ```
 

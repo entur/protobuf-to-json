@@ -142,7 +142,12 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
             writing = writeTypeUrl(values, typeUrl, anonymize);
         }
         if (writing) {
-            writing = writeFields(new WireInput(bytes, offset, length), plan, values, anonymize);
+            boolean checkUtf8 = typeUrl != null;
+            WireInput input = new WireInput(bytes, offset, length, checkUtf8);
+            writing = writeFields(input, plan, values, anonymize);
+            if (writing) {
+                input.checkEndOfMessage();
+            }
         }
         values.endObject();
         return writing;
@@ -217,8 +222,11 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
         FilterType type = values.match(field, anonymize);
         int nameSize = values.getNameSize(field);
         if (type == FilterType.PRUNE) {
+            if (!values.writePruned(field.name, nameSize)) {
+                return false;
+            }
             input.skipField(tag);
-            return values.writePruned(field.name, nameSize);
+            return true;
         }
         return writeValue(input, field, values, field.name, nameSize, type == FilterType.ANON);
     }
@@ -477,7 +485,7 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
             return writeMessageValue(input, field.getMessagePlan(), values, name, nameSize, anonymize);
         }
         if (field.type == FieldDescriptor.Type.GROUP) {
-            return writeGroupValue(input, field.getMessagePlan(), values, name, nameSize, anonymize);
+            return writeGroupValue(input, field, values, name, nameSize, anonymize);
         }
         if (anonymize) {
             input.skipScalar(field);
@@ -491,7 +499,7 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
             throws IOException {
         return switch (field.type) {
             case STRING -> {
-                int length = input.readLength();
+                int length = input.readStringLength(field);
                 boolean written =
                         values.writeUtf8(name, nameSize, field.validateUtf8, input.bytes, input.position(), length);
                 input.skipBytes(length);
@@ -509,18 +517,30 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
         };
     }
 
+    /**
+     * Write a message which is encoded as a group: the fields, then an end tag, without a length.
+     */
     private boolean writeGroupValue(
             WireInput input,
-            MessagePlan plan,
+            FieldInfo field,
             FilteredJsonValues values,
             SerializableString name,
             int nameSize,
             boolean anonymize)
             throws IOException {
+        MessagePlan plan = field.getMessagePlan();
+        if (plan.wellKnownType != null) {
+            int position = input.position();
+            int length = input.skipGroup(field);
+            return writeWellKnown(plan.wellKnownType, input.bytes, position, length, values, name, nameSize, anonymize);
+        }
         if (!values.startObject(name, nameSize)) {
             return false;
         }
         boolean writing = writeFields(input, plan, values, anonymize);
+        if (writing) {
+            input.checkEndOfGroup(field);
+        }
         values.endObject();
         return writing;
     }
@@ -545,6 +565,9 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
         }
         int limit = input.pushLimit(length);
         boolean writing = writeFields(input, plan, values, anonymize);
+        if (writing) {
+            input.checkEndOfMessage();
+        }
         input.popLimit(limit);
         values.endObject();
         return writing;

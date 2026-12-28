@@ -1,0 +1,48 @@
+// Messages which are encoded as groups, i.e. with an end tag rather than a length. This includes well-known types.
+edition = "2023";
+
+package delimited;
+
+import "google/protobuf/any.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/wrappers.proto";
+
+option features.message_encoding = DELIMITED;
+option java_package = "no.entur.protobuf.json.test.delimited";
+option java_outer_classname = "DelimitedMessages";
+
+message DelimitedMessage {
+  google.protobuf.Timestamp timestamp = 1;
+  google.protobuf.Duration duration = 2;
+  google.protobuf.FieldMask field_mask = 3;
+  google.protobuf.Struct struct = 4;
+  google.protobuf.Value value = 5;
+  google.protobuf.ListValue list_value = 6;
+  google.protobuf.Any any = 7;
+
+  google.protobuf.BoolValue bool_value = 8;
+  google.protobuf.Int32Value int32_value = 9;
+  google.protobuf.UInt32Value uint32_value = 10;
+  google.protobuf.Int64Value int64_value = 11;
+  google.protobuf.UInt64Value uint64_value = 12;
+  google.protobuf.FloatValue float_value = 13;
+  google.protobuf.DoubleValue double_value = 14;
+  google.protobuf.StringValue string_value = 15;
+  google.protobuf.BytesValue bytes_value = 16;
+
+  repeated google.protobuf.Timestamp timestamps = 17;
+  repeated google.protobuf.Any anys = 18;
+  map<string, google.protobuf.Any> any_by_name = 19;
+
+  Login login = 20;
+  repeated Login logins = 21;
+  DelimitedMessage child = 22;
+}
+
+message Login {
+  string user = 1;
+  string password = 2;
+}

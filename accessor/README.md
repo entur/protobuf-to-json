@@ -53,7 +53,8 @@ verified with reflection:
  * the field name in upper camel case: `foo_bar` gets `getFooBar()`; group fields are named after their type
  * an underscore appended if the name would collide with a method of the base classes: `class` gets `getClass_()`
  * the field number appended if the accessors of two fields would collide, e.g. a repeated field `foo` (with
-   `getFooCount()`) and a field `foo_count`
+   `getFooCount()`) and a field `foo_count`, or, with protoc 4.30 and later, an open enum field `foo` (with `getFooValue()`)
+   and a field `foo_value`
 
 | Field | Present if | Value |
 |---|---|---|
