@@ -71,7 +71,7 @@ class WildcardMerger {
         ExpressionNode merged = node.copy();
         int copies = mergeAllLevels(merged, remainingCopies);
         if (copies > remainingCopies) {
-            node.setOverlapping(true);
+            node.markOverlapping();
         } else {
             remainingCopies -= copies;
             node.setChildren(merged.getChildren());

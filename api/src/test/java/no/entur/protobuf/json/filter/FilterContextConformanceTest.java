@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
+import no.entur.protobuf.json.path.OverlappingPaths;
 import org.junit.jupiter.api.Test;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.ObjectWriteContext;
@@ -23,6 +24,11 @@ public class FilterContextConformanceTest {
     private static final JsonFactory FACTORY = new JsonFactory();
 
     private static final String[] KEYS = {"a", "b", "c", "name", "password", "æøå", "x/y", "@type", "k\"ey"};
+
+    // some of these are matched by OverlappingPaths
+    private static final String[] OVERLAPPING_KEYS = {
+        "a", "b", "c", "section1", "section2", "own1", "own2", "key1", "key2"
+    };
 
     private static final String[] PATHS = {
         "$.a",
@@ -52,7 +58,7 @@ public class FilterContextConformanceTest {
         Random random = new Random(1);
         int compared = 0;
         for (int i = 0; i < 20000; i++) {
-            String json = randomJson(random);
+            String json = randomJson(random, KEYS);
 
             List<String> anonymizes = randomPaths(random, 3);
             List<String> prunes = randomPaths(random, 2);
@@ -73,19 +79,28 @@ public class FilterContextConformanceTest {
      */
     @Test
     public void sameAsReferenceFilterWithManyOverlappingWildcards() {
-        List<String> overlapping = new ArrayList<>();
-        for (int i = 0; i < 40; i++) {
-            overlapping.add("$.section" + i + ".own" + i);
-            overlapping.add("$.*.key" + i);
-        }
         Random random = new Random(2);
+        int filtered = 0;
         for (int i = 0; i < 3000; i++) {
-            String json = randomJson(random);
+            String json = randomJson(random, OVERLAPPING_KEYS);
             List<String> anonymizes = randomPaths(random, 4);
-            anonymizes.addAll(overlapping);
             List<String> prunes = randomPaths(random, 4);
+            // would cover all the other paths
+            anonymizes.remove("$.*");
+            prunes.remove("$.*");
+            String withoutOverlapping = filterPaths(json, anonymizes, prunes);
+            anonymizes.addAll(OverlappingPaths.create());
+            OverlappingPaths.assertNotMerged(anonymizes, prunes);
+            if (!filterPaths(json, anonymizes, prunes).equals(withoutOverlapping)) {
+                filtered++;
+            }
             assertSameAsReferenceFilter(json, anonymizes, prunes, -1, randomMaxSize(random, json));
         }
+        assertWithMessage("filtered by the overlapping paths").that(filtered).isGreaterThan(200);
+    }
+
+    private static String filterPaths(String json, List<String> anonymizes, List<String> prunes) {
+        return new ReferenceFilter(anonymizes, prunes, -1, -1).process(json, ReferenceFilter.CHARS);
     }
 
     private static void assertSameAsReferenceFilter(
@@ -132,43 +147,43 @@ public class FilterContextConformanceTest {
         return new ArrayList<>(paths.subList(0, random.nextInt(max + 1)));
     }
 
-    static String randomJson(Random random) {
+    private static String randomJson(Random random, String[] names) {
         StringWriter output = new StringWriter();
         try (JsonGenerator generator = FACTORY.createGenerator(ObjectWriteContext.empty(), output)) {
             int kind = random.nextInt(10);
             if (kind < 8) {
-                writeObject(random, generator, 0);
+                writeObject(random, generator, names, 0);
             } else if (kind == 8) {
-                writeArray(random, generator, 0);
+                writeArray(random, generator, names, 0);
             } else {
-                writeValue(random, generator, 3);
+                writeValue(random, generator, names, 3);
             }
         }
         return output.toString();
     }
 
-    private static void writeObject(Random random, JsonGenerator generator, int depth) {
+    private static void writeObject(Random random, JsonGenerator generator, String[] names, int depth) {
         generator.writeStartObject();
-        List<String> keys = new ArrayList<>(Arrays.asList(KEYS));
+        List<String> keys = new ArrayList<>(Arrays.asList(names));
         Collections.shuffle(keys, random);
         int count = random.nextInt(5);
         for (int i = 0; i < count; i++) {
             generator.writeName(keys.get(i));
-            writeValue(random, generator, depth + 1);
+            writeValue(random, generator, names, depth + 1);
         }
         generator.writeEndObject();
     }
 
-    private static void writeArray(Random random, JsonGenerator generator, int depth) {
+    private static void writeArray(Random random, JsonGenerator generator, String[] names, int depth) {
         generator.writeStartArray();
         int count = random.nextInt(4);
         for (int i = 0; i < count; i++) {
-            writeValue(random, generator, depth + 1);
+            writeValue(random, generator, names, depth + 1);
         }
         generator.writeEndArray();
     }
 
-    private static void writeValue(Random random, JsonGenerator generator, int depth) {
+    private static void writeValue(Random random, JsonGenerator generator, String[] names, int depth) {
         int kind;
         if (depth >= 3) {
             // only scalars
@@ -177,8 +192,8 @@ public class FilterContextConformanceTest {
             kind = random.nextInt(8);
         }
         switch (kind) {
-            case 0 -> writeObject(random, generator, depth);
-            case 1 -> writeArray(random, generator, depth);
+            case 0 -> writeObject(random, generator, names, depth);
+            case 1 -> writeArray(random, generator, names, depth);
             case 2, 3 -> generator.writeString(RandomStrings.randomString(random, random.nextInt(25)));
             case 4 -> generator.writeNumber(random.nextInt(2000) - 1000);
             case 5 -> generator.writeNumber(random.nextDouble() * 1000);

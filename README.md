@@ -214,7 +214,7 @@ Build a writer with the filters you want:
  * arrays are transparent: 
    * `$.items.price` matches `price` in every element of `items`
  * prune takes precedence over anonymize, and no paths are matched within an anonymized value
- * field names containing a dot or `|` cannot be matched
+ * field names containing a dot cannot be matched, and paths containing `|` are rejected with an exception
 
 ### Max string length
 Max string length applies to text and bytes: string fields, base64-encoded bytes, and other text like `google.protobuf.Struct`

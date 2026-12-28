@@ -7,7 +7,8 @@ import java.util.List;
 /**
  * Matches overlapping wildcard expressions which would take too much memory if all the combinations were created up front,
  * see {@linkplain WildcardMerger}. Keeps all the expression nodes which match so far, and creates the next item when a field
- * name matches, so memory use is limited by the number of expressions and the depth of the document.
+ * name matches, so memory use is limited by the number of expressions and the depth of the document. Matching takes longer
+ * than with merged wildcards, as it goes through all the nodes which match so far.
  * <br><br>
  * Ported from json-log-filter (Apache-2.0).
  */
@@ -52,12 +53,20 @@ class OverlappingStarPathItem extends PathItem {
         return getTypeBelow(nodes, new String[0]);
     }
 
+    /**
+     * Get the strongest filter type of the expressions which go on from the nodes, except those which are covered by a
+     * shorter expression. Follows each expression by itself, as the number of combinations of expressions is not limited,
+     * and only those which could give a stronger type than what is found so far.
+     *
+     * @param nodes    all the nodes which match the same path
+     * @param excluded names of children which are not counted
+     */
     private static FilterType getTypeBelow(List<ExpressionNode> nodes, String[] excluded) {
         FilterType type = null;
         for (ExpressionNode node : nodes) {
             for (ExpressionNode child : node.getChildren()) {
                 if (!contains(excluded, child.getPath())) {
-                    type = FilterType.strongest(type, getStrongestType(child, findMatches(nodes, child.getPath())));
+                    type = getStrongestTypeThrough(child, nodes, type);
                 }
             }
         }
@@ -65,21 +74,27 @@ class OverlappingStarPathItem extends PathItem {
     }
 
     /**
-     * Get the strongest filter type of the expressions through a node, except those which are covered by a shorter
-     * expression. Follows each expression by itself, as the number of combinations of expressions is not limited.
-     *
-     * @param node    node to go on from
-     * @param matches all the nodes which match the same path, including the node itself
+     * @param node    node to go through
+     * @param parents all the nodes which match the path of the parent of the node, including the parent itself
+     * @param type    strongest filter type so far, or null
+     * @return the strongest of the given type and the types of the expressions through the node
      */
-    private static FilterType getStrongestType(ExpressionNode node, List<ExpressionNode> matches) {
-        FilterType type = getFilterType(matches);
-        if (type != null) {
+    private static FilterType getStrongestTypeThrough(
+            ExpressionNode node, List<ExpressionNode> parents, FilterType type) {
+        if (FilterType.strongest(type, node.getStrongestType()) == type) {
             return type;
         }
-        for (ExpressionNode child : node.getChildren()) {
-            type = FilterType.strongest(type, getStrongestType(child, findMatches(matches, child.getPath())));
+        List<ExpressionNode> matches = findMatches(parents, node.getPath());
+        FilterType matchedType = getFilterType(matches);
+        if (matchedType != null) {
+            // covers anything below
+            return FilterType.strongest(type, matchedType);
         }
-        return type;
+        FilterType strongest = type;
+        for (ExpressionNode child : node.getChildren()) {
+            strongest = getStrongestTypeThrough(child, matches, strongest);
+        }
+        return strongest;
     }
 
     /**
@@ -87,10 +102,13 @@ class OverlappingStarPathItem extends PathItem {
      * any other field name which is not in the expressions.
      */
     private static List<ExpressionNode> findMatches(List<ExpressionNode> nodes, String fieldName) {
-        List<ExpressionNode> matches = new ArrayList<>();
+        List<ExpressionNode> matches = Collections.emptyList();
         for (ExpressionNode node : nodes) {
             for (ExpressionNode child : node.getChildren()) {
                 if (child.getPath().equals(fieldName) || child.getPath().equals(PathExpressions.STAR)) {
+                    if (matches.isEmpty()) {
+                        matches = new ArrayList<>();
+                    }
                     matches.add(child);
                 }
             }

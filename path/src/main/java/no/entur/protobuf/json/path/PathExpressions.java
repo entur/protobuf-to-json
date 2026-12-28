@@ -10,7 +10,7 @@ import java.util.Collection;
  *     <li>any-paths match a field name at any depth: {@code $..a}, without wildcards</li>
  * </ul>
  * Arrays are transparent, so {@code $.items.price} matches {@code price} in every object of the {@code items} array.
- * Field names containing dots or {@code |} cannot be matched; {@code /} is matched as is.
+ * Field names containing dots cannot be matched; {@code /} is matched as is.
  * Bracket notation, backslashes, {@code |}, partial wildcards and whitespace around path segments are not supported.
  * <br><br>
  * Ported from json-log-filter (Apache-2.0), without its slash notation.
@@ -78,7 +78,8 @@ public final class PathExpressions {
     /**
      * Reject syntax which is not supported, and so would silently never match: JSONPath bracket notation
      * (arrays are transparent, so use $.items.card rather than $.items[*].card), partial wildcards
-     * like 'a*', backslashes and whitespace around a path segment. Also reject |, like json-log-filter.
+     * like 'a*', backslashes and whitespace around a path segment. Also reject |, which
+     * json-log-filter does not support either.
      *
      * @param expression expression to check
      * @return true if each segment is supported
