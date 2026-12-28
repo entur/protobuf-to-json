@@ -66,7 +66,7 @@
         <!-- shared .proto files, for the modules one level below the root -->
         <support.directory>${project.basedir}/../support</support.directory>
 
-        <protobuf.version>4.37.0</protobuf.version>
+        <protobuf.version>4.37.1</protobuf.version>
         <!-- the compiler, which generates the test messages; can be older than the runtime, but not newer -->
         <protoc.version>${protobuf.version}</protoc.version>
         <jackson3.version>3.3.1</jackson3.version>
