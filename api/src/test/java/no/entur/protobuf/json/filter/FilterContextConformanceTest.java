@@ -68,6 +68,26 @@ public class FilterContextConformanceTest {
         assertWithMessage("compared").that(compared).isGreaterThan(15000);
     }
 
+    /**
+     * With so many overlapping wildcards that they are not merged into one tree, but resolved while filtering.
+     */
+    @Test
+    public void sameAsReferenceFilterWithManyOverlappingWildcards() {
+        List<String> overlapping = new ArrayList<>();
+        for (int i = 0; i < 40; i++) {
+            overlapping.add("$.section" + i + ".own" + i);
+            overlapping.add("$.*.key" + i);
+        }
+        Random random = new Random(2);
+        for (int i = 0; i < 3000; i++) {
+            String json = randomJson(random);
+            List<String> anonymizes = randomPaths(random, 4);
+            anonymizes.addAll(overlapping);
+            List<String> prunes = randomPaths(random, 4);
+            assertSameAsReferenceFilter(json, anonymizes, prunes, -1, randomMaxSize(random, json));
+        }
+    }
+
     private static void assertSameAsReferenceFilter(
             String json, List<String> anonymizes, List<String> prunes, int maxStringLength, int maxSize) {
         String description = json + " anonymize " + anonymizes + " prune " + prunes + " max string length "

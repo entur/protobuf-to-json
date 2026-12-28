@@ -13,6 +13,7 @@ class ExpressionNode {
     private String path;
     private int index;
     private FilterType filterType;
+    private boolean overlapping;
     private List<ExpressionNode> children = new ArrayList<>();
 
     ExpressionNode find(String path) {
@@ -48,6 +49,43 @@ class ExpressionNode {
     }
 
     /**
+     * Count the nodes which {@linkplain #append(ExpressionNode)} would add.
+     *
+     * @param node node to merge
+     * @return number of nodes
+     */
+    int countAppend(ExpressionNode node) {
+        if (filterType != null) {
+            return 0;
+        }
+        ExpressionNode preexisting = find(node.path);
+        if (preexisting == null) {
+            return node.size();
+        }
+        if (node.filterType != null) {
+            return 0;
+        }
+        int count = 0;
+        for (ExpressionNode child : node.children) {
+            count += preexisting.countAppend(child);
+        }
+        return count;
+    }
+
+    /**
+     * Count this node and all the nodes below it.
+     *
+     * @return number of nodes
+     */
+    int size() {
+        int size = 1;
+        for (ExpressionNode child : children) {
+            size += child.size();
+        }
+        return size;
+    }
+
+    /**
      * Filter this node as a whole. Rules below this node are dropped, as they are covered by this node.
      * If this node already has a filter type, the strongest type wins.
      *
@@ -63,6 +101,7 @@ class ExpressionNode {
         copy.path = path;
         copy.index = index;
         copy.filterType = filterType;
+        copy.overlapping = overlapping;
         for (ExpressionNode child : children) {
             copy.children.add(child.copy());
         }
@@ -98,6 +137,20 @@ class ExpressionNode {
 
     boolean hasFilterType() {
         return filterType != null;
+    }
+
+    /**
+     * Whether a field name can match both a wildcard and another child of this node or of the nodes below it, i.e. the
+     * wildcards were not merged into their siblings.
+     *
+     * @return true if so
+     */
+    boolean isOverlapping() {
+        return overlapping;
+    }
+
+    void setOverlapping(boolean overlapping) {
+        this.overlapping = overlapping;
     }
 
     void add(ExpressionNode node) {

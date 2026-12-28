@@ -58,6 +58,14 @@ public class PathExpressionsTest {
     }
 
     @Test
+    public void pipeIsRejected() {
+        assertRejected("$.a|b");
+        assertRejected("$.a.b|c.d");
+        assertRejected("$.*.a|b");
+        assertRejected("$..a|b");
+    }
+
+    @Test
     public void rootIsRejected() {
         assertRejected("$");
         assertRejected("$.");

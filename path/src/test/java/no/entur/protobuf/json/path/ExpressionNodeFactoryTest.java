@@ -102,4 +102,67 @@ public class ExpressionNodeFactoryTest {
         assertThat(print("$.*.password", FilterType.PRUNE, "$.user.password.x", FilterType.ANON))
                 .isEqualTo("*\n password (PRUNE)\nuser\n password (PRUNE)");
     }
+
+    private static ExpressionNode createLimited(int maxWildcardCopies, String... expressions) {
+        FilterType[] types = new FilterType[expressions.length];
+        Arrays.fill(types, FilterType.ANON);
+        return new ExpressionNodeFactory(maxWildcardCopies).toExpressionNode(expressions, types);
+    }
+
+    @Test
+    public void overlappingWildcardsAreNotMergedAboveTheLimit() {
+        // b and c get x and y each, but b already has x
+        String[] expressions = {"$.a.b.x", "$.a.c.z", "$.a.*.x", "$.a.*.y"};
+
+        ExpressionNode overlapping = createLimited(2, expressions).find("a");
+        assertThat(overlapping.isOverlapping()).isTrue();
+        assertThat(overlapping.find("b").getChildren()).hasSize(1);
+        assertThat(overlapping.find("c").getChildren()).hasSize(1);
+
+        ExpressionNode merged = createLimited(3, expressions).find("a");
+        assertThat(merged.isOverlapping()).isFalse();
+        assertThat(merged.find("b").getChildren()).hasSize(2);
+        assertThat(merged.find("c").getChildren()).hasSize(3);
+    }
+
+    @Test
+    public void overlapsAreMergedSeparately() {
+        ExpressionNode root = createLimited(3, "$.a.b.c", "$.a.*.d", "$.r.x.y", "$.r.*.x.y", "$.r.*.*.x.y");
+
+        assertThat(root.find("a").isOverlapping()).isFalse();
+        assertThat(root.find("a").find("b").getChildren()).hasSize(2);
+
+        assertThat(root.find("r").isOverlapping()).isTrue();
+        assertThat(root.find("r").find("x").getChildren()).hasSize(1);
+    }
+
+    @Test
+    public void overlapsShareTheLimit() {
+        // one copy each
+        String[] expressions = {"$.a.b.x", "$.a.*.y", "$.r.b.x", "$.r.*.y"};
+
+        ExpressionNode oneMerged = createLimited(1, expressions);
+        assertThat(oneMerged.find("a").isOverlapping()).isFalse();
+        assertThat(oneMerged.find("r").isOverlapping()).isTrue();
+
+        ExpressionNode bothMerged = createLimited(2, expressions);
+        assertThat(bothMerged.find("a").isOverlapping()).isFalse();
+        assertThat(bothMerged.find("r").isOverlapping()).isFalse();
+    }
+
+    @Test
+    public void nodesWhichAreNotAddedDoNotCount() {
+        // the names below the wildcard are there already, or covered
+        assertThat(createLimited(0, "$.a.x", "$.a.y", "$.*.x", "$.*.y").isOverlapping())
+                .isFalse();
+        assertThat(createLimited(0, "$.a", "$.*.x", "$.*.y").isOverlapping()).isFalse();
+        assertThat(createLimited(0, "$.a.b.x", "$.a.*").find("a").isOverlapping())
+                .isFalse();
+    }
+
+    @Test
+    public void size() {
+        // the root, a, b, x, y and z
+        assertThat(createLimited(0, "$.a.b.x", "$.a.b.y", "$.z").size()).isEqualTo(6);
+    }
 }
