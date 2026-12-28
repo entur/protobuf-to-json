@@ -174,7 +174,7 @@ into account.
 <details>
 <summary>Obfuscation configuration</summary>
 When shrinking on Android, keep the accessors and the field number constants (and preferably the generic signatures,
-otherwise the writer checks the runtime type of each value):
+otherwise the writer checks the runtime type of each value, and cannot tell all accessors with similar names apart):
 
 ```
 -keepattributes Signature

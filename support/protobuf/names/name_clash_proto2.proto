@@ -1,0 +1,28 @@
+// Enum fields of proto2 messages have no accessors for the numbers of the values, so getFooValue() belongs to a field foo_value.
+syntax = "proto2";
+
+package name_clash;
+
+import "names/name_clash_proto3.proto";
+
+option java_package = "no.entur.protobuf.json.test.names";
+option java_outer_classname = "NameClashProto2";
+
+message NameClash2 {
+  enum Color {
+    RED = 0;
+    BLUE = 1;
+  }
+  optional Color color = 1;
+  optional int32 color_value = 2;
+  repeated Color colors = 3;
+  repeated int32 colors_value = 4;
+
+  // the enum is open, but the fields are not
+  optional Kind kind = 5;
+  optional int32 kind_value = 6;
+  repeated Kind kinds = 7;
+  repeated string kinds_value = 8;
+  map<string, Kind> kind_by_name = 9;
+  map<string, int32> kind_by_name_value = 10;
+}

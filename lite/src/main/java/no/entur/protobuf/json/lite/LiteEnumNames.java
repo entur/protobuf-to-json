@@ -13,19 +13,31 @@ final class LiteEnumNames {
 
     private final Map<Integer, SerializableString> names = new HashMap<>();
 
+    private final boolean open;
+
     LiteEnumNames(Class<?> enumType) {
+        boolean unrecognized = false;
         for (Object constant : enumType.getEnumConstants()) {
             int number;
             try {
                 number = ((Internal.EnumLite) constant).getNumber();
             } catch (IllegalArgumentException e) {
-                // UNRECOGNIZED
+                // UNRECOGNIZED, which only open enums have
+                unrecognized = true;
                 continue;
             }
             if (!names.containsKey(number)) {
                 names.put(number, new SerializedString(((Enum<?>) constant).name()));
             }
         }
+        this.open = unrecognized;
+    }
+
+    /**
+     * @return true if the enum is open: its fields can have numbers without a constant, and have accessors for the numbers
+     */
+    boolean isOpen() {
+        return open;
     }
 
     /**

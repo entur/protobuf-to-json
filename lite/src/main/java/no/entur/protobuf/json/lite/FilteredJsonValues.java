@@ -270,9 +270,11 @@ final class FilteredJsonValues {
     boolean writeBase64(Object name, int nameSize, ByteString value) throws IOException {
         int base64Length = MaxStringLength.getBase64Length(value.size());
         // base64 is ASCII, so the string never needs escaping, and there are no surrogates
-        int removed = base64Length - maxStringLength;
-        if (removed > 0 && MaxStringLength.isTruncated(removed, truncateMessageLength)) {
-            return writeTruncatedBase64(name, nameSize, value, removed);
+        if (base64Length > maxStringLength) {
+            int removed = base64Length - maxStringLength;
+            if (MaxStringLength.isTruncated(removed, truncateMessageLength)) {
+                return writeTruncatedBase64(name, nameSize, value, removed);
+            }
         }
         if (!context.scalar(nameSize, base64Length + 2)) {
             return false;
