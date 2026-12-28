@@ -13,6 +13,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import no.entur.protobuf.json.test.names.NameClashProto2.NameClash2;
+import no.entur.protobuf.json.test.names.NameClashProto2.NameClashExtensions2;
+import no.entur.protobuf.json.test.names.NameClashProto3.NameClash3;
 
 /**
  * Writes the test messages as files, for the lite benchmarks and tests, which cannot have the full protobuf runtime on their
@@ -26,6 +29,7 @@ import java.util.Set;
  *     <li>random messages ({@linkplain RandomMessages}): {@code random-messages.tsv}, in the same format</li>
  *     <li>messages for the filter tests: {@code filter-messages.tsv}, in the same format: the small, medium and large benchmark
  *     payloads, the {@linkplain FilterTestMessages} and ten random messages</li>
+ *     <li>messages with fields whose accessors have clashing names: {@code name-clash-messages.tsv}, in the same format</li>
  * </ul>
  * Run by the builds of the lite modules (with exec-maven-plugin, so that the full protobuf runtime stays off their classpath),
  * so that the files are not part of the sources.
@@ -35,6 +39,8 @@ public final class PayloadFiles {
     public static final String PROTOBUF_JACKSON_FILE = "protobuf-jackson.tsv";
     public static final String RANDOM_MESSAGES_FILE = "random-messages.tsv";
     public static final String FILTER_MESSAGES_FILE = "filter-messages.tsv";
+
+    public static final String NAME_CLASH_MESSAGES_FILE = "name-clash-messages.tsv";
 
     public static final int RANDOM_MESSAGES = 100;
 
@@ -62,6 +68,7 @@ public final class PayloadFiles {
         writeLines(directory.resolve(PROTOBUF_JACKSON_FILE), ProtobufJacksonTestMessages.create(), printer);
         writeLines(directory.resolve(RANDOM_MESSAGES_FILE), createRandomMessages(RANDOM_MESSAGES), printer);
         writeLines(directory.resolve(FILTER_MESSAGES_FILE), createFilterMessages(), printer);
+        writeLines(directory.resolve(NAME_CLASH_MESSAGES_FILE), createNameClashMessages(RANDOM_MESSAGES), printer);
     }
 
     private static void writeBenchmarkPayloads(Path directory, JsonFormat.Printer printer) throws IOException {
@@ -76,6 +83,16 @@ public final class PayloadFiles {
         Map<String, Message> messages = new LinkedHashMap<>();
         for (int seed = 0; seed < count; seed++) {
             messages.put("seed-" + seed, new RandomMessages(seed).fill(TestAllTypesProto3.newBuilder()));
+        }
+        return messages;
+    }
+
+    private static Map<String, Message> createNameClashMessages(int count) {
+        Map<String, Message> messages = new LinkedHashMap<>();
+        for (int seed = 0; seed < count; seed++) {
+            messages.put("proto2-" + seed, new RandomMessages(seed).fill(NameClash2.newBuilder()));
+            messages.put("extensions-" + seed, new RandomMessages(seed).fill(NameClashExtensions2.newBuilder()));
+            messages.put("proto3-" + seed, new RandomMessages(seed).fill(NameClash3.newBuilder()));
         }
         return messages;
     }

@@ -1,0 +1,64 @@
+// Fields next to a field which has an accessor with their name, e.g. a repeated field foo, which has getFooCount(), and a field
+// foo_count. For some of them protoc appends the field numbers to the names of the accessors.
+syntax = "proto3";
+
+package name_clash;
+
+option java_package = "no.entur.protobuf.json.test.names";
+option java_outer_classname = "NameClashProto3";
+
+message NameClash3 {
+  // getFooMap() of the map field foo_map is deprecated
+  string foo = 1;
+  map<string, string> foo_map = 2;
+  repeated string label = 3;
+  map<string, string> label_map = 4;
+
+  // getItemOrBuilderList() of the repeated field item
+  repeated Item item = 5;
+  Item item_or_builder = 6;
+
+  // field numbers appended
+  repeated string name = 7;
+  int32 name_count = 8;
+  repeated string displayName = 9;
+  string displayName_list = 10;
+  map<string, string> address = 11;
+  int32 address_count = 12;
+
+  // field numbers appended by protoc 4.30 and later; older versions only support this if one of them is repeated
+  Kind kind = 13;
+  repeated int32 kind_value = 14;
+  repeated Kind status = 15;
+  int32 status_value = 16;
+  map<string, Kind> state = 17;
+  repeated int32 state_value = 18;
+
+  // names which only differ in underscores
+  string phonenumber = 19;
+  repeated string phone_number = 20;
+  map<string, string> userdata = 21;
+  repeated string user_data = 22;
+  string home_page = 23;
+  map<string, string> homepage = 24;
+  Kind level = 25;
+  int32 levelvalue = 26;
+  repeated Kind modes = 27;
+  repeated string modesvaluelist = 28;
+  map<string, Kind> phases = 29;
+  string phasesvaluemap = 30;
+
+  // getUrlMapList() of the repeated field url_map, and getUrlMap() of the map field url
+  repeated string url_map = 31;
+  map<string, string> url = 32;
+}
+
+message Item {
+  int32 id = 1;
+}
+
+enum Kind {
+  KIND_UNSPECIFIED = 0;
+  KIND_A = 1;
+  KIND_B = 2;
+}

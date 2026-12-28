@@ -112,4 +112,25 @@ public class MaxStringLengthTest {
             assertThat(MaxStringLength.getBase64Length(i)).isEqualTo(base64.length());
         }
     }
+
+    @Test
+    public void base64LengthOfMoreThanAnInt() {
+        assertThat(MaxStringLength.getBase64Length(1_610_612_733)).isEqualTo(2_147_483_644L);
+        assertThat(MaxStringLength.getBase64Length(1_610_612_734)).isEqualTo(2_147_483_648L);
+        assertThat(MaxStringLength.getBase64Length(Integer.MAX_VALUE)).isEqualTo(2_863_311_532L);
+
+        long removed = 2_147_483_648L - 8;
+        assertThat(MaxStringLength.isTruncated(removed, MESSAGE.length)).isTrue();
+        assertThat(MaxStringLength.lengthToDigits(removed)).isEqualTo(10);
+
+        char[] chars = new char[8 + MESSAGE.length + 10];
+        int length = MaxStringLength.fill("AAAAAAAA", 8, MESSAGE, removed, chars);
+        assertThat(new String(chars, 0, length)).isEqualTo("AAAAAAAA" + new String(MESSAGE) + "2147483640");
+
+        byte[] bytes = new byte[chars.length];
+        byte[] message = new String(MESSAGE).getBytes(StandardCharsets.UTF_8);
+        length = MaxStringLength.fill("AAAAAAAA".getBytes(StandardCharsets.UTF_8), 0, 8, message, removed, bytes);
+        assertThat(new String(bytes, 0, length, StandardCharsets.UTF_8))
+                .isEqualTo("AAAAAAAA" + new String(MESSAGE) + "2147483640");
+    }
 }

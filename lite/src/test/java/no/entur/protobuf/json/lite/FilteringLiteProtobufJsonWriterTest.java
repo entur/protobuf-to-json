@@ -578,6 +578,33 @@ public class FilteringLiteProtobufJsonWriterTest {
         return new ArrayList<>(paths);
     }
 
+    @Test
+    public void truncatesBytesWhoseBase64IsLongerThanAnInt() throws Exception {
+        // shares its parts, so it needs little memory
+        ByteString bytes = ByteString.copyFrom(new byte[1536]);
+        for (int i = 0; i < 20; i++) {
+            bytes = bytes.concat(bytes);
+        }
+        int maxLength = 1_610_612_733;
+        var writer = LiteTestSupport.newBuilder()
+                .withMaxStringLength(8)
+                .withMaxSize(128)
+                .build();
+
+        assertThat(writer.writeAsString(withBytes(bytes.substring(0, maxLength))))
+                .isEqualTo("{\"optionalBytes\":\"AAAAAAAA... + 2147483636\"}");
+        assertThat(writer.writeAsString(withBytes(bytes.substring(0, maxLength + 1))))
+                .isEqualTo("{\"optionalBytes\":\"AAAAAAAA... + 2147483640\"}");
+
+        var maxSizeWriter = LiteTestSupport.newBuilder().withMaxSize(128).build();
+        assertThat(maxSizeWriter.writeAsString(withBytes(bytes.substring(0, maxLength + 1))))
+                .isEqualTo("{}");
+    }
+
+    private static TestAllTypesProto3 withBytes(ByteString bytes) {
+        return TestAllTypesProto3.newBuilder().setOptionalBytes(bytes).build();
+    }
+
     private static void collect(JsonNode node, List<String> path, Set<String> paths) {
         if (node.isObject()) {
             for (Iterator<Map.Entry<String, JsonNode>> iterator = node.fields(); iterator.hasNext(); ) {
