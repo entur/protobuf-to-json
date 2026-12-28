@@ -33,6 +33,24 @@ message NameClash3 {
   int32 status_value = 16;
   map<string, Kind> state = 17;
   repeated int32 state_value = 18;
+
+  // names which only differ in underscores
+  string phonenumber = 19;
+  repeated string phone_number = 20;
+  map<string, string> userdata = 21;
+  repeated string user_data = 22;
+  string home_page = 23;
+  map<string, string> homepage = 24;
+  Kind level = 25;
+  int32 levelvalue = 26;
+  repeated Kind modes = 27;
+  repeated string modesvaluelist = 28;
+  map<string, Kind> phases = 29;
+  string phasesvaluemap = 30;
+
+  // getUrlMapList() of the repeated field url_map, and getUrlMap() of the map field url
+  repeated string url_map = 31;
+  map<string, string> url = 32;
 }
 
 message Item {

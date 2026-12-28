@@ -40,7 +40,8 @@ enum LiteValueType {
         if (type == String.class) {
             return STRING;
         }
-        if (type == ByteString.class) {
+        if (ByteString.class.isAssignableFrom(type)) {
+            // also the class of a value, which is a subclass
             return BYTES;
         }
         if (type == NullValue.class) {

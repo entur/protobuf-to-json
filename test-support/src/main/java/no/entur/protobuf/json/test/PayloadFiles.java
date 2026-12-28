@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import no.entur.protobuf.json.test.names.NameClashProto2.NameClash2;
+import no.entur.protobuf.json.test.names.NameClashProto2.NameClashExtensions2;
 import no.entur.protobuf.json.test.names.NameClashProto3.NameClash3;
 
 /**
@@ -90,6 +91,7 @@ public final class PayloadFiles {
         Map<String, Message> messages = new LinkedHashMap<>();
         for (int seed = 0; seed < count; seed++) {
             messages.put("proto2-" + seed, new RandomMessages(seed).fill(NameClash2.newBuilder()));
+            messages.put("extensions-" + seed, new RandomMessages(seed).fill(NameClashExtensions2.newBuilder()));
             messages.put("proto3-" + seed, new RandomMessages(seed).fill(NameClash3.newBuilder()));
         }
         return messages;

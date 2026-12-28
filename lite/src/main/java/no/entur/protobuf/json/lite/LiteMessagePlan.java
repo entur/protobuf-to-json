@@ -1,5 +1,6 @@
 package no.entur.protobuf.json.lite;
 
+import com.google.protobuf.GeneratedMessageLite.GeneratedExtension;
 import com.google.protobuf.Internal;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -92,18 +93,8 @@ final class LiteMessagePlan {
         this.type = type;
         this.wellKnownType = LiteWellKnownType.of(type);
 
-        Accessors accessors = new Accessors(type, plans);
-        List<LiteFieldInfo> list = new ArrayList<>();
-        for (Field field : type.getDeclaredFields()) {
-            if (!isFieldNumber(field)) {
-                continue;
-            }
-            int number = getFieldNumber(type, field);
-            LiteFieldInfo info = createField(getFieldName(field), number, accessors, plans);
-            if (info != null) {
-                list.add(info);
-            }
-        }
+        List<FieldName> names = getFieldNames(type);
+        List<LiteFieldInfo> list = createFields(names, new Accessors(type, names, plans), plans);
         Collections.sort(list, new Comparator<LiteFieldInfo>() {
             @Override
             public int compare(LiteFieldInfo first, LiteFieldInfo second) {
@@ -111,6 +102,37 @@ final class LiteMessagePlan {
             }
         });
         this.fields = list.toArray(new LiteFieldInfo[0]);
+    }
+
+    /**
+     * @return the names of the fields of a message class, from its field number constants
+     */
+    private static List<FieldName> getFieldNames(Class<?> type) {
+        List<FieldName> names = new ArrayList<>();
+        Field[] constants = type.getDeclaredFields();
+        for (Field field : constants) {
+            if (isFieldNumber(field)) {
+                FieldName name = FieldName.of(getFieldName(field), (Integer) getConstant(type, field));
+                if (!isExtension(type, constants, name)) {
+                    names.add(name);
+                }
+            }
+        }
+        return names;
+    }
+
+    /**
+     * @return true if the name is that of an extension of another message, which is declared in the message and has a constant
+     * like a field
+     */
+    private static boolean isExtension(Class<?> type, Field[] constants, FieldName name) {
+        for (Field field : constants) {
+            boolean extension = field.getType() == GeneratedExtension.class && Modifier.isPublic(field.getModifiers());
+            if (extension && field.getName().equalsIgnoreCase(name.upperCase)) {
+                return ((GeneratedExtension<?, ?>) getConstant(type, field)).getNumber() == name.number;
+            }
+        }
+        return false;
     }
 
     private static boolean isFieldNumber(Field field) {
@@ -126,9 +148,9 @@ final class LiteMessagePlan {
         return removeSuffix(constant.getName(), FIELD_NUMBER_SUFFIX);
     }
 
-    private static int getFieldNumber(Class<?> type, Field constant) {
+    private static Object getConstant(Class<?> type, Field constant) {
         try {
-            return constant.getInt(null);
+            return constant.get(null);
         } catch (IllegalAccessException e) {
             // e.g. on the module path, if the package is not exported; skipping the field would write {} silently
             throw new IllegalStateException(
@@ -154,15 +176,13 @@ final class LiteMessagePlan {
         /** names of the accessors for the numbers of open enum fields: getXValue(), getXValueList() and getXValueMap() */
         private final Set<String> enumNumberGetters = new HashSet<>();
 
-        /** upper case names of the fields, without underscores */
-        private final Set<String> fieldNames = new HashSet<>();
+        private final List<FieldName> fieldNames;
 
-        Accessors(Class<?> type, Plans plans) {
-            for (Field field : type.getDeclaredFields()) {
-                if (isFieldNumber(field)) {
-                    fieldNames.add(getFieldName(field).replace("_", ""));
-                }
-            }
+        /** names of the accessors of the fields which are found; they are not accessors of another field */
+        private final Set<String> assigned = new HashSet<>();
+
+        Accessors(Class<?> type, List<FieldName> fieldNames, Plans plans) {
+            this.fieldNames = fieldNames;
             for (Method method : type.getDeclaredMethods()) {
                 if (!isAccessor(method)) {
                     continue;
@@ -185,11 +205,11 @@ final class LiteMessagePlan {
             Class<?> returnType = getter.getReturnType();
             String name = getter.getName();
             if (returnType == List.class && name.endsWith("List")) {
-                if (isOpenEnum(getTypeArgument(getter, 0), plans)) {
+                if (isOpenEnum(getElementClass(getter), plans)) {
                     addEnumNumberGetter(removeSuffix(name, "List") + "Value", "List", List.class);
                 }
             } else if (returnType == Map.class && name.endsWith("Map")) {
-                if (isOpenEnum(getTypeArgument(getter, 1), plans)) {
+                if (isOpenEnum(getMapValueClass(getter), plans)) {
                     addEnumNumberGetter(removeSuffix(name, "Map") + "Value", "Map", Map.class);
                 }
             } else if (isOpenEnum(returnType, plans)) {
@@ -222,12 +242,16 @@ final class LiteMessagePlan {
         private static boolean isNumbers(Method getter) {
             Class<?> returnType = getter.getReturnType();
             if (returnType == List.class) {
-                return getTypeArgument(getter, 0) == Integer.class;
+                return isInteger(getElementClass(getter));
             }
             if (returnType == Map.class) {
-                return getTypeArgument(getter, 1) == Integer.class;
+                return isInteger(getMapValueClass(getter));
             }
             return true;
+        }
+
+        private static boolean isInteger(Class<?> type) {
+            return type == Integer.class || type == int.class;
         }
 
         /**
@@ -251,8 +275,30 @@ final class LiteMessagePlan {
             return false;
         }
 
+        /**
+         * @return true if the getter has the name of a field, ignoring case only if the field has no getter with its exact name
+         */
         private boolean hasField(String getter) {
-            return fieldNames.contains(getter.substring("get".length()).toUpperCase(Locale.ROOT));
+            String accessorName = getter.substring("get".length());
+            String upperCaseName = accessorName.toUpperCase(Locale.ROOT);
+            for (FieldName fieldName : fieldNames) {
+                if (fieldName.camelCase.equals(accessorName)) {
+                    return true;
+                }
+                if (fieldName.upperCase.equals(upperCaseName) && !hasExactGetter(fieldName)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private boolean hasExactGetter(FieldName name) {
+            String getter = "get" + name.camelCase;
+            if (byName.containsKey(getter)) {
+                // singular, or the deprecated getter of a map field
+                return true;
+            }
+            return byName.containsKey(getter + "List") && byName.containsKey(getter + "Count");
         }
 
         private static boolean isOpenEnum(Class<?> valueClass, Plans plans) {
@@ -271,16 +317,25 @@ final class LiteMessagePlan {
         }
 
         /**
-         * Find an accessor, by its exact name, or else by its name ignoring case if that is not ambiguous.
+         * Find an accessor of a field.
          *
+         * @param suffix         List, Map or an empty string
          * @param collectionType List or Map, or null for the accessor of a singular field
+         * @param ignoreCase     whether to find the accessor by its name ignoring case, if that is not ambiguous
          * @return accessor, or null
          */
-        private Method find(String name, String upperCaseName, Class<?> collectionType) {
-            Method method = byName.get(name);
+        private Method find(FieldName name, String suffix, Class<?> collectionType, boolean ignoreCase) {
+            if (ignoreCase) {
+                return findIgnoringCase("GET" + name.upperCase + suffix.toUpperCase(Locale.ROOT), collectionType);
+            }
+            Method method = byName.get("get" + name.camelCase + suffix);
             if (method != null && matches(method, collectionType)) {
                 return method;
             }
+            return null;
+        }
+
+        private Method findIgnoringCase(String upperCaseName, Class<?> collectionType) {
             List<Method> methods = byUpperCaseName.get(upperCaseName);
             if (methods == null) {
                 return null;
@@ -298,21 +353,38 @@ final class LiteMessagePlan {
             return found;
         }
 
-        Method findMapGetter(FieldName name) {
-            Method deprecatedGetter = find("get" + name.camelCase, "GET" + name.upperCase, Map.class);
+        Method findMapGetter(FieldName name, boolean ignoreCase) {
+            Method deprecatedGetter = find(name, "", Map.class, ignoreCase);
             if (deprecatedGetter == null) {
                 // getFooMap() is not the getter of a map field foo, but the deprecated getter of a map field foo_map
                 return null;
             }
-            return find("get" + name.camelCase + "Map", "GET" + name.upperCase + "MAP", Map.class);
+            return find(name, "Map", Map.class, ignoreCase);
         }
 
-        Method findListGetter(FieldName name) {
-            return find("get" + name.camelCase + "List", "GET" + name.upperCase + "LIST", List.class);
+        Method findListGetter(FieldName name, boolean ignoreCase) {
+            return find(name, "List", List.class, ignoreCase);
         }
 
-        Method findGetter(FieldName name) {
-            return find("get" + name.camelCase, "GET" + name.upperCase, null);
+        Method findGetter(FieldName name, boolean ignoreCase) {
+            return find(name, "", null, ignoreCase);
+        }
+
+        /**
+         * Set the getter of a field, so that it is not found for another field.
+         *
+         * @param suffix List, Map or an empty string
+         */
+        void assign(Method getter, String suffix) {
+            String name = removeSuffix(getter.getName(), suffix);
+            assigned.add(getter.getName());
+            if (!suffix.isEmpty()) {
+                assigned.add(name + "Count");
+            }
+            if (suffix.equals("Map")) {
+                // the deprecated getter
+                assigned.add(name);
+            }
         }
 
         /**
@@ -334,7 +406,8 @@ final class LiteMessagePlan {
         }
 
         private boolean matches(Method method, Class<?> collectionType) {
-            if (enumNumberGetters.contains(method.getName()) || isMessageOrBuilderList(method)) {
+            String name = method.getName();
+            if (assigned.contains(name) || enumNumberGetters.contains(name) || isMessageOrBuilderList(method)) {
                 return false;
             }
             Class<?> actual = method.getReturnType();
@@ -348,10 +421,15 @@ final class LiteMessagePlan {
         /**
          * @return true for the second list getter of repeated message fields: List&lt;? extends FooOrBuilder&gt; getFooOrBuilderList()
          */
-        private static boolean isMessageOrBuilderList(Method method) {
-            Type type = method.getGenericReturnType();
-            if (method.getReturnType() != List.class || !(type instanceof ParameterizedType)) {
+        private boolean isMessageOrBuilderList(Method method) {
+            String name = method.getName();
+            if (method.getReturnType() != List.class || !name.endsWith("OrBuilderList")) {
                 return false;
+            }
+            Type type = method.getGenericReturnType();
+            if (!(type instanceof ParameterizedType)) {
+                // no generic signature; the getter of a repeated field foo_or_builder comes with getFooOrBuilderCount()
+                return !byName.containsKey(removeSuffix(name, "List") + "Count");
             }
             return ((ParameterizedType) type).getActualTypeArguments()[0] instanceof WildcardType;
         }
@@ -365,34 +443,31 @@ final class LiteMessagePlan {
         /** upper case name with underscores, from the field number constant */
         private final String base;
 
+        private final int number;
         private final String camelCase;
         private final String upperCase;
 
         /** what protoc appends to the name if it would clash, or an empty string */
         private final String suffix;
 
-        private FieldName(String base, String camelCase, String upperCase, String suffix) {
+        private FieldName(String base, int number, String suffix) {
             this.base = base;
-            this.camelCase = camelCase + suffix;
-            this.upperCase = upperCase + suffix;
+            this.number = number;
+            this.camelCase = toJavaCamelCase(base.toLowerCase(Locale.ROOT)) + suffix;
+            this.upperCase = base.replace("_", "") + suffix;
             this.suffix = suffix;
         }
 
-        static FieldName of(String base) {
-            return of(base, "");
-        }
-
-        private static FieldName of(String base, String suffix) {
-            String camelCase = toJavaCamelCase(base.toLowerCase(Locale.ROOT));
-            return new FieldName(base, camelCase, base.replace("_", ""), suffix);
+        static FieldName of(String base, int number) {
+            return new FieldName(base, number, "");
         }
 
         FieldName withUnderscore() {
-            return of(base, "_");
+            return new FieldName(base, number, "_");
         }
 
-        FieldName withNumber(int number) {
-            return of(base, Integer.toString(number));
+        FieldName withNumber() {
+            return new FieldName(base, number, Integer.toString(number));
         }
 
         /**
@@ -403,51 +478,82 @@ final class LiteMessagePlan {
         }
     }
 
-    private static LiteFieldInfo createField(String base, int number, Accessors accessors, Plans plans) {
-        FieldName name = FieldName.of(base);
-        LiteFieldInfo info = createField(name, number, accessors, plans);
-        if (info == null) {
-            // protoc appends an underscore to names which would clash with other methods, e.g. getClass_()
-            info = createField(name.withUnderscore(), number, accessors, plans);
+    /**
+     * Find the accessors of the fields, those which certainly belong to a field first: the names of the constants do not have the
+     * case of the field names, so the accessors of user_data are also found for a field userdata when ignoring case.
+     * <br><br>
+     * Names without accessors are left out.
+     */
+    private static List<LiteFieldInfo> createFields(List<FieldName> names, Accessors accessors, Plans plans) {
+        List<FieldName> withUnderscore = new ArrayList<>();
+        List<FieldName> withNumber = new ArrayList<>();
+        for (FieldName name : names) {
+            withUnderscore.add(name.withUnderscore());
+            withNumber.add(name.withNumber());
         }
-        if (info == null) {
+        Map<Integer, LiteFieldInfo> fields = new HashMap<>();
+        for (boolean ignoreCase : new boolean[] {false, true}) {
+            addFields(names, ignoreCase, accessors, plans, fields);
+            // protoc appends an underscore to names which would clash with other methods, e.g. getClass_()
+            addFields(withUnderscore, ignoreCase, accessors, plans, fields);
             // and the field number if it would clash with the accessors of another field,
             // e.g. a field foo_count with getFooCount() of a repeated field foo
-            info = createField(name.withNumber(number), number, accessors, plans);
+            addFields(withNumber, ignoreCase, accessors, plans, fields);
         }
-        return info;
+        return new ArrayList<>(fields.values());
     }
 
     /**
-     * @return the field, or null if it has no accessors with the name, e.g. as it is an extension
+     * Add the fields which are not found yet, and have accessors with the names.
      */
-    private static LiteFieldInfo createField(FieldName name, int number, Accessors accessors, Plans plans) {
-        Method mapGetter = accessors.findMapGetter(name);
+    private static void addFields(
+            List<FieldName> names,
+            boolean ignoreCase,
+            Accessors accessors,
+            Plans plans,
+            Map<Integer, LiteFieldInfo> fields) {
+        for (FieldName name : names) {
+            if (!fields.containsKey(name.number)) {
+                LiteFieldInfo info = createField(name, ignoreCase, accessors, plans);
+                if (info != null) {
+                    fields.put(name.number, info);
+                }
+            }
+        }
+    }
+
+    /**
+     * @return the field, or null if it has no accessors with the name
+     */
+    private static LiteFieldInfo createField(FieldName name, boolean ignoreCase, Accessors accessors, Plans plans) {
+        Method mapGetter = accessors.findMapGetter(name, ignoreCase);
         if (mapGetter != null) {
-            return createMapField(name, number, mapGetter, accessors, plans);
+            accessors.assign(mapGetter, "Map");
+            return createMapField(name, mapGetter, accessors, plans);
         }
-        Method listGetter = accessors.findListGetter(name);
+        Method listGetter = accessors.findListGetter(name, ignoreCase);
         if (listGetter != null) {
-            return createRepeatedField(name, number, listGetter, accessors, plans);
+            accessors.assign(listGetter, "List");
+            return createRepeatedField(name, listGetter, accessors, plans);
         }
-        Method getter = accessors.findGetter(name);
+        Method getter = accessors.findGetter(name, ignoreCase);
         if (getter != null) {
-            return createSingularField(name, number, getter, accessors, plans);
+            accessors.assign(getter, "");
+            return createSingularField(name, getter, accessors, plans);
         }
         return null;
     }
 
-    private static LiteFieldInfo createMapField(
-            FieldName name, int number, Method getter, Accessors accessors, Plans plans) {
+    private static LiteFieldInfo createMapField(FieldName name, Method getter, Accessors accessors, Plans plans) {
         String accessorName = getAccessorName(getter, "Map");
         LiteValueType keyType = getValueType(getTypeArgument(getter, 0));
-        Class<?> valueClass = getTypeArgument(getter, 1);
+        Class<?> valueClass = getMapValueClass(getter);
         Method valueGetter = accessors.getEnumNumberGetter("get" + accessorName + "ValueMap", Map.class);
 
         LiteValueType valueType = getValueType(valueClass);
         LiteEnumNames enumNames = getEnumNames(valueType, valueClass, plans);
         return new LiteFieldInfo(
-                number,
+                name.number,
                 name.getJsonName(accessorName),
                 Kind.MAP,
                 getter,
@@ -459,16 +565,15 @@ final class LiteMessagePlan {
                 keyType);
     }
 
-    private static LiteFieldInfo createRepeatedField(
-            FieldName name, int number, Method getter, Accessors accessors, Plans plans) {
+    private static LiteFieldInfo createRepeatedField(FieldName name, Method getter, Accessors accessors, Plans plans) {
         String accessorName = getAccessorName(getter, "List");
-        Class<?> valueClass = getTypeArgument(getter, 0);
+        Class<?> valueClass = getElementClass(getter);
         Method valueGetter = accessors.getEnumNumberGetter("get" + accessorName + "ValueList", List.class);
 
         LiteValueType valueType = getValueType(valueClass);
         LiteEnumNames enumNames = getEnumNames(valueType, valueClass, plans);
         return new LiteFieldInfo(
-                number,
+                name.number,
                 name.getJsonName(accessorName),
                 Kind.REPEATED,
                 getter,
@@ -480,8 +585,7 @@ final class LiteMessagePlan {
                 null);
     }
 
-    private static LiteFieldInfo createSingularField(
-            FieldName name, int number, Method getter, Accessors accessors, Plans plans) {
+    private static LiteFieldInfo createSingularField(FieldName name, Method getter, Accessors accessors, Plans plans) {
         String accessorName = getAccessorName(getter, "");
         Method hazzer = accessors.get("has" + accessorName, boolean.class);
         Class<?> valueClass = getter.getReturnType();
@@ -490,7 +594,7 @@ final class LiteMessagePlan {
         LiteValueType valueType = getValueType(valueClass);
         LiteEnumNames enumNames = getEnumNames(valueType, valueClass, plans);
         return new LiteFieldInfo(
-                number,
+                name.number,
                 name.getJsonName(accessorName),
                 Kind.SINGULAR,
                 getter,
@@ -526,6 +630,46 @@ final class LiteMessagePlan {
             return plans.getEnumNames(valueClass);
         }
         return null;
+    }
+
+    /**
+     * @param getter getFooList()
+     * @return class of the elements, or null if it is not known
+     */
+    private static Class<?> getElementClass(Method getter) {
+        Class<?> elementClass = getTypeArgument(getter, 0);
+        if (elementClass == null) {
+            // getFoo(int index)
+            String name = removeSuffix(getter.getName(), "List");
+            return getReturnType(getter.getDeclaringClass(), name, int.class);
+        }
+        return elementClass;
+    }
+
+    /**
+     * @param getter getFooMap()
+     * @return class of the values, or null if it is not known
+     */
+    private static Class<?> getMapValueClass(Method getter) {
+        Class<?> valueClass = getTypeArgument(getter, 1);
+        if (valueClass == null) {
+            // getFooOrThrow(key)
+            String name = removeSuffix(getter.getName(), "Map") + "OrThrow";
+            for (Method method : getter.getDeclaringClass().getDeclaredMethods()) {
+                if (method.getName().equals(name) && method.getParameterTypes().length == 1) {
+                    return method.getReturnType();
+                }
+            }
+        }
+        return valueClass;
+    }
+
+    private static Class<?> getReturnType(Class<?> type, String methodName, Class<?> parameterType) {
+        try {
+            return type.getDeclaredMethod(methodName, parameterType).getReturnType();
+        } catch (NoSuchMethodException e) {
+            return null;
+        }
     }
 
     private static Class<?> getTypeArgument(Method method, int index) {

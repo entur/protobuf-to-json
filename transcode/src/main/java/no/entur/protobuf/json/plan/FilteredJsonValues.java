@@ -278,14 +278,14 @@ public final class FilteredJsonValues {
         return true;
     }
 
-    private void writeTruncated(String value, int keep, int removed) {
+    private void writeTruncated(String value, int keep, long removed) {
         char[] message = filter.getTruncateMessageChars();
         char[] buffer = getCharBuffer(keep + message.length + MAX_REMOVED_DIGITS);
         int bufferLength = MaxStringLength.fill(value, keep, message, removed, buffer);
         generator.writeString(buffer, 0, bufferLength);
     }
 
-    private void writeTruncated(byte[] utf8Bytes, int offset, int keepBytes, int removed) {
+    private void writeTruncated(byte[] utf8Bytes, int offset, int keepBytes, long removed) {
         byte[] message = filter.getTruncateMessageUtf8();
         byte[] buffer = getByteBuffer(keepBytes + message.length + MAX_REMOVED_DIGITS);
         int bufferLength = MaxStringLength.fill(utf8Bytes, offset, keepBytes, message, removed, buffer);
@@ -380,11 +380,14 @@ public final class FilteredJsonValues {
      * Write bytes as base64. A truncated value only encodes the bytes which are kept.
      */
     public boolean writeBase64(SerializableString name, int nameSize, byte[] bytes, int offset, int length) {
-        int base64Length = MaxStringLength.getBase64Length(length);
+        // more than an int for more than 1.6 GB
+        long base64Length = MaxStringLength.getBase64Length(length);
         // base64 is ASCII, so the string never needs escaping, and there are no surrogates
-        int removed = base64Length - maxStringLength;
-        if (removed > 0 && MaxStringLength.isTruncated(removed, truncateMessageLength)) {
-            return writeTruncatedBase64(name, nameSize, bytes, offset, length, removed);
+        if (filter.hasMaxStringLength() && base64Length > maxStringLength) {
+            long removed = base64Length - maxStringLength;
+            if (MaxStringLength.isTruncated(removed, truncateMessageLength)) {
+                return writeTruncatedBase64(name, nameSize, bytes, offset, length, removed);
+            }
         }
         if (!context.scalar(nameSize, base64Length + QUOTES_SIZE)) {
             return false;
@@ -395,7 +398,7 @@ public final class FilteredJsonValues {
     }
 
     private boolean writeTruncatedBase64(
-            SerializableString name, int nameSize, byte[] bytes, int offset, int length, int removed) {
+            SerializableString name, int nameSize, byte[] bytes, int offset, int length, long removed) {
         int keep = maxStringLength;
         int size = keep + QUOTES_SIZE + filter.getTruncateMessageSize(utf8) + MaxStringLength.lengthToDigits(removed);
         if (!context.scalar(nameSize, size)) {

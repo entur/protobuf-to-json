@@ -26,3 +26,17 @@ message NameClash2 {
   map<string, Kind> kind_by_name = 9;
   map<string, int32> kind_by_name_value = 10;
 }
+
+// The extensions which it declares have constants like its fields.
+message NameClashExtensions2 {
+  extend ExtendedMessage {
+    optional string name = 100;
+    optional int32 tags_count = 101;
+  }
+  optional string name100 = 1;
+  repeated string tags = 2;
+}
+
+message ExtendedMessage {
+  extensions 100 to max;
+}

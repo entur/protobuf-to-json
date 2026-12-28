@@ -10,6 +10,7 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.stream.Stream;
 import no.entur.protobuf.json.test.names.NameClashProto2.NameClash2;
+import no.entur.protobuf.json.test.names.NameClashProto2.NameClashExtensions2;
 import no.entur.protobuf.json.test.names.NameClashProto3.NameClash3;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -23,6 +24,7 @@ public class LiteNameClashTest {
 
     private static final Map<String, MessageLite> PROTOTYPES = Map.of(
             "name_clash.NameClash2", NameClash2.getDefaultInstance(),
+            "name_clash.NameClashExtensions2", NameClashExtensions2.getDefaultInstance(),
             "name_clash.NameClash3", NameClash3.getDefaultInstance());
 
     static Stream<Arguments> messages() throws Exception {
@@ -68,10 +70,54 @@ public class LiteNameClashTest {
         output.writeInt32(NameClash3.KIND_VALUE_FIELD_NUMBER, 6);
         output.writeEnum(NameClash3.STATUS_FIELD_NUMBER, 7);
         output.writeInt32(NameClash3.STATUS_VALUE_FIELD_NUMBER, 8);
+        output.writeEnum(NameClash3.LEVEL_FIELD_NUMBER, 9);
+        output.writeInt32(NameClash3.LEVELVALUE_FIELD_NUMBER, 10);
+        output.writeEnum(NameClash3.MODES_FIELD_NUMBER, 11);
+        output.writeString(NameClash3.MODESVALUELIST_FIELD_NUMBER, "a");
+        output.writeByteArray(NameClash3.PHASES_FIELD_NUMBER, new byte[] {10, 1, 'k', 16, 12});
+        output.writeString(NameClash3.PHASESVALUEMAP_FIELD_NUMBER, "b");
         output.flush();
         NameClash3 message = NameClash3.parseFrom(bytes.toByteArray());
 
         assertThat(LiteTestSupport.writer().writeAsString(message))
-                .isEqualTo("{\"kind\":5,\"kindValue\":[6],\"status\":[7],\"statusValue\":8}");
+                .isEqualTo("{\"kind\":5,\"kindValue\":[6],\"status\":[7],\"statusValue\":8,"
+                        + "\"level\":9,\"levelvalue\":10,\"modes\":[11],\"modesvaluelist\":[\"a\"],"
+                        + "\"phases\":{\"k\":12},\"phasesvaluemap\":\"b\"}");
+    }
+
+    @Test
+    public void filtersFieldsWhoseNamesOnlyDifferInUnderscores() {
+        NameClash3 message = NameClash3.newBuilder()
+                .setPhonenumber("p")
+                .addPhoneNumber("hidden")
+                .putUserdata("u", "hidden")
+                .addUserData("d")
+                .setHomePage("h")
+                .putHomepage("password", "hidden")
+                .build();
+
+        String json = LiteTestSupport.newBuilder()
+                .withAnonymizePaths("$.phoneNumber", "$.userdata", "$.homepage")
+                .build()
+                .writeAsString(message);
+
+        assertThat(json)
+                .isEqualTo("{\"phonenumber\":\"p\",\"phoneNumber\":[\"*\"],\"userdata\":{\"u\":\"*\"},"
+                        + "\"userData\":[\"d\"],\"homePage\":\"h\",\"homepage\":{\"password\":\"*\"}}");
+    }
+
+    @Test
+    public void extensionsAreNotWrittenWithTheAccessorsOfFields() {
+        NameClashExtensions2 message = NameClashExtensions2.newBuilder()
+                .setName100("hidden")
+                .addTags("a")
+                .build();
+
+        String json = LiteTestSupport.newBuilder()
+                .withAnonymizePaths("$.name100")
+                .build()
+                .writeAsString(message);
+
+        assertThat(json).isEqualTo("{\"name100\":\"*\",\"tags\":[\"a\"]}");
     }
 }
