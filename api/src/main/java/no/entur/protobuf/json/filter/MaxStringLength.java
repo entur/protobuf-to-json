@@ -6,11 +6,9 @@ package no.entur.protobuf.json.filter;
  * e.g. {@code "abc... + 17"}. Strings are only truncated if that makes them shorter, i.e. if the number of removed characters
  * is larger than the length of the truncate message plus the number of digits.
  */
-
 public final class MaxStringLength {
 
-    private MaxStringLength() {
-    }
+    private MaxStringLength() {}
 
     /**
      * Number of characters to keep.
@@ -20,7 +18,6 @@ public final class MaxStringLength {
      * @param truncateMessageLength length of the (escaped) truncate message
      * @return number of characters to keep, or -1 if the string is not truncated
      */
-
     public static int getTruncatedLength(CharSequence value, int maxStringLength, int truncateMessageLength) {
         int length = value.length();
         if (length <= maxStringLength) {
@@ -48,8 +45,8 @@ public final class MaxStringLength {
      * @param truncateMessageLength length of the (escaped) truncate message
      * @return number of characters to keep, or -1 if the string is not truncated
      */
-
-    public static int getTruncatedLength(char[] chars, int offset, int length, int maxStringLength, int truncateMessageLength) {
+    public static int getTruncatedLength(
+            char[] chars, int offset, int length, int maxStringLength, int truncateMessageLength) {
         if (length <= maxStringLength) {
             return -1;
         }
@@ -76,8 +73,8 @@ public final class MaxStringLength {
      * @return -1 if the string is not truncated, otherwise the number of bytes to keep and the number of removed UTF-16 characters,
      * see {@linkplain #getKeepBytes(long)} and {@linkplain #getRemovedCharacters(long)}
      */
-
-    public static long getTruncatedUtf8(byte[] bytes, int offset, int length, int maxStringLength, int truncateMessageLength) {
+    public static long getTruncatedUtf8(
+            byte[] bytes, int offset, int length, int maxStringLength, int truncateMessageLength) {
         if (length <= maxStringLength) {
             // at least one byte per character
             return -1;
@@ -86,16 +83,16 @@ public final class MaxStringLength {
         int characters = 0;
         int i = offset;
         while (i < end) {
-            int b = bytes[i] & 0xFF;
+            int firstByte = bytes[i] & 0xFF;
             int sequenceLength;
             int sequenceCharacters;
-            if (b < 0xC0) {
+            if (firstByte < 0xC0) {
                 sequenceLength = 1;
                 sequenceCharacters = 1;
-            } else if (b < 0xE0) {
+            } else if (firstByte < 0xE0) {
                 sequenceLength = 2;
                 sequenceCharacters = 1;
-            } else if (b < 0xF0) {
+            } else if (firstByte < 0xF0) {
                 sequenceLength = 3;
                 sequenceCharacters = 1;
             } else {
@@ -136,7 +133,6 @@ public final class MaxStringLength {
      * @param length number of bytes
      * @return number of characters
      */
-
     public static int getUtf16Length(byte[] bytes, int offset, int length) {
         int characters = 0;
         int end = offset + length;
@@ -159,7 +155,6 @@ public final class MaxStringLength {
      * @param length number of bytes
      * @return number of characters
      */
-
     public static int getBase64Length(int length) {
         return ((length + 2) / 3) * 4;
     }
@@ -175,24 +170,39 @@ public final class MaxStringLength {
      * @param number number
      * @return number of digits
      */
-
     public static int lengthToDigits(int number) {
         if (number < 100000) {
-            if (number < 100) {
-                return number < 10 ? 1 : 2;
-            }
-            if (number < 1000) {
-                return 3;
-            }
-            return number < 10000 ? 4 : 5;
+            return lengthToDigitsUpTo5(number);
+        }
+        if (number < 1000000) {
+            return 6;
         }
         if (number < 10000000) {
-            return number < 1000000 ? 6 : 7;
+            return 7;
         }
         if (number < 100000000) {
             return 8;
         }
-        return number < 1000000000 ? 9 : 10;
+        if (number < 1000000000) {
+            return 9;
+        }
+        return 10;
+    }
+
+    private static int lengthToDigitsUpTo5(int number) {
+        if (number < 10) {
+            return 1;
+        }
+        if (number < 100) {
+            return 2;
+        }
+        if (number < 1000) {
+            return 3;
+        }
+        if (number < 10000) {
+            return 4;
+        }
+        return 5;
     }
 
     /**
@@ -205,7 +215,6 @@ public final class MaxStringLength {
      * @param buffer  buffer, at least {@code keep + message.length + 10} long
      * @return number of characters written
      */
-
     public static int fill(CharSequence value, int keep, char[] message, int removed, char[] buffer) {
         if (value instanceof String) {
             // a bulk copy
@@ -230,7 +239,6 @@ public final class MaxStringLength {
      * @param buffer    buffer, at least {@code keepBytes + message.length + 10} long
      * @return number of bytes written
      */
-
     public static int fill(byte[] bytes, int offset, int keepBytes, byte[] message, int removed, byte[] buffer) {
         System.arraycopy(bytes, offset, buffer, 0, keepBytes);
         System.arraycopy(message, 0, buffer, keepBytes, message.length);

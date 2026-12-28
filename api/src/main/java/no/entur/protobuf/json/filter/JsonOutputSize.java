@@ -9,15 +9,13 @@ package no.entur.protobuf.json.filter;
  * <br><br>
  * Ported from json-log-filter (Apache-2.0).
  */
-
 public final class JsonOutputSize {
 
     public static final int TRUE = 4;
     public static final int FALSE = 5;
     public static final int NULL = 4;
 
-    private JsonOutputSize() {
-    }
+    private JsonOutputSize() {}
 
     /**
      * Size of a field name and the colon.
@@ -26,7 +24,6 @@ public final class JsonOutputSize {
      * @param utf8 true if writing UTF-8 bytes, false if characters
      * @return size
      */
-
     public static int getNameSize(CharSequence name, boolean utf8) {
         return getQuotedSize(name, utf8) + 1;
     }
@@ -42,7 +39,6 @@ public final class JsonOutputSize {
      * @param utf8  true if writing UTF-8 bytes, false if characters
      * @return size
      */
-
     public static int getQuotedSize(CharSequence value, boolean utf8) {
         return getQuotedSize(value, 0, value.length(), utf8, false);
     }
@@ -65,14 +61,17 @@ public final class JsonOutputSize {
      * @param escapeSurrogates true if surrogates are escaped in UTF-8 output
      * @return size
      */
-
     public static int getQuotedSize(CharSequence value, int start, int end, boolean utf8, boolean escapeSurrogates) {
         int size = end - start + 2;
         if (value instanceof String) {
             String string = (String) value;
             for (int i = start; i < end; i++) {
                 char c = string.charAt(i);
-                size += c < 0x80 ? ASCII_EXTRA_SIZES[c] : getExtraSize(c, utf8, escapeSurrogates);
+                if (c < 0x80) {
+                    size += ASCII_EXTRA_SIZES[c];
+                } else {
+                    size += getExtraSize(c, utf8, escapeSurrogates);
+                }
             }
         } else {
             for (int i = start; i < end; i++) {
@@ -91,7 +90,11 @@ public final class JsonOutputSize {
         int end = offset + length;
         for (int i = offset; i < end; i++) {
             char c = chars[i];
-            size += c < 0x80 ? ASCII_EXTRA_SIZES[c] : getExtraSize(c, utf8, escapeSurrogates);
+            if (c < 0x80) {
+                size += ASCII_EXTRA_SIZES[c];
+            } else {
+                size += getExtraSize(c, utf8, escapeSurrogates);
+            }
         }
         return size;
     }
@@ -105,9 +108,13 @@ public final class JsonOutputSize {
      * @param utf8   true if writing UTF-8 bytes, false if characters
      * @return size
      */
-
     public static int getQuotedUtf8Size(byte[] bytes, int offset, int length, boolean utf8) {
-        int size = (utf8 ? length : MaxStringLength.getUtf16Length(bytes, offset, length)) + 2;
+        int size = 2; // the quotes
+        if (utf8) {
+            size += length;
+        } else {
+            size += MaxStringLength.getUtf16Length(bytes, offset, length);
+        }
         int end = offset + length;
         for (int i = offset; i < end; i++) {
             byte b = bytes[i];
@@ -127,7 +134,6 @@ public final class JsonOutputSize {
      * @param utf8 true if writing UTF-8 bytes, false if characters
      * @return size
      */
-
     public static int getRawSize(CharSequence raw, boolean utf8) {
         int length = raw.length();
         int size = length;
@@ -209,6 +215,9 @@ public final class JsonOutputSize {
             return 0;
         }
         // 2 bytes up to 0x7FF, 3 bytes otherwise, and 4 bytes for a surrogate pair (2 chars)
-        return c < 0x800 || Character.isSurrogate(c) ? 1 : 2;
+        if (c < 0x800 || Character.isSurrogate(c)) {
+            return 1;
+        }
+        return 2;
     }
 }

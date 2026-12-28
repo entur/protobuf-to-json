@@ -7,7 +7,6 @@ import com.fasterxml.jackson.core.util.JsonGeneratorDelegate;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.InvalidProtocolBufferException;
 import com.google.protobuf.MessageLite;
-
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -17,14 +16,11 @@ import java.util.List;
  * Value formatting for the <a href="https://protobuf.dev/programming-guides/json/">ProtoJSON format</a>, like JsonFormat.
  * Timestamps and durations are formatted with {@linkplain no.entur.protobuf.json.filter.JsonTimes}.
  */
-
 final class LiteJsonValues {
-
 
     private static final JsonGenerator.Feature COMBINE_SURROGATES = combineSurrogatesFeature();
 
-    private LiteJsonValues() {
-    }
+    private LiteJsonValues() {}
 
     private static JsonGenerator.Feature combineSurrogatesFeature() {
         try {
@@ -41,7 +37,6 @@ final class LiteJsonValues {
      * @param generator generator
      * @return true if UTF-8 bytes are written
      */
-
     static boolean isUtf8(JsonGenerator generator) {
         while (generator instanceof JsonGeneratorDelegate) {
             generator = ((JsonGeneratorDelegate) generator).getDelegate();
@@ -55,7 +50,6 @@ final class LiteJsonValues {
      * @param generator generator
      * @return true if surrogates are escaped
      */
-
     @SuppressWarnings("deprecation")
     static boolean isEscapeSurrogates(JsonGenerator generator) {
         return COMBINE_SURROGATES == null || !generator.isEnabled(COMBINE_SURROGATES);
@@ -67,14 +61,20 @@ final class LiteJsonValues {
         if (Float.isNaN(value)) {
             return "NaN";
         }
-        return value > 0 ? "Infinity" : "-Infinity";
+        if (value > 0) {
+            return "Infinity";
+        }
+        return "-Infinity";
     }
 
     static String toString(double value) {
         if (Double.isNaN(value)) {
             return "NaN";
         }
-        return value > 0 ? "Infinity" : "-Infinity";
+        if (value > 0) {
+            return "Infinity";
+        }
+        return "-Infinity";
     }
 
     static boolean isFinite(float value) {
@@ -93,7 +93,6 @@ final class LiteJsonValues {
      * @param key map key
      * @return JSON object key
      */
-
     static String toKey(Object key) {
         if (key instanceof String) {
             return (String) key;
@@ -104,7 +103,8 @@ final class LiteJsonValues {
 
     // ---- bytes ----
 
-    // Jackson's MIME_NO_LINEFEEDS variant is standard base64 with padding, like java.util.Base64, which is not available
+    // Jackson's MIME_NO_LINEFEEDS variant is standard base64 with padding, like java.util.Base64, which is not
+    // available
     // before Android 8
 
     static String encodeBase64(ByteString value) {
@@ -125,7 +125,6 @@ final class LiteJsonValues {
      * @param paths paths
      * @return JSON string value
      */
-
     static String formatFieldMask(List<String> paths) {
         StringBuilder builder = new StringBuilder();
         for (String path : paths) {
@@ -135,32 +134,56 @@ final class LiteJsonValues {
             if (builder.length() > 0) {
                 builder.append(',');
             }
-            boolean firstWord = true;
-            boolean wordStart = true;
-            for (int i = 0; i < path.length(); i++) {
-                char c = path.charAt(i);
-                if (c == '_') {
-                    firstWord = false;
-                    wordStart = true;
-                    continue;
-                }
-                if (wordStart && !firstWord) {
-                    builder.append(toUpperCase(c));
-                } else {
-                    builder.append(toLowerCase(c));
-                }
-                wordStart = false;
-            }
+            appendLowerCamelCase(path, builder);
         }
         return builder.toString();
     }
 
-    private static char toUpperCase(char c) {
-        return c >= 'a' && c <= 'z' ? (char) (c - ('a' - 'A')) : c;
+    private static void appendLowerCamelCase(String path, StringBuilder builder) {
+        boolean firstWord = true;
+        boolean wordStart = true;
+        for (int i = 0; i < path.length(); i++) {
+            char c = path.charAt(i);
+            if (c == '_') {
+                firstWord = false;
+                wordStart = true;
+                continue;
+            }
+            if (wordStart && !firstWord) {
+                builder.append(toUpperCase(c));
+            } else {
+                builder.append(toLowerCase(c));
+            }
+            wordStart = false;
+        }
     }
 
-    private static char toLowerCase(char c) {
-        return c >= 'A' && c <= 'Z' ? (char) (c + ('a' - 'A')) : c;
+    // ---- ASCII characters ----
+
+    static boolean isLowerCase(char c) {
+        return c >= 'a' && c <= 'z';
+    }
+
+    static boolean isUpperCase(char c) {
+        return c >= 'A' && c <= 'Z';
+    }
+
+    static boolean isDigit(char c) {
+        return c >= '0' && c <= '9';
+    }
+
+    static char toUpperCase(char c) {
+        if (isLowerCase(c)) {
+            return (char) (c - ('a' - 'A'));
+        }
+        return c;
+    }
+
+    static char toLowerCase(char c) {
+        if (isUpperCase(c)) {
+            return (char) (c + ('a' - 'A'));
+        }
+        return c;
     }
 
     // ---- any ----
@@ -172,7 +195,6 @@ final class LiteJsonValues {
      * @return type name, e.g. google.protobuf.Duration
      * @throws InvalidProtocolBufferException if the type url has no slash, other than trailing slashes
      */
-
     static String getTypeName(String typeUrl) throws InvalidProtocolBufferException {
         // JsonFormat splits on slashes, which drops trailing empty parts
         int end = typeUrl.length();

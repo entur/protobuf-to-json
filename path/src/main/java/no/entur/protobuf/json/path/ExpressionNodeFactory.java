@@ -3,6 +3,7 @@ package no.entur.protobuf.json.path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,129 +13,136 @@ import java.util.Map;
  * <br><br>
  * Ported from json-log-filter (Apache-2.0).
  */
-
 class ExpressionNodeFactory {
 
     ExpressionNode toExpressionNode(String[] expressions, FilterType[] types) {
         // if the same path is both pruned and anonymized, prune takes precedence
-        Map<List<String>, FilterType> map = new LinkedHashMap<>();
+        Map<List<String>, FilterType> typesByPath = new LinkedHashMap<>();
         for (int i = 0; i < expressions.length; i++) {
             List<String> path = Arrays.asList(parse(expressions[i]));
-            map.merge(path, types[i], FilterType::strongest);
+            typesByPath.merge(path, types[i], FilterType::strongest);
         }
-        List<List<String>> filteredPaths = filter(map.keySet());
 
         ExpressionNode root = new ExpressionNode();
-
-        add:
-        for (List<String> paths : filteredPaths) {
-            ExpressionNode current = root;
-            for (int k = 0; k < paths.size(); k++) {
-                if (current.hasFilterType()) {
-                    // an ancestor is filtered as a whole, which covers this path
-                    continue add;
-                }
-                String path = paths.get(k);
-
-                ExpressionNode next = current.find(path);
-                if (next == null) {
-                    next = new ExpressionNode();
-                    next.setIndex(k);
-                    next.setPath(path);
-
-                    current.add(next);
-                }
-
-                current = next;
-            }
-            current.setFilterType(map.get(paths));
+        for (List<String> path : removeCoveredPaths(typesByPath.keySet())) {
+            addPath(root, path, typesByPath.get(path));
         }
+        applyWildcardsToSiblings(root);
+        return root;
+    }
 
-        // $.one.two.three.five
-        // $.one.two.*.three1
-        //
-        // is logically the same as
-        //
-        // $.one.two.three.five
-        // $.one.two.three.three1
-        // $.one.two.*.three1
-        //
-        // so add star children to non-star children.
-        //
-        // likewise
-        //
-        // $.one.two.three.five
-        // $.one.two.* (anonymize)
-        //
-        // is logically the same as
-        //
-        // $.one.two.three (anonymize)
-        // $.one.two.* (anonymize)
-        //
-        // so a star leaf covers its non-star siblings as a whole.
+    private static void addPath(ExpressionNode root, List<String> path, FilterType type) {
+        ExpressionNode current = root;
+        for (int level = 0; level < path.size(); level++) {
+            if (current.hasFilterType()) {
+                // an ancestor is filtered as a whole, which covers this path
+                return;
+            }
+            current = findOrAddChild(current, path.get(level), level);
+        }
+        current.setFilterType(type);
+    }
 
-        List<ExpressionNode> nodes = new ArrayList<>();
-        nodes.add(root);
+    private static ExpressionNode findOrAddChild(ExpressionNode parent, String name, int level) {
+        ExpressionNode child = parent.find(name);
+        if (child == null) {
+            child = new ExpressionNode();
+            child.setIndex(level);
+            child.setPath(name);
+            parent.add(child);
+        }
+        return child;
+    }
+
+    /**
+     * Let the wildcards also apply to the named nodes next to them, level by level. For example,
+     * <pre>
+     * $.one.two.three.five
+     * $.one.two.*.three1
+     * </pre>
+     * is logically the same as
+     * <pre>
+     * $.one.two.three.five
+     * $.one.two.three.three1
+     * $.one.two.*.three1
+     * </pre>
+     * so the children of a wildcard are added to its siblings. Likewise,
+     * <pre>
+     * $.one.two.three.five
+     * $.one.two.* (anonymize)
+     * </pre>
+     * is logically the same as
+     * <pre>
+     * $.one.two.three (anonymize)
+     * $.one.two.* (anonymize)
+     * </pre>
+     * so a wildcard leaf covers its siblings as a whole.
+     */
+    private static void applyWildcardsToSiblings(ExpressionNode root) {
+        List<ExpressionNode> nodes = Collections.singletonList(root);
         while (!nodes.isEmpty()) {
             List<ExpressionNode> nextNodes = new ArrayList<>();
-            for (int i = 0; i < nodes.size(); i++) {
-                ExpressionNode current = nodes.get(i);
+            for (ExpressionNode node : nodes) {
+                nextNodes.addAll(node.getChildren());
 
-                List<ExpressionNode> currentChildren = current.getChildren();
-                nextNodes.addAll(currentChildren);
-
-                ExpressionNode starNode = null;
-                for (int j = 0; j < currentChildren.size(); j++) {
-                    ExpressionNode childNode = currentChildren.get(j);
-                    if (childNode.getPath().equals(PathExpressions.STAR)) {
-                        starNode = childNode;
-
-                        break;
-                    }
-                }
-
-                if (starNode != null) {
-                    for (int j = 0; j < currentChildren.size(); j++) {
-                        ExpressionNode targetNode = currentChildren.get(j);
-                        if (starNode != targetNode) {
-                            if (starNode.hasFilterType()) {
-                                targetNode.cover(starNode.getFilterType());
-                            } else {
-                                List<ExpressionNode> starNodeChildren = starNode.getChildren();
-                                for (int l = 0; l < starNodeChildren.size(); l++) {
-                                    targetNode.append(starNodeChildren.get(l));
-                                }
-                            }
-                        }
-                    }
+                ExpressionNode star = node.find(PathExpressions.STAR);
+                if (star != null) {
+                    applyWildcard(star, node.getChildren());
                 }
             }
             nodes = nextNodes;
         }
-        return root;
     }
 
-    private List<List<String>> filter(Collection<List<String>> paths) {
-        List<List<String>> sorted = new ArrayList<>(paths);
-        sorted.sort((a, b) -> Integer.compare(a.size(), b.size()));
-
-        List<List<String>> filteredPaths = new ArrayList<>(sorted.size());
-
-        // filter, comparing parsed paths
-        // $.one.two.three
-        // $.one.two.three.four <--- removed
-        // $.one.two.threes.fours <--- kept
-
-        add:
-        for (List<String> path : sorted) {
-            for (List<String> filteredPath : filteredPaths) {
-                if (filteredPath.size() < path.size() && path.subList(0, filteredPath.size()).equals(filteredPath)) {
-                    continue add;
+    private static void applyWildcard(ExpressionNode star, List<ExpressionNode> siblings) {
+        for (ExpressionNode sibling : siblings) {
+            if (sibling == star) {
+                continue;
+            }
+            if (star.hasFilterType()) {
+                sibling.cover(star.getFilterType());
+            } else {
+                for (ExpressionNode starChild : star.getChildren()) {
+                    sibling.append(starChild);
                 }
             }
-            filteredPaths.add(path);
         }
-        return filteredPaths;
+    }
+
+    /**
+     * Remove the paths which extend another path, as that path already covers them. For example,
+     * <pre>
+     * $.one.two.three
+     * $.one.two.three.four   (removed)
+     * $.one.two.threes.fours (kept)
+     * </pre>
+     *
+     * @return the remaining paths, shortest first
+     */
+    private static List<List<String>> removeCoveredPaths(Collection<List<String>> paths) {
+        List<List<String>> shortestFirst = new ArrayList<>(paths);
+        shortestFirst.sort((a, b) -> Integer.compare(a.size(), b.size()));
+
+        List<List<String>> remaining = new ArrayList<>(shortestFirst.size());
+        for (List<String> path : shortestFirst) {
+            if (!isCovered(path, remaining)) {
+                remaining.add(path);
+            }
+        }
+        return remaining;
+    }
+
+    private static boolean isCovered(List<String> path, List<List<String>> shorterPaths) {
+        for (List<String> shorterPath : shorterPaths) {
+            if (isExtensionOf(path, shorterPath)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isExtensionOf(List<String> path, List<String> prefix) {
+        return prefix.size() < path.size() && path.subList(0, prefix.size()).equals(prefix);
     }
 
     static String[] parse(String expression) {

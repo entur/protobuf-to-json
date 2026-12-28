@@ -1,10 +1,14 @@
 package no.entur.protobuf.json.accessor;
 
+import static com.google.common.truth.Truth.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
 import com.google.protobuf.Any;
 import com.google.protobuf.DynamicMessage;
 import com.google.protobuf.MessageOrBuilder;
 import com.google.protobuf_test_messages.proto2.TestMessagesProto2.TestAllTypesProto2;
 import com.google.protobuf_test_messages.proto3.TestMessagesProto3.TestAllTypesProto3;
+import java.util.List;
 import no.entur.protobuf.json.ProtobufJsonWriter;
 import no.entur.protobuf.json.TestSupport;
 import no.entur.protobuf.json.test.RandomMessages;
@@ -12,17 +16,15 @@ import no.entur.protobuf.json.test.protobufjackson.GithubApi.SearchResponse;
 import org.junit.jupiter.api.Test;
 import tools.jackson.core.JsonGenerator;
 
-import java.util.List;
-
-import static com.google.common.truth.Truth.assertThat;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-
 public class AccessorProtobufJsonWriterBuilderTest {
 
     @Test
     public void warmup() throws Exception {
         TestAllTypesProto3 message = new RandomMessages(1).fill(TestAllTypesProto3.newBuilder());
-        String expected = AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(TestSupport.TYPE_REGISTRY).build().writeAsString(message);
+        String expected = AccessorProtobufJsonWriter.newBuilder()
+                .withTypeRegistry(TestSupport.TYPE_REGISTRY)
+                .build()
+                .writeAsString(message);
 
         ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer = AccessorProtobufJsonWriter.newBuilder()
                 .withTypeRegistry(TestSupport.TYPE_REGISTRY)
@@ -45,19 +47,29 @@ public class AccessorProtobufJsonWriterBuilderTest {
     @Test
     public void warmupWritesTheMessages() {
         // the type of the google.protobuf.Any value is not in the (default, empty) type registry
-        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder().setOptionalAny(Any.pack(TestAllTypesProto3.getDefaultInstance())).build();
+        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder()
+                .setOptionalAny(Any.pack(TestAllTypesProto3.getDefaultInstance()))
+                .build();
 
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> AccessorProtobufJsonWriter.newBuilder().withWarmup(message).withWarmupIterations(1).build());
+        AccessorProtobufJsonWriter.Builder builder =
+                AccessorProtobufJsonWriter.newBuilder().withWarmup(message).withWarmupIterations(1);
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, builder::build);
         assertThat(e).hasMessageThat().contains("warmup");
 
         // not written
-        AccessorProtobufJsonWriter.newBuilder().withWarmup(message).withWarmupIterations(0).build();
+        AccessorProtobufJsonWriter.newBuilder()
+                .withWarmup(message)
+                .withWarmupIterations(0)
+                .build();
     }
 
     @Test
     public void warmupTypes() throws Exception {
         TestAllTypesProto3 message = new RandomMessages(1).fill(TestAllTypesProto3.newBuilder());
-        String expected = AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(TestSupport.TYPE_REGISTRY).build().writeAsString(message);
+        String expected = AccessorProtobufJsonWriter.newBuilder()
+                .withTypeRegistry(TestSupport.TYPE_REGISTRY)
+                .build()
+                .writeAsString(message);
 
         ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer = AccessorProtobufJsonWriter.newBuilder()
                 .withTypeRegistry(TestSupport.TYPE_REGISTRY)
@@ -67,12 +79,16 @@ public class AccessorProtobufJsonWriterBuilderTest {
                 .build();
         assertThat(writer.writeAsString(message)).isEqualTo(expected);
 
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> AccessorProtobufJsonWriter.newBuilder().withWarmupTypes(DynamicMessage.class).build());
+        AccessorProtobufJsonWriter.Builder builder =
+                AccessorProtobufJsonWriter.newBuilder().withWarmupTypes(DynamicMessage.class);
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, builder::build);
         assertThat(e).hasMessageThat().contains(DynamicMessage.class.getName());
     }
 
     @Test
     public void warmupIterations() {
-        assertThrows(IllegalArgumentException.class, () -> AccessorProtobufJsonWriter.newBuilder().withWarmupIterations(-1));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> AccessorProtobufJsonWriter.newBuilder().withWarmupIterations(-1));
     }
 }

@@ -1,14 +1,13 @@
 package no.entur.protobuf.json.lite;
 
+import static com.google.common.truth.Truth.assertThat;
+
 import com.google.protobuf_test_messages.proto2.TestMessagesProto2.TestAllTypesProto2;
 import com.google.protobuf_test_messages.proto3.TestMessagesProto3.TestAllTypesProto3;
-import no.entur.protobuf.json.test.protobufjackson.JsonTestProto;
-import org.junit.jupiter.api.Test;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
-
-import static com.google.common.truth.Truth.assertThat;
+import no.entur.protobuf.json.test.protobufjackson.JsonTestProto;
+import org.junit.jupiter.api.Test;
 
 public class LiteMessagePlanTest {
 
@@ -30,7 +29,7 @@ public class LiteMessagePlanTest {
         }
         assertThat(fields[0].jsonName).isEqualTo("optionalInt32");
         // all fields of the message, no extensions or nested types
-        assertThat(fields.length).isEqualTo(TestAllTypesProto3.class.getDeclaredFields().length > 0 ? countFieldNumberConstants(TestAllTypesProto3.class) : 0);
+        assertThat(fields).hasLength(countFieldNumberConstants(TestAllTypesProto3.class));
     }
 
     private static int countFieldNumberConstants(Class<?> type) {
@@ -45,7 +44,8 @@ public class LiteMessagePlanTest {
 
     @Test
     public void namesWhichClashWithMethods() {
-        // protoc appends an underscore to the accessors of a field named class: getClass_(). From the tests of curioswitch protobuf-jackson
+        // protoc appends an underscore to the accessors of a field named class: getClass_()
+        // from the tests of curioswitch protobuf-jackson
         Map<Integer, LiteFieldInfo> fields = fields(JsonTestProto.TestRegression.class);
 
         assertThat(fields.get(1).jsonName).isEqualTo("feedIds");
@@ -83,7 +83,8 @@ public class LiteMessagePlanTest {
         expected.put(415, "fieldName15");
         expected.put(416, "fieldName16");
         expected.put(417, "fieldName17");
-        // known differences: a leading upper case letter cannot be told apart from the capitalization of the accessor names
+        // known differences: a leading upper case letter cannot be told apart from the capitalization of the accessor
+        // names
         expected.put(408, "fieldName8"); // JsonFormat: FieldName8
         expected.put(410, "fieldName10"); // JsonFormat: FieldName10
         expected.put(418, "fieldName18"); // JsonFormat: FieldName18
@@ -98,7 +99,7 @@ public class LiteMessagePlanTest {
         Map<Integer, LiteFieldInfo> fields = fields(TestAllTypesProto3.class);
 
         LiteFieldInfo optionalInt32 = fields.get(1);
-        assertThat(optionalInt32.kind).isEqualTo(LiteFieldInfo.SINGULAR);
+        assertThat(optionalInt32.kind).isEqualTo(LiteFieldInfo.Kind.SINGULAR);
         assertThat(optionalInt32.hazzer).isNull();
         assertThat(optionalInt32.valueType).isEqualTo(LiteValueType.INT);
 
@@ -111,12 +112,12 @@ public class LiteMessagePlanTest {
         assertThat(nestedEnum.valueGetter.getName()).isEqualTo("getOptionalNestedEnumValue");
 
         LiteFieldInfo repeatedNestedEnum = fields.get(51);
-        assertThat(repeatedNestedEnum.kind).isEqualTo(LiteFieldInfo.REPEATED);
+        assertThat(repeatedNestedEnum.kind).isEqualTo(LiteFieldInfo.Kind.REPEATED);
         assertThat(repeatedNestedEnum.valueType).isEqualTo(LiteValueType.ENUM);
         assertThat(repeatedNestedEnum.valueGetter.getName()).isEqualTo("getRepeatedNestedEnumValueList");
 
         LiteFieldInfo mapStringNestedEnum = fields.get(73);
-        assertThat(mapStringNestedEnum.kind).isEqualTo(LiteFieldInfo.MAP);
+        assertThat(mapStringNestedEnum.kind).isEqualTo(LiteFieldInfo.Kind.MAP);
         assertThat(mapStringNestedEnum.keyType).isEqualTo(LiteValueType.STRING);
         assertThat(mapStringNestedEnum.getter.getName()).isEqualTo("getMapStringNestedEnumMap");
         assertThat(mapStringNestedEnum.valueGetter.getName()).isEqualTo("getMapStringNestedEnumValueMap");

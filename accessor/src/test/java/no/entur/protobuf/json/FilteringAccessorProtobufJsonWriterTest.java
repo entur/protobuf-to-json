@@ -6,7 +6,10 @@ import tools.jackson.core.JsonGenerator;
 
 public class FilteringAccessorProtobufJsonWriterTest extends AbstractFilteringProtobufJsonWriterTest {
 
-    private final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> unfiltered = AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(TestSupport.TYPE_REGISTRY).build();
+    private final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> unfiltered =
+            AccessorProtobufJsonWriter.newBuilder()
+                    .withTypeRegistry(TestSupport.TYPE_REGISTRY)
+                    .build();
 
     @Override
     protected ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> unfiltered() {
@@ -15,6 +18,7 @@ public class FilteringAccessorProtobufJsonWriterTest extends AbstractFilteringPr
 
     @Override
     protected ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> filtered(Filter filter) {
-        return filter.configure(AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(TestSupport.TYPE_REGISTRY)).build();
+        return filter.configure(AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(TestSupport.TYPE_REGISTRY))
+                .build();
     }
 }

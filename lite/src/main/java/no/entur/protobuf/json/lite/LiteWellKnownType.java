@@ -22,9 +22,7 @@ import com.google.protobuf.Value;
  * Well-known types with a special JSON mapping, see <a href="https://protobuf.dev/programming-guides/json/">ProtoJSON format</a>.
  * google.protobuf.Empty needs no special mapping.
  */
-
 enum LiteWellKnownType {
-
     ANY(Any.class, Any.getDefaultInstance()),
     TIMESTAMP(Timestamp.class, Timestamp.getDefaultInstance()),
     DURATION(Duration.class, Duration.getDefaultInstance()),
@@ -59,7 +57,6 @@ enum LiteWellKnownType {
      *
      * @return full name, e.g. google.protobuf.Timestamp
      */
-
     String getFullName() {
         return "google.protobuf." + type.getSimpleName();
     }

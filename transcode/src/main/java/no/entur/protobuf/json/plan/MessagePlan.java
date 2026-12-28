@@ -5,14 +5,13 @@ import com.google.protobuf.Descriptors.EnumDescriptor;
 import com.google.protobuf.Descriptors.EnumValueDescriptor;
 import com.google.protobuf.Descriptors.FieldDescriptor;
 import com.google.protobuf.WireFormat;
-import no.entur.protobuf.json.filter.JsonOutputSize;
-import tools.jackson.core.SerializableString;
-import tools.jackson.core.io.SerializedString;
-
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import no.entur.protobuf.json.filter.JsonOutputSize;
+import tools.jackson.core.SerializableString;
+import tools.jackson.core.io.SerializedString;
 
 /**
  * Per message type information needed for writing JSON, looked up by field number.
@@ -20,7 +19,6 @@ import java.util.concurrent.ConcurrentHashMap;
  * <br><br>
  * Internal; shared by the JSON writer implementations.
  */
-
 public final class MessagePlan {
 
     private static final int MAX_DENSE_FIELD_NUMBER = 4096;
@@ -28,7 +26,6 @@ public final class MessagePlan {
     /**
      * Cache of plans.
      */
-
     public static final class Plans {
 
         private final Map<Descriptor, MessagePlan> plans = new ConcurrentHashMap<>();
@@ -85,7 +82,6 @@ public final class MessagePlan {
          * @param number enum number
          * @return the name, or null if unknown
          */
-
         public SerializableString getName(int number) {
             if (dense != null) {
                 if (number >= 0 && number < dense.length) {
@@ -167,9 +163,11 @@ public final class MessagePlan {
          * @param utf8 true if writing UTF-8 bytes, false if characters
          * @return size of the quoted name and the colon
          */
-
         public int getNameSize(boolean utf8) {
-            return utf8 ? nameUtf8Size : nameCharSize;
+            if (utf8) {
+                return nameUtf8Size;
+            }
+            return nameCharSize;
         }
 
         /**
@@ -178,7 +176,6 @@ public final class MessagePlan {
          * @param wireType wire type
          * @return true if acceptable
          */
-
         public boolean accepts(int wireType) {
             if (this.wireType == wireType) {
                 return true;
@@ -188,9 +185,25 @@ public final class MessagePlan {
         }
 
         /**
+         * Check whether a value of a closed enum should be written.
+         *
+         * @param number enum number
+         * @return false if the number is unknown, as protobuf keeps unknown values of closed enums as unknown fields
+         */
+        public boolean isKnownEnumNumber(int number) {
+            return enumNames.getName(number) != null || enumNames.isNullValue();
+        }
+
+        /**
+         * @return number of the default value of an enum field
+         */
+        public int getDefaultEnumNumber() {
+            return ((EnumValueDescriptor) descriptor.getDefaultValue()).getNumber();
+        }
+
+        /**
          * @return plan for the message type of a message or group field
          */
-
         public MessagePlan getMessagePlan() {
             MessagePlan plan = this.messagePlan;
             if (plan == null) {
@@ -235,7 +248,6 @@ public final class MessagePlan {
      * @param number field number
      * @return field, or null if unknown (including extensions)
      */
-
     public FieldInfo getField(int number) {
         if (dense != null) {
             if (number < dense.length) {

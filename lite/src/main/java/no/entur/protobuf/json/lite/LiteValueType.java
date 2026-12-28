@@ -7,7 +7,6 @@ import com.google.protobuf.NullValue;
 /**
  * Java type of a field value, as returned by the generated accessors.
  */
-
 enum LiteValueType {
     INT,
     LONG,
@@ -57,6 +56,10 @@ enum LiteValueType {
     }
 
     static LiteValueType ofValue(Object value) {
-        return of(value instanceof Enum ? ((Enum<?>) value).getDeclaringClass() : value.getClass());
+        if (value instanceof Enum) {
+            // not getClass(), which is a subclass for constants with a body
+            return of(((Enum<?>) value).getDeclaringClass());
+        }
+        return of(value.getClass());
     }
 }

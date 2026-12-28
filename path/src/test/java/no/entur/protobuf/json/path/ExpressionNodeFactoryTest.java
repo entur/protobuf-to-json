@@ -1,11 +1,8 @@
 package no.entur.protobuf.json.path;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static com.google.common.truth.Truth.assertThat;
 
 import java.util.Arrays;
-
 import org.junit.jupiter.api.Test;
 
 // ported from json-log-filter
@@ -13,88 +10,96 @@ public class ExpressionNodeFactoryTest {
 
     private final ExpressionNodeFactory expressionNodeFactory = new ExpressionNodeFactory();
 
+    private ExpressionNode create(String[] expressions, FilterType... types) {
+        return expressionNodeFactory.toExpressionNode(expressions, types);
+    }
+
+    private String print(String expression, FilterType type) {
+        return create(new String[] {expression}, type).print();
+    }
+
     private String print(String expression1, FilterType type1, String expression2, FilterType type2) {
-        return expressionNodeFactory.toExpressionNode(new String[] {expression1, expression2}, new FilterType[] {type1, type2}).print();
+        return create(new String[] {expression1, expression2}, type1, type2).print();
     }
 
     @Test
     public void singlePath() {
-        ExpressionNode expressionNode = expressionNodeFactory.toExpressionNode(new String[] {"$.a.b.c"}, new FilterType[] {FilterType.ANON});
-
-        assertEquals("a\n b\n  c (ANON)", expressionNode.print());
+        assertThat(print("$.a.b.c", FilterType.ANON)).isEqualTo("a\n b\n  c (ANON)");
     }
 
     @Test
     public void wildcard() {
-        String[] expressions = new String[] {"$.a.*.c.d", "$.a.*.*.c"};
-        ExpressionNode expressionNode = expressionNodeFactory.toExpressionNode(expressions, new FilterType[] {FilterType.ANON, FilterType.PRUNE});
-
-        assertEquals(
-                  "a\n"
-                + " *\n"
-                + "  c\n"
-                + "   d (ANON)\n"
-                + "   c (PRUNE)\n"
-                + "  *\n"
-                + "   c (PRUNE)", expressionNode.print());
+        assertThat(print("$.a.*.c.d", FilterType.ANON, "$.a.*.*.c", FilterType.PRUNE))
+                .isEqualTo("a\n" + " *\n" + "  c\n" + "   d (ANON)\n" + "   c (PRUNE)\n" + "  *\n" + "   c (PRUNE)");
     }
 
     @Test
-    public void wildcards() {
-        FilterType[] types = new FilterType[] {FilterType.ANON, FilterType.PRUNE, FilterType.ANON};
-        assertNotNull(expressionNodeFactory.toExpressionNode(new String[] {"$.a.b.c.d.e", "$.a.*.*.*.f", "$.a.*.*.*.g"}, types));
-        assertNotNull(expressionNodeFactory.toExpressionNode(new String[] {"$.a.b.c.d.e.i", "$.a.*.*.*.e.i", "$.a.*.*.*.g.i"}, types));
-        assertNotNull(expressionNodeFactory.toExpressionNode(new String[] {"$.a.*.*.*.*.e", "$.a.*.*.*.f"}, new FilterType[] {FilterType.ANON, FilterType.PRUNE}));
+    public void overlappingWildcards() {
+        String[] sameLength = {"$.a.b.c.d.e", "$.a.*.*.*.f", "$.a.*.*.*.g"};
+        assertThat(create(sameLength, FilterType.ANON, FilterType.PRUNE, FilterType.ANON))
+                .isNotNull();
+
+        String[] sameLengthAndLastName = {"$.a.b.c.d.e.i", "$.a.*.*.*.e.i", "$.a.*.*.*.g.i"};
+        assertThat(create(sameLengthAndLastName, FilterType.ANON, FilterType.PRUNE, FilterType.ANON))
+                .isNotNull();
+
+        String[] differentLengths = {"$.a.*.*.*.*.e", "$.a.*.*.*.f"};
+        assertThat(create(differentLengths, FilterType.ANON, FilterType.PRUNE)).isNotNull();
     }
 
     @Test
     public void duplicateExpressions() {
-        assertEquals("a\n b\n  c (PRUNE)", print("$.a.b.c", FilterType.ANON, "$.a.b.c", FilterType.PRUNE));
+        assertThat(print("$.a.b.c", FilterType.ANON, "$.a.b.c", FilterType.PRUNE))
+                .isEqualTo("a\n b\n  c (PRUNE)");
     }
 
     @Test
     public void dotNotation() {
-        ExpressionNode expressionNode = expressionNodeFactory.toExpressionNode(new String[] {"$.a.b.c"}, new FilterType[] {FilterType.ANON});
-        assertEquals("a\n b\n  c (ANON)", expressionNode.print());
+        ExpressionNode expressionNode = create(new String[] {"$.a.b.c"}, FilterType.ANON);
+        assertThat(expressionNode.print()).isEqualTo("a\n b\n  c (ANON)");
     }
 
     @Test
     public void listVariant() {
-        ExpressionNode expressionNode = expressionNodeFactory.toExpressionNode(Arrays.asList("$.a.b.c"), Arrays.asList(FilterType.ANON));
-        assertEquals("a\n b\n  c (ANON)", expressionNode.print());
+        ExpressionNode expressionNode =
+                expressionNodeFactory.toExpressionNode(Arrays.asList("$.a.b.c"), Arrays.asList(FilterType.ANON));
+        assertThat(expressionNode.print()).isEqualTo("a\n b\n  c (ANON)");
     }
 
     @Test
     public void prefixPathCoversExtension() {
-        ExpressionNode expressionNode = expressionNodeFactory.toExpressionNode(new String[] {"$.one", "$.one.two"}, new FilterType[] {FilterType.ANON, FilterType.PRUNE});
+        ExpressionNode expressionNode = create(new String[] {"$.one", "$.one.two"}, FilterType.ANON, FilterType.PRUNE);
         ExpressionNode oneNode = expressionNode.find("one");
-        assertNotNull(oneNode);
-        assertTrue(oneNode.hasFilterType());
-        assertTrue(oneNode.getChildren().isEmpty());
+        assertThat(oneNode).isNotNull();
+        assertThat(oneNode.hasFilterType()).isTrue();
+        assertThat(oneNode.getChildren()).isEmpty();
     }
 
     @Test
     public void samePathPrunePrecedence() {
-        assertEquals("a\n b (PRUNE)", print("$.a.b", FilterType.PRUNE, "$.a.b", FilterType.ANON));
-        assertEquals("a\n b (PRUNE)", print("$.a.b", FilterType.ANON, "$.a.b", FilterType.PRUNE));
-        assertEquals("a\n b (PRUNE)", print("$.a.b", FilterType.PRUNE, "$.a.b", FilterType.ANON));
+        assertThat(print("$.a.b", FilterType.PRUNE, "$.a.b", FilterType.ANON)).isEqualTo("a\n b (PRUNE)");
+        assertThat(print("$.a.b", FilterType.ANON, "$.a.b", FilterType.PRUNE)).isEqualTo("a\n b (PRUNE)");
+        assertThat(print("$.a.b", FilterType.PRUNE, "$.a.b", FilterType.ANON)).isEqualTo("a\n b (PRUNE)");
     }
 
     @Test
-    public void mixedNotation() {
-        assertEquals("user\n address (PRUNE)", print("$.user.address", FilterType.PRUNE, "$.user.address.zip", FilterType.ANON));
-        assertEquals("user\n address (ANON)", print("$.user.address", FilterType.ANON, "$.user.address.zip", FilterType.PRUNE));
-        assertEquals("a\n b (PRUNE)", print("$.a.b", FilterType.ANON, "$.a.b", FilterType.PRUNE));
-        assertEquals("a\n b (PRUNE)", print("$.a.b", FilterType.PRUNE, "$.a.b", FilterType.ANON));
+    public void shorterPathCoversLongerPath() {
+        assertThat(print("$.user.address", FilterType.PRUNE, "$.user.address.zip", FilterType.ANON))
+                .isEqualTo("user\n address (PRUNE)");
+        assertThat(print("$.user.address", FilterType.ANON, "$.user.address.zip", FilterType.PRUNE))
+                .isEqualTo("user\n address (ANON)");
+        assertThat(print("$.a.b", FilterType.ANON, "$.a.b", FilterType.PRUNE)).isEqualTo("a\n b (PRUNE)");
+        assertThat(print("$.a.b", FilterType.PRUNE, "$.a.b", FilterType.ANON)).isEqualTo("a\n b (PRUNE)");
     }
 
     @Test
     public void wildcardLeafCoversSiblings() {
-        // /a/* matches /a/b too, so b is anonymized as a whole
-        assertEquals("a\n * (ANON)\n b (ANON)", print("$.a.*", FilterType.ANON, "$.a.b.c", FilterType.ANON));
-        assertEquals("a\n * (ANON)\n b (PRUNE)", print("$.a.*", FilterType.ANON, "$.a.b", FilterType.PRUNE));
-        assertEquals("a\n * (PRUNE)\n b (PRUNE)", print("$.a.*", FilterType.PRUNE, "$.a.b", FilterType.ANON));
-        // /*/password matches /user/password too, so it is pruned as a whole
-        assertEquals("*\n password (PRUNE)\nuser\n password (PRUNE)", print("$.*.password", FilterType.PRUNE, "$.user.password.x", FilterType.ANON));
+        // $.a.* matches $.a.b too, so b is anonymized as a whole
+        assertThat(print("$.a.*", FilterType.ANON, "$.a.b.c", FilterType.ANON)).isEqualTo("a\n * (ANON)\n b (ANON)");
+        assertThat(print("$.a.*", FilterType.ANON, "$.a.b", FilterType.PRUNE)).isEqualTo("a\n * (ANON)\n b (PRUNE)");
+        assertThat(print("$.a.*", FilterType.PRUNE, "$.a.b", FilterType.ANON)).isEqualTo("a\n * (PRUNE)\n b (PRUNE)");
+        // $.*.password matches $.user.password too, so it is pruned as a whole
+        assertThat(print("$.*.password", FilterType.PRUNE, "$.user.password.x", FilterType.ANON))
+                .isEqualTo("*\n password (PRUNE)\nuser\n password (PRUNE)");
     }
 }

@@ -3,7 +3,6 @@ package no.entur.protobuf.json.path;
 /**
  * Ported from json-log-filter (Apache-2.0).
  */
-
 class SinglePathItem extends PathItem {
 
     private final String fieldName;
@@ -29,7 +28,10 @@ class SinglePathItem extends PathItem {
 
     @Override
     FilterType getTypeWithin(String[] fieldNames) {
-        return contains(fieldNames, fieldName) ? null : next.getStrongestType();
+        if (contains(fieldNames, fieldName)) {
+            return null;
+        }
+        return next.getStrongestType();
     }
 
     @Override

@@ -15,7 +15,6 @@ import java.util.Collection;
  * <br><br>
  * Ported from json-log-filter (Apache-2.0), without its slash notation.
  */
-
 public final class PathExpressions {
 
     private static final String SYNTAX_ABSOLUTE_PATH = "^\\$\\.(.*)[^\\.]+$";
@@ -25,8 +24,7 @@ public final class PathExpressions {
 
     public static final String STAR = "*";
 
-    private PathExpressions() {
-    }
+    private PathExpressions() {}
 
     public static boolean hasAnyPrefix(String string) {
         return string.startsWith(ANY_PREFIX);
@@ -83,20 +81,27 @@ public final class PathExpressions {
      * @param expression expression to check
      * @return true if each segment is supported
      */
-
     private static boolean hasSupportedSegments(String expression) {
-        if (expression.indexOf('[') != -1 || expression.indexOf(']') != -1 || expression.indexOf('\\') != -1) {
+        if (hasBracketOrBackslash(expression)) {
             return false;
         }
         for (String segment : expression.split("\\.")) {
             if (hasSurroundingWhitespace(segment)) {
                 return false;
             }
-            if (segment.indexOf('*') != -1 && !segment.equals(STAR)) {
+            if (isPartialWildcard(segment)) {
                 return false;
             }
         }
         return true;
+    }
+
+    private static boolean hasBracketOrBackslash(String expression) {
+        return expression.indexOf('[') != -1 || expression.indexOf(']') != -1 || expression.indexOf('\\') != -1;
+    }
+
+    private static boolean isPartialWildcard(String segment) {
+        return segment.indexOf('*') != -1 && !segment.equals(STAR);
     }
 
     // like !segment.equals(segment.strip()), which is not available on Android 8

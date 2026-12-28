@@ -3,9 +3,11 @@ package no.entur.protobuf.json.benchmark;
 import com.google.protobuf.Message;
 import com.google.protobuf.MessageOrBuilder;
 import com.google.protobuf.util.JsonFormat;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 import no.entur.protobuf.json.ProtobufJsonWriter;
 import no.entur.protobuf.json.accessor.AccessorProtobufJsonWriter;
-import no.entur.protobuf.json.stream.CodedOutputStreamProtobufJsonWriter;
 import no.entur.protobuf.json.test.BenchmarkPayloads;
 import no.entur.protobuf.json.test.RandomMessages;
 import no.entur.protobuf.json.transcode.TranscodingProtobufJsonWriter;
@@ -23,15 +25,11 @@ import org.openjdk.jmh.annotations.Warmup;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.json.JsonFactory;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.util.concurrent.TimeUnit;
-
 /**
- * Filtered output of the transcoding, stream and accessor writers, which filter while writing, with the filters of {@linkplain BenchmarkFilters}.
+ * Filtered output of the transcoding and accessor writers, which filter while writing, with the filters of
+ * {@linkplain BenchmarkFilters}.
  * Each benchmark writes a message to a (byte-based) JSON generator, like a JSON log encoder does.
  */
-
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
@@ -52,7 +50,6 @@ public class FilteredProtobufJsonWriterBenchmark {
     private final ByteArrayOutputStream output = new ByteArrayOutputStream(1 << 20);
 
     private ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> transcodeWriter;
-    private ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> streamWriter;
     private ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> accessorWriter;
 
     @Setup
@@ -61,15 +58,25 @@ public class FilteredProtobufJsonWriterBenchmark {
         ProtobufJsonWriterBenchmark.serializeToBinary(message);
 
         JsonFormat.TypeRegistry typeRegistry = RandomMessages.createTypeRegistry();
-        String unfiltered = TranscodingProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry).build().writeAsString(message);
+        String unfiltered = TranscodingProtobufJsonWriter.newBuilder()
+                .withTypeRegistry(typeRegistry)
+                .build()
+                .writeAsString(message);
 
-        transcodeWriter = BenchmarkFilters.configure(TranscodingProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry), filter, payload, unfiltered.length()).build();
-        streamWriter = BenchmarkFilters.configure(CodedOutputStreamProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry), filter, payload, unfiltered.length()).build();
-        accessorWriter = BenchmarkFilters.configure(AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry), filter, payload, unfiltered.length()).build();
+        int size = unfiltered.length();
+        transcodeWriter = BenchmarkFilters.configure(
+                        TranscodingProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry),
+                        filter,
+                        payload,
+                        size)
+                .build();
+        accessorWriter = BenchmarkFilters.configure(
+                        AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry), filter, payload, size)
+                .build();
 
-        // all write the same
+        // both write the same
         String transcoded = transcodeWriter.writeAsString(message);
-        if (!transcoded.equals(streamWriter.writeAsString(message)) || !transcoded.equals(accessorWriter.writeAsString(message))) {
+        if (!transcoded.equals(accessorWriter.writeAsString(message))) {
             throw new IllegalStateException("Expected the same output");
         }
     }
@@ -79,15 +86,6 @@ public class FilteredProtobufJsonWriterBenchmark {
         output.reset();
         try (JsonGenerator generator = factory.createGenerator(output)) {
             transcodeWriter.write(message, generator);
-        }
-        return output.size();
-    }
-
-    @Benchmark
-    public int stream() throws IOException {
-        output.reset();
-        try (JsonGenerator generator = factory.createGenerator(output)) {
-            streamWriter.write(message, generator);
         }
         return output.size();
     }

@@ -4,10 +4,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
@@ -49,11 +49,13 @@ import tools.jackson.core.json.JsonFactory;
  *     is always written.</li>
  * </ul>
  */
-
 public final class ReferenceFilter {
 
     public enum Kind {
-        START_OBJECT, END_OBJECT, START_ARRAY, END_ARRAY,
+        START_OBJECT,
+        END_OBJECT,
+        START_ARRAY,
+        END_ARRAY,
         /** a string value */
         STRING,
         /** any other value, written as is: numbers, booleans, null, and the anonymize and prune values */
@@ -67,14 +69,11 @@ public final class ReferenceFilter {
      * @param name  field name, or null if the token is not a field value
      * @param value value of a string or raw token
      */
-
-    public record Token(Kind kind, String name, String value) {
-    }
+    public record Token(Kind kind, String name, String value) {}
 
     /**
      * Writes tokens with a JSON generator, and measures the result in the unit of max size.
      */
-
     public interface Output {
 
         String write(List<Token> tokens);
@@ -83,7 +82,6 @@ public final class ReferenceFilter {
          * @param output written output
          * @return size, in characters or bytes
          */
-
         int size(String output);
     }
 
@@ -145,28 +143,27 @@ public final class ReferenceFilter {
      * @param message message
      * @return quoted and escaped message
      */
-
     public static String quote(String message) {
         return CHARS.write(List.of(new Token(Kind.STRING, null, message)));
     }
 
     // the parsed tree: ObjectValue, ArrayValue, String or RawValue
 
-    private record Field(String name, Object value) {
-    }
+    private record Field(String name, Object value) {}
 
-    private record ObjectValue(List<Field> fields) {
-    }
+    private record ObjectValue(List<Field> fields) {}
 
-    private record ArrayValue(List<Object> elements) {
-    }
+    private record ArrayValue(List<Object> elements) {}
 
-    private record RawValue(String raw) {
-    }
+    private record RawValue(String raw) {}
 
     private enum Type {
-        ANONYMIZE, PRUNE
+        ANONYMIZE,
+        PRUNE
     }
+
+    // characters which are escaped as a backslash and a character, other control characters are escaped as 6 characters
+    private static final String SHORT_ESCAPES = "\"\\\b\f\n\r\t";
 
     private static final String TYPE = "@type";
     private static final String UNRESOLVED_VALUE = "@value";
@@ -192,9 +189,14 @@ public final class ReferenceFilter {
      * @param pruneRawJsonValue     prune value
      * @param truncateMessage       truncate message (not escaped)
      */
-
-    public ReferenceFilter(List<String> anonymizes, List<String> prunes, int maxStringLength, int maxSize, String anonymizeRawJsonValue, String pruneRawJsonValue,
-                           String truncateMessage) {
+    public ReferenceFilter(
+            List<String> anonymizes,
+            List<String> prunes,
+            int maxStringLength,
+            int maxSize,
+            String anonymizeRawJsonValue,
+            String pruneRawJsonValue,
+            String truncateMessage) {
         for (String expression : anonymizes) {
             add(expression, anonymizePaths, anonymizeAnyPaths);
         }
@@ -209,7 +211,13 @@ public final class ReferenceFilter {
     }
 
     public ReferenceFilter(List<String> anonymizes, List<String> prunes, int maxStringLength, int maxSize) {
-        this(anonymizes, prunes, maxStringLength, maxSize, JsonFilter.DEFAULT_ANONYMIZE_RAW_JSON_VALUE, JsonFilter.DEFAULT_PRUNE_RAW_JSON_VALUE,
+        this(
+                anonymizes,
+                prunes,
+                maxStringLength,
+                maxSize,
+                JsonFilter.DEFAULT_ANONYMIZE_RAW_JSON_VALUE,
+                JsonFilter.DEFAULT_PRUNE_RAW_JSON_VALUE,
                 JsonFilter.DEFAULT_TRUNCATE_MESSAGE);
     }
 
@@ -230,7 +238,6 @@ public final class ReferenceFilter {
      * @param output output, for measuring tokens
      * @return the filtered document, written to the output
      */
-
     public String process(String json, Output output) {
         return process(json, output, Set.of());
     }
@@ -243,7 +250,6 @@ public final class ReferenceFilter {
      * @param untruncated locations of strings which are not text, and so are never truncated
      * @return the filtered document, written to the output
      */
-
     public String process(String json, Output output, Set<List<Object>> untruncated) {
         return process(json, output, untruncated, Set.of());
     }
@@ -257,7 +263,6 @@ public final class ReferenceFilter {
      * @param unresolved  locations of unresolved google.protobuf.Any objects, whose payload can not be filtered by paths
      * @return the filtered document, written to the output
      */
-
     public String process(String json, Output output, Set<List<Object>> untruncated, Set<List<Object>> unresolved) {
         return output.write(filter(json, output, untruncated, unresolved));
     }
@@ -270,7 +275,6 @@ public final class ReferenceFilter {
      * @param untruncated locations of strings which are not text, and so are never truncated
      * @return the tokens of the filtered document
      */
-
     public List<Token> filter(String json, Output output, Set<List<Object>> untruncated) {
         return filter(json, output, untruncated, Set.of());
     }
@@ -284,13 +288,12 @@ public final class ReferenceFilter {
      * @param unresolved  locations of unresolved google.protobuf.Any objects, whose payload can not be filtered by paths
      * @return the tokens of the filtered document
      */
-
     public List<Token> filter(String json, Output output, Set<List<Object>> untruncated, Set<List<Object>> unresolved) {
         List<Token> tokens = tokens(json, untruncated, unresolved);
         if (maxSize == -1) {
             return tokens;
         }
-        return limit(tokens, output);
+        return new SizeLimiter(maxSize, output).limit(tokens);
     }
 
     /**
@@ -301,7 +304,6 @@ public final class ReferenceFilter {
      * @param untruncated locations of strings which are not text, and so are never truncated
      * @return true if truncated
      */
-
     public boolean truncates(String json, Output output, Set<List<Object>> untruncated) {
         return truncates(json, output, untruncated, Set.of());
     }
@@ -315,13 +317,12 @@ public final class ReferenceFilter {
      * @param unresolved  locations of unresolved google.protobuf.Any objects, whose payload can not be filtered by paths
      * @return true if truncated
      */
-
     public boolean truncates(String json, Output output, Set<List<Object>> untruncated, Set<List<Object>> unresolved) {
         if (maxSize == -1) {
             return false;
         }
         List<Token> tokens = tokens(json, untruncated, unresolved);
-        return limit(tokens, output).size() < tokens.size();
+        return new SizeLimiter(maxSize, output).limit(tokens).size() < tokens.size();
     }
 
     private List<Token> tokens(String json, Set<List<Object>> untruncated, Set<List<Object>> unresolved) {
@@ -330,7 +331,8 @@ public final class ReferenceFilter {
             tree = parse(parser, parser.nextToken());
         }
         List<Token> tokens = new ArrayList<>();
-        addTokens(null, filter(tree, new ArrayList<>(), new ArrayList<>(), untruncated, unresolved), tokens);
+        Object filtered = filter(tree, new ArrayList<>(), new ArrayList<>(), untruncated, unresolved);
+        addTokens(null, filtered, tokens);
         return tokens;
     }
 
@@ -346,9 +348,10 @@ public final class ReferenceFilter {
             }
             case START_ARRAY: {
                 List<Object> elements = new ArrayList<>();
-                JsonToken next;
-                while ((next = parser.nextToken()) != JsonToken.END_ARRAY) {
+                JsonToken next = parser.nextToken();
+                while (next != JsonToken.END_ARRAY) {
                     elements.add(parse(parser, next));
+                    next = parser.nextToken();
                 }
                 return new ArrayValue(elements);
             }
@@ -367,30 +370,14 @@ public final class ReferenceFilter {
 
     // paths and max string length
 
-    private Object filter(Object value, List<String> path, List<Object> location, Set<List<Object>> untruncated, Set<List<Object>> unresolved) {
+    private Object filter(
+            Object value,
+            List<String> path,
+            List<Object> location,
+            Set<List<Object>> untruncated,
+            Set<List<Object>> unresolved) {
         if (value instanceof ObjectValue object) {
-            // the payload of an unresolved Any is filtered if a path could have matched within it
-            Type payload = unresolved.contains(location) ? matchWithin(path) : null;
-            List<Field> fields = new ArrayList<>();
-            for (Field field : object.fields()) {
-                List<String> fieldPath = new ArrayList<>(path);
-                fieldPath.add(field.name());
-
-                Type type = match(fieldPath);
-                if (field.name().equals(UNRESOLVED_VALUE)) {
-                    type = strongest(type, payload);
-                }
-                Object filtered;
-                if (type == Type.PRUNE) {
-                    filtered = new RawValue(pruneRawJsonValue);
-                } else if (type == Type.ANONYMIZE) {
-                    filtered = anonymize(field.value());
-                } else {
-                    filtered = filter(field.value(), fieldPath, append(location, field.name()), untruncated, unresolved);
-                }
-                fields.add(new Field(field.name(), filtered));
-            }
-            return new ObjectValue(fields);
+            return filterObject(object, path, location, untruncated, unresolved);
         }
         if (value instanceof ArrayValue array) {
             List<Object> elements = new ArrayList<>();
@@ -400,10 +387,44 @@ public final class ReferenceFilter {
             }
             return new ArrayValue(elements);
         }
-        if (value instanceof String string) {
-            return untruncated.contains(location) ? string : truncate(string);
+        if (value instanceof String string && !untruncated.contains(location)) {
+            return truncate(string);
         }
         return value;
+    }
+
+    private ObjectValue filterObject(
+            ObjectValue object,
+            List<String> path,
+            List<Object> location,
+            Set<List<Object>> untruncated,
+            Set<List<Object>> unresolved) {
+        // the payload of an unresolved Any is filtered if a path could have matched within it
+        Type payloadType = null;
+        if (unresolved.contains(location)) {
+            payloadType = matchWithin(path);
+        }
+
+        List<Field> fields = new ArrayList<>();
+        for (Field field : object.fields()) {
+            List<String> fieldPath = new ArrayList<>(path);
+            fieldPath.add(field.name());
+
+            Type type = match(fieldPath);
+            if (field.name().equals(UNRESOLVED_VALUE)) {
+                type = strongest(type, payloadType);
+            }
+            Object filtered;
+            if (type == Type.PRUNE) {
+                filtered = new RawValue(pruneRawJsonValue);
+            } else if (type == Type.ANONYMIZE) {
+                filtered = anonymize(field.value());
+            } else {
+                filtered = filter(field.value(), fieldPath, append(location, field.name()), untruncated, unresolved);
+            }
+            fields.add(new Field(field.name(), filtered));
+        }
+        return new ObjectValue(fields);
     }
 
     private static List<Object> append(List<Object> location, Object element) {
@@ -437,7 +458,6 @@ public final class ReferenceFilter {
      * The type of the paths which could have matched within the payload of an unresolved Any at the given path, had it been
      * resolved: then its fields would have been in the object, next to {@code @type}.
      */
-
     private Type matchWithin(List<String> path) {
         Type type = null;
         if (!pruneAnyPaths.isEmpty()) {
@@ -459,20 +479,23 @@ public final class ReferenceFilter {
      * the way, as that filters the whole value, or null if the path does not go on into the payload. A wildcard is followed
      * with a name which no other path names, as that is matched by the fewest paths.
      */
-
     private Type matchWithin(String[] expression, List<String> path) {
         int level = path.size();
-        if (expression.length <= level || expression[level].equals(TYPE) || expression[level].equals(UNRESOLVED_VALUE)) {
+        if (expression.length <= level || !matches(Arrays.copyOf(expression, level), path)) {
+            // does not go on into the Any
             return null;
         }
-        for (int i = 0; i < level; i++) {
-            if (!expression[i].equals("*") && !expression[i].equals(path.get(i))) {
-                return null;
-            }
+        if (expression[level].equals(TYPE) || expression[level].equals(UNRESOLVED_VALUE)) {
+            // not a field of the payload
+            return null;
         }
         List<String> fieldPath = new ArrayList<>(path);
         for (int i = level; i < expression.length; i++) {
-            fieldPath.add(expression[i].equals("*") ? WILDCARD_ONLY_NAME : expression[i]);
+            if (expression[i].equals("*")) {
+                fieldPath.add(WILDCARD_ONLY_NAME);
+            } else {
+                fieldPath.add(expression[i]);
+            }
             Type type = matchAbsolute(fieldPath);
             if (type != null) {
                 return type;
@@ -535,7 +558,7 @@ public final class ReferenceFilter {
             return value;
         }
         int keep = maxStringLength;
-        if (keep > 0 && Character.isHighSurrogate(value.charAt(keep - 1)) && Character.isLowSurrogate(value.charAt(keep))) {
+        if (isWithinSurrogatePair(value, keep)) {
             // do not split the surrogate pair
             keep--;
         }
@@ -548,11 +571,15 @@ public final class ReferenceFilter {
         return value.substring(0, keep) + truncateMessage + digits;
     }
 
+    private static boolean isWithinSurrogatePair(String value, int index) {
+        return index > 0 && Character.isSurrogatePair(value.charAt(index - 1), value.charAt(index));
+    }
+
     private static int escapedLength(String value) {
         int length = 0;
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
-            if (c == '"' || c == '\\' || c == '\b' || c == '\f' || c == '\n' || c == '\r' || c == '\t') {
+            if (SHORT_ESCAPES.indexOf(c) != -1) {
                 length += 2;
             } else if (c < 0x20) {
                 length += 6;
@@ -583,91 +610,122 @@ public final class ReferenceFilter {
         }
     }
 
-    // max size
+    /**
+     * Keeps the tokens which fit within the max size.
+     */
+    private static final class SizeLimiter {
 
-    private List<Token> limit(List<Token> tokens, Output output) {
-        List<Token> result = new ArrayList<>();
-        List<Boolean> open = new ArrayList<>(); // the open objects and arrays, and whether they have elements yet
-        long written = 0;
-        boolean stopped = false;
-        int skipped = 0; // depth within objects and arrays which are not written
+        private final int maxSize;
+        private final Output output;
 
-        for (Token token : tokens) {
-            switch (token.kind()) {
-                case START_OBJECT, START_ARRAY -> {
-                    if (stopped) {
-                        skipped++;
-                    } else if (open.isEmpty()) {
-                        // the root is always written
-                        result.add(token);
-                        written++;
-                        open.add(false);
-                    } else {
-                        long size = separatorSize(open) + nameSize(token, output) + 1;
-                        // also reserve room for the closing bracket
-                        if (written + size + open.size() + 1 > maxSize) {
-                            stopped = true;
-                            skipped++;
-                        } else {
-                            result.add(token);
-                            written += size;
-                            open.set(open.size() - 1, true);
-                            open.add(false);
-                        }
-                    }
-                }
-                case END_OBJECT, END_ARRAY -> {
-                    if (skipped > 0) {
-                        skipped--;
-                    } else {
-                        result.add(token);
-                        written++;
-                        open.remove(open.size() - 1);
-                    }
-                }
-                default -> {
-                    if (stopped) {
-                        continue;
-                    }
-                    if (open.isEmpty()) {
-                        // a root scalar is always written
-                        result.add(token);
-                        continue;
-                    }
-                    long size = separatorSize(open) + nameSize(token, output) + valueSize(token, output);
-                    if (written + size + open.size() > maxSize) {
-                        stopped = true;
-                    } else {
-                        result.add(token);
-                        written += size;
-                        open.set(open.size() - 1, true);
-                    }
+        private final List<Token> result = new ArrayList<>();
+        /** the open objects and arrays, and whether they have elements yet */
+        private final List<Boolean> open = new ArrayList<>();
+
+        private long written = 0;
+        private boolean stopped = false;
+        /** depth within objects and arrays which are not written */
+        private int skippedDepth = 0;
+
+        private SizeLimiter(int maxSize, Output output) {
+            this.maxSize = maxSize;
+            this.output = output;
+        }
+
+        private List<Token> limit(List<Token> tokens) {
+            for (Token token : tokens) {
+                switch (token.kind()) {
+                    case START_OBJECT, START_ARRAY -> start(token);
+                    case END_OBJECT, END_ARRAY -> end(token);
+                    default -> scalar(token);
                 }
             }
+            return result;
         }
-        return result;
-    }
 
-    private static int separatorSize(List<Boolean> open) {
-        return open.get(open.size() - 1) ? 1 : 0;
-    }
+        private void start(Token token) {
+            if (open.isEmpty()) {
+                // the root is always written
+                result.add(token);
+                written++;
+                open.add(false);
+                return;
+            }
+            // also reserve room for the closing bracket
+            if (addElement(token, 1, 1)) {
+                open.add(false);
+            } else {
+                skippedDepth++;
+            }
+        }
 
-    private static int nameSize(Token token, Output output) {
-        if (token.name() == null) {
+        private void end(Token token) {
+            if (skippedDepth > 0) {
+                skippedDepth--;
+                return;
+            }
+            result.add(token);
+            written++;
+            open.remove(open.size() - 1);
+        }
+
+        private void scalar(Token token) {
+            if (open.isEmpty()) {
+                // a root scalar is always written
+                result.add(token);
+                return;
+            }
+            addElement(token, valueSize(token), 0);
+        }
+
+        /**
+         * Add a field value or an array element, unless it does not fit, or a previous one did not.
+         *
+         * @param token     first token of the value
+         * @param valueSize size of the token, without the name
+         * @param reserve   size to reserve, in addition to the closing brackets of the open objects and arrays
+         * @return true if added
+         */
+        private boolean addElement(Token token, int valueSize, int reserve) {
+            if (stopped) {
+                return false;
+            }
+            long size = (long) separatorSize() + nameSize(token) + valueSize;
+            if (written + size + open.size() + reserve > maxSize) {
+                stopped = true;
+                return false;
+            }
+            result.add(token);
+            written += size;
+            open.set(open.size() - 1, true);
+            return true;
+        }
+
+        private int separatorSize() {
+            boolean hasElements = open.get(open.size() - 1);
+            if (hasElements) {
+                return 1;
+            }
             return 0;
         }
-        // the quoted name and the colon
-        return stringSize(token.name(), output) + 1;
-    }
 
-    private static int valueSize(Token token, Output output) {
-        if (token.kind() == Kind.STRING) {
-            return stringSize(token.value(), output);
+        private int nameSize(Token token) {
+            if (token.name() == null) {
+                return 0;
+            }
+            // the quoted name and the colon
+            return stringSize(token.name()) + 1;
         }
-        return output.size(token.value());
-    }
 
-    private static int stringSize(String value, Output output) {
-        return output.size(output.write(List.of(new Token(Kind.STRING, null, value))));
+        private int valueSize(Token token) {
+            if (token.kind() == Kind.STRING) {
+                return stringSize(token.value());
+            }
+            return output.size(token.value());
+        }
+
+        private int stringSize(String value) {
+            return output.size(output.write(List.of(new Token(Kind.STRING, null, value))));
+        }
     }
 }

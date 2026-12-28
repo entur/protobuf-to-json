@@ -1,11 +1,13 @@
 package no.entur.protobuf.json.benchmark;
 
 import com.google.protobuf.Message;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 import no.entur.protobuf.json.benchmark.ProtobufJsonWriterBenchmark.AccessorState;
 import no.entur.protobuf.json.benchmark.ProtobufJsonWriterBenchmark.CurioswitchState;
 import no.entur.protobuf.json.benchmark.ProtobufJsonWriterBenchmark.HubSpotState;
 import no.entur.protobuf.json.benchmark.ProtobufJsonWriterBenchmark.JsonFormatState;
-import no.entur.protobuf.json.benchmark.ProtobufJsonWriterBenchmark.StreamState;
 import no.entur.protobuf.json.benchmark.ProtobufJsonWriterBenchmark.TranscodeState;
 import no.entur.protobuf.json.test.BenchmarkPayloads;
 import org.openjdk.jmh.annotations.Benchmark;
@@ -22,16 +24,11 @@ import org.openjdk.jmh.annotations.Warmup;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.json.JsonFactory;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.util.concurrent.TimeUnit;
-
 /**
  * Serializing a message to binary with {@code toByteArray()} and then writing it as JSON, in sequence, like an application
  * which sends a message and logs it. The JSON is written like in {@linkplain ProtobufJsonWriterBenchmark}. As both are done in
  * every operation, the results also show how the two affect each other in the JIT, see {@linkplain BinarySerializationBenchmark}.
  */
-
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
@@ -89,16 +86,6 @@ public class BinaryAndJsonBenchmark {
 
     @Benchmark
     public int transcode(TranscodeState state) throws IOException {
-        int size = message.toByteArray().length;
-        output.reset();
-        try (JsonGenerator generator = factory.createGenerator(output)) {
-            state.writer.write(message, generator);
-        }
-        return size + output.size();
-    }
-
-    @Benchmark
-    public int stream(StreamState state) throws IOException {
         int size = message.toByteArray().length;
         output.reset();
         try (JsonGenerator generator = factory.createGenerator(output)) {

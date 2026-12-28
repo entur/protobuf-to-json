@@ -8,7 +8,6 @@ import java.util.List;
  * <br><br>
  * Ported from json-log-filter (Apache-2.0).
  */
-
 class PathItemFactory {
 
     PathItem create(ExpressionNode root) {
@@ -20,61 +19,57 @@ class PathItemFactory {
         if (node.hasFilterType()) {
             return new EndPathItem(level, parent, node.getFilterType());
         }
-        List<ExpressionNode> nodeChildren = node.getChildren();
-
-        if (nodeChildren.size() == 1) {
-            ExpressionNode childNode = nodeChildren.get(0);
-
-            if (childNode.getPath().equals(PathExpressions.STAR)) {
-                StarPathItem anyPathItem = new StarPathItem(level, parent);
-
-                PathItem childPathItem = create(anyPathItem, childNode, level + 1);
-                anyPathItem.setNext(childPathItem);
-
-                return anyPathItem;
-            }
-            SinglePathItem singlePathItem = new SinglePathItem(level, childNode.getPath(), parent);
-
-            PathItem childPathItem = create(singlePathItem, childNode, level + 1);
-            singlePathItem.setNext(childPathItem);
-
-            return singlePathItem;
+        List<ExpressionNode> children = node.getChildren();
+        if (children.size() == 1) {
+            return createForSingleChild(parent, children.get(0), level);
         }
+
         List<String> keys = new ArrayList<>();
-        for (ExpressionNode child : node.getChildren()) {
+        for (ExpressionNode child : children) {
             keys.add(child.getPath());
         }
-
-        int anyIndex = keys.indexOf(PathExpressions.STAR);
-        if (anyIndex != -1) {
-            keys.remove(anyIndex);
-
-            // copy, so that the expression tree is not modified
-            List<ExpressionNode> children = new ArrayList<>(nodeChildren);
-            ExpressionNode anyNode = children.remove(anyIndex);
-
-            StarMultiPathItem multiPathItem = new StarMultiPathItem(keys, level, parent);
-
-            PathItem anyPathItem = create(multiPathItem, anyNode, level + 1);
-
-            for (int k = 0; k < children.size(); k++) {
-                PathItem childPathItem = create(multiPathItem, children.get(k), level + 1);
-
-                multiPathItem.setNext(childPathItem, k);
-            }
-
-            multiPathItem.setAny(anyPathItem);
-
-            return multiPathItem;
+        int starIndex = keys.indexOf(PathExpressions.STAR);
+        if (starIndex == -1) {
+            return createMulti(parent, children, keys, level);
         }
+        keys.remove(starIndex);
 
+        // copy, so that the expression tree is not modified
+        List<ExpressionNode> namedChildren = new ArrayList<>(children);
+        ExpressionNode starChild = namedChildren.remove(starIndex);
+        return createStarMulti(parent, namedChildren, keys, starChild, level);
+    }
+
+    private PathItem createForSingleChild(PathItem parent, ExpressionNode child, int level) {
+        if (child.getPath().equals(PathExpressions.STAR)) {
+            StarPathItem starPathItem = new StarPathItem(level, parent);
+            starPathItem.setNext(create(starPathItem, child, level + 1));
+            return starPathItem;
+        }
+        SinglePathItem singlePathItem = new SinglePathItem(level, child.getPath(), parent);
+        singlePathItem.setNext(create(singlePathItem, child, level + 1));
+        return singlePathItem;
+    }
+
+    private PathItem createMulti(PathItem parent, List<ExpressionNode> children, List<String> keys, int level) {
         MultiPathItem multiPathItem = new MultiPathItem(keys, level, parent);
-        for (int k = 0; k < nodeChildren.size(); k++) {
-            PathItem childPathItem = create(multiPathItem, nodeChildren.get(k), level + 1);
-
-            multiPathItem.setNext(childPathItem, k);
+        for (int i = 0; i < children.size(); i++) {
+            multiPathItem.setNext(create(multiPathItem, children.get(i), level + 1), i);
         }
+        return multiPathItem;
+    }
 
+    private PathItem createStarMulti(
+            PathItem parent,
+            List<ExpressionNode> namedChildren,
+            List<String> keys,
+            ExpressionNode starChild,
+            int level) {
+        StarMultiPathItem multiPathItem = new StarMultiPathItem(keys, level, parent);
+        for (int i = 0; i < namedChildren.size(); i++) {
+            multiPathItem.setNext(create(multiPathItem, namedChildren.get(i), level + 1), i);
+        }
+        multiPathItem.setAny(create(multiPathItem, starChild, level + 1));
         return multiPathItem;
     }
 }

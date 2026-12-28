@@ -13,8 +13,6 @@ import com.google.protobuf.Message;
 import com.google.protobuf.Struct;
 import com.google.protobuf.Timestamp;
 import com.google.protobuf.Value;
-import no.entur.protobuf.json.plan.WellKnownType;
-
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -22,6 +20,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
+import no.entur.protobuf.json.plan.WellKnownType;
 
 /**
  * Messages for warming up a writer for message types: every field set, with values like those of real messages (e.g.
@@ -31,10 +30,12 @@ import java.util.function.Supplier;
  * <br><br>
  * One message per member of the largest oneof (up to 32), so that every member is set in one of them.
  */
-
 final class WarmupMessages {
 
     private static final int MAX_ONEOF_VARIANTS = 32;
+
+    /** number of elements or entries of repeated and map fields */
+    private static final int REPEATED_VALUES = 2;
 
     /** max number of values in a message, so that wide message types do not make huge messages */
     private static final int MAX_VALUES = 10_000;
@@ -54,13 +55,16 @@ final class WarmupMessages {
      * @return messages of the type, with every field set
      * @throws IllegalArgumentException if the class is not a generated message class
      */
-
     static List<Message> create(Class<? extends Message> type) {
         Message prototype = getDefaultInstance(type);
         if (WellKnownType.of(prototype.getDescriptorForType()) != null) {
             // as for fields of the type; none for google.protobuf.Any
-            Message message = new WarmupMessages(0).message(prototype.getDescriptorForType(), prototype::newBuilderForType);
-            return message != null ? List.of(message) : List.of();
+            Message message =
+                    new WarmupMessages(0).message(prototype.getDescriptorForType(), prototype::newBuilderForType);
+            if (message == null) {
+                return List.of();
+            }
+            return List.of(message);
         }
         int variants = 1;
         for (OneofDescriptor oneof : prototype.getDescriptorForType().getRealOneofs()) {
@@ -89,46 +93,62 @@ final class WarmupMessages {
         Descriptor descriptor = builder.getDescriptorForType();
         filling.add(descriptor);
         for (FieldDescriptor field : descriptor.getFields()) {
-            OneofDescriptor oneof = field.getRealContainingOneof();
-            if (oneof != null && oneof.getField(variant % oneof.getFieldCount()) != field) {
+            if (!isSetInVariant(field)) {
                 continue;
             }
             if (values >= MAX_VALUES) {
                 break;
             }
-            if (field.isMapField()) {
-                FieldDescriptor key = field.getMessageType().findFieldByNumber(1);
-                FieldDescriptor value = field.getMessageType().findFieldByNumber(2);
-                for (int i = 0; i < 2; i++) {
-                    Message.Builder entry = builder.newBuilderForField(field);
-                    Object entryValue = value(value, () -> entry.newBuilderForField(value));
-                    if (entryValue != null) {
-                        builder.addRepeatedField(field, entry.setField(key, key(key, i)).setField(value, entryValue).build());
-                    }
-                }
-            } else if (field.isRepeated()) {
-                for (int i = 0; i < 2; i++) {
-                    Object value = value(field, () -> builder.newBuilderForField(field));
-                    if (value != null) {
-                        builder.addRepeatedField(field, value);
-                    }
-                }
-            } else {
-                Object value = value(field, () -> builder.newBuilderForField(field));
-                if (value != null) {
-                    builder.setField(field, value);
-                }
-            }
+            fillField(builder, field);
         }
         filling.remove(descriptor);
         return builder.buildPartial();
     }
 
     /**
+     * @return false if another member of the field's oneof is set in this variant
+     */
+    private boolean isSetInVariant(FieldDescriptor field) {
+        OneofDescriptor oneof = field.getRealContainingOneof();
+        return oneof == null || oneof.getField(variant % oneof.getFieldCount()) == field;
+    }
+
+    private void fillField(Message.Builder builder, FieldDescriptor field) {
+        if (field.isMapField()) {
+            for (int i = 0; i < REPEATED_VALUES; i++) {
+                addMapEntry(builder, field, i);
+            }
+        } else if (field.isRepeated()) {
+            for (int i = 0; i < REPEATED_VALUES; i++) {
+                Object value = value(field, () -> builder.newBuilderForField(field));
+                if (value != null) {
+                    builder.addRepeatedField(field, value);
+                }
+            }
+        } else {
+            Object value = value(field, () -> builder.newBuilderForField(field));
+            if (value != null) {
+                builder.setField(field, value);
+            }
+        }
+    }
+
+    private void addMapEntry(Message.Builder builder, FieldDescriptor field, int index) {
+        FieldDescriptor keyField = field.getMessageType().findFieldByNumber(1);
+        FieldDescriptor valueField = field.getMessageType().findFieldByNumber(2);
+        Message.Builder entry = builder.newBuilderForField(field);
+        Object value = value(valueField, () -> entry.newBuilderForField(valueField));
+        if (value != null) {
+            entry.setField(keyField, key(keyField, index));
+            entry.setField(valueField, value);
+            builder.addRepeatedField(field, entry.build());
+        }
+    }
+
+    /**
      * @param builder builder for a message value
      * @return a value for the field, or null if left out
      */
-
     private Object value(FieldDescriptor field, Supplier<Message.Builder> builder) {
         values++;
         return switch (field.getJavaType()) {
@@ -147,7 +167,10 @@ final class WarmupMessages {
     private static EnumValueDescriptor enumValue(EnumDescriptor type) {
         // a value other than the default, if there is one
         List<EnumValueDescriptor> values = type.getValues();
-        return values.get(values.size() > 1 ? 1 : 0);
+        if (values.size() > 1) {
+            return values.get(1);
+        }
+        return values.getFirst();
     }
 
     private Message message(Descriptor type, Supplier<Message.Builder> builder) {
@@ -155,9 +178,15 @@ final class WarmupMessages {
         if (wellKnownType != null) {
             return switch (wellKnownType) {
                 case ANY -> null;
-                case TIMESTAMP -> Timestamp.newBuilder().setSeconds(1_700_000_000L).setNanos(123_000_000).build();
-                case DURATION -> Duration.newBuilder().setSeconds(90).setNanos(500_000_000).build();
-                case FIELD_MASK -> FieldMask.newBuilder().addPaths("foo_bar").addPaths("baz").build();
+                case TIMESTAMP ->
+                    Timestamp.newBuilder()
+                            .setSeconds(1_700_000_000L)
+                            .setNanos(123_000_000)
+                            .build();
+                case DURATION ->
+                    Duration.newBuilder().setSeconds(90).setNanos(500_000_000).build();
+                case FIELD_MASK ->
+                    FieldMask.newBuilder().addPaths("foo_bar").addPaths("baz").build();
                 case STRUCT -> struct();
                 case VALUE -> Value.newBuilder().setStructValue(struct()).build();
                 case LIST_VALUE -> listValue();

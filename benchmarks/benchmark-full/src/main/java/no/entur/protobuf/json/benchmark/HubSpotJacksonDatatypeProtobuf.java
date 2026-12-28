@@ -14,17 +14,18 @@ import tools.jackson.databind.json.JsonMapper;
  * as strings, unsigned integers as unsigned), with default values left out. It has no type registry, so google.protobuf.Any
  * values are written as regular messages. See HubSpotJacksonDatatypeProtobufTest for how the output differs from JsonFormat.
  */
-
 public final class HubSpotJacksonDatatypeProtobuf {
 
-    private HubSpotJacksonDatatypeProtobuf() {
-    }
+    private HubSpotJacksonDatatypeProtobuf() {}
 
     public static JsonMapper createMapper() {
         return JsonMapper.builder()
-                .addModule(new ProtobufModule(ProtobufJacksonConfig.builder().useCanonicalSerialization().build()))
+                .addModule(new ProtobufModule(ProtobufJacksonConfig.builder()
+                        .useCanonicalSerialization()
+                        .build()))
                 // omit default values and empty repeated fields and maps, like JsonFormat
-                .changeDefaultPropertyInclusion(inclusion -> inclusion.withValueInclusion(JsonInclude.Include.NON_DEFAULT))
+                .changeDefaultPropertyInclusion(
+                        inclusion -> inclusion.withValueInclusion(JsonInclude.Include.NON_DEFAULT))
                 .build();
     }
 
@@ -32,7 +33,6 @@ public final class HubSpotJacksonDatatypeProtobuf {
      * @param mapper mapper with the module
      * @return writer, e.g. for comparing with JsonFormat
      */
-
     public static ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> createWriter(JsonMapper mapper) {
         return new ProtobufJsonWriter<>() {
             @Override

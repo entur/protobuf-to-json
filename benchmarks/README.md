@@ -22,7 +22,6 @@ runs, or `-rf csv -rff results.csv` to save the results. The results in [PERFORM
 ```
 java -jar benchmarks/benchmark-full/target/benchmarks.jar '^no.entur.protobuf.json.benchmark.((Filtered)?ProtobufJsonWriter|ProtobufJsonString|BinaryAndJson)Benchmark' -f 2 -wi 3 -i 5 -prof gc
 java -jar benchmarks/benchmark-lite/target/benchmarks.jar -f 2 -wi 3 -i 5 -prof gc
-java -jar benchmarks/benchmark-full/target/benchmarks.jar '^no.entur.protobuf.json.benchmark.StreamWriterJitBenchmark' -f 2 -wi 3 -i 5
 java -jar benchmarks/benchmark-full/target/benchmarks.jar '^no.entur.protobuf.json.benchmark.BinarySerializationBenchmark' -f 5 -wi 3 -i 5 -rf json
 java -cp benchmarks/benchmark-full/target/benchmarks.jar no.entur.protobuf.json.benchmark.MemoryFootprint
 ```
@@ -42,7 +41,7 @@ them as files, written by `PayloadFiles` during their build.
 ## Full protobuf messages (`benchmark-full`)
 Each benchmark writes a message as UTF-8 to an output stream, the JSON writers through a JSON generator, like a JSON log
 encoder does. The setup serializes the message to binary, like an application which sends it does, as this affects how the
-JIT compiles the generated serialization code, which the stream writer uses.
+JIT compiles the generated serialization code, which the transcoding writer uses.
 
 `ProtobufJsonWriterBenchmark`, without filtering:
 
@@ -53,7 +52,6 @@ JIT compiles the generated serialization code, which the stream writer uses.
 | `curioswitch` | [curioswitch protobuf-jackson](https://github.com/curioswitch/protobuf-jackson) 2.8.1, which uses Jackson 2, with its own generator writing to the output stream |
 | `curioswitchRawValue` | the same, but within a Jackson 3 generator, like a JSON log encoder: as a raw value, which must be a `String` |
 | `transcode` | `TranscodingProtobufJsonWriter` |
-| `stream` | `CodedOutputStreamProtobufJsonWriter` |
 | `accessor` | `AccessorProtobufJsonWriter` |
 | `binary` | `toByteArray()`, for reference |
 
@@ -67,16 +65,12 @@ then writing it as JSON, in sequence, like an application which sends a message 
 the writers of this project (which write UTF-8, then decode it), JsonFormat's printer, and `writeValueAsString()` of the
 other libraries (which write characters).
 
-`FilteredProtobufJsonWriterBenchmark`: the `transcode`, `stream` and `accessor` writers with the filters below.
+`FilteredProtobufJsonWriterBenchmark`: the `transcode` and `accessor` writers with the filters below.
 
-The JIT compiles the generated serialization code, which the stream writer uses, for the `CodedOutputStream` types it has
-seen in use:
+How the JIT affects the writers:
 
- * `StreamWriterJitBenchmark` measures the stream writer (and the transcoding and accessor writers and curioswitch
-   protobuf-jackson, for comparison) depending on whether the message types are also serialized to binary in the same JVM:
-   never, once, with `toByteArray()`, or with `toByteArray()` and `writeTo(OutputStream)`
  * `BinarySerializationBenchmark` measures binary serialization (`toByteArray()` or `writeTo(OutputStream)`) when the
-   messages are also written as JSON, with the stream, transcoding or accessor writer, or curioswitch protobuf-jackson, in
+   messages are also written as JSON, with the transcoding or accessor writer, or curioswitch protobuf-jackson, in
    the same JVM; or, for reference, when the JVM runs unrelated code (regular expressions, formatting and a `TreeMap`).
    Binary serialization of the large payload is compiled in one of two ways (about 14 or 17 microseconds) depending on
    what else the JVM does, so the results are the medians of five JVMs

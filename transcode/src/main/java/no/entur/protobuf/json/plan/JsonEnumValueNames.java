@@ -17,16 +17,13 @@ import com.google.protobuf.NullValue;
  * The option is only looked up for enum values which have options, so that the option and the reflection-based access
  * to it are only loaded if an enum value could have a custom name.
  */
-
 final class JsonEnumValueNames {
 
-    private JsonEnumValueNames() {
-    }
+    private JsonEnumValueNames() {}
 
     /**
      * @return whether custom JSON names are looked up, i.e. whether this protobuf-java-util version has the option
      */
-
     static boolean isAvailable() {
         return Option.OPTION != null;
     }
@@ -35,7 +32,6 @@ final class JsonEnumValueNames {
      * @param value enum value
      * @return the custom JSON name of the value if it has one, otherwise its name
      */
-
     static String getJsonName(EnumValueDescriptor value) {
         if (value.toProto().hasOptions() && Option.OPTION != null) {
             String name = Option.getCustomName(Option.OPTION, Option.NAME, value);
@@ -58,7 +54,9 @@ final class JsonEnumValueNames {
             FieldDescriptor name = null;
             try {
                 option = getOption();
-                name = ((Message) option.getMessageDefaultInstance()).getDescriptorForType().findFieldByName("string");
+                name = ((Message) option.getMessageDefaultInstance())
+                        .getDescriptorForType()
+                        .findFieldByName("string");
                 // the generated code of the option checks the protobuf-java version when it is first used
                 getCustomName(option, name, NullValue.NULL_VALUE.getValueDescriptor());
             } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
@@ -69,8 +67,7 @@ final class JsonEnumValueNames {
             NAME = name;
         }
 
-        private Option() {
-        }
+        private Option() {}
 
         @SuppressWarnings("unchecked")
         private static ExtensionLite<EnumValueOptions, ?> getOption() throws ReflectiveOperationException {
@@ -78,7 +75,8 @@ final class JsonEnumValueNames {
             return (ExtensionLite<EnumValueOptions, ?>) type.getField("json").get(null);
         }
 
-        private static String getCustomName(ExtensionLite<EnumValueOptions, ?> option, FieldDescriptor name, EnumValueDescriptor value) {
+        private static String getCustomName(
+                ExtensionLite<EnumValueOptions, ?> option, FieldDescriptor name, EnumValueDescriptor value) {
             Message options = (Message) value.getOptions().getExtension(option);
             if (name != null && options.hasField(name)) {
                 return (String) options.getField(name);

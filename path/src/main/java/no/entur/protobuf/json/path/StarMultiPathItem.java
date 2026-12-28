@@ -7,7 +7,6 @@ import java.util.List;
  * <br><br>
  * Ported from json-log-filter (Apache-2.0).
  */
-
 class StarMultiPathItem extends PathItem {
 
     private final String[] fieldNames;

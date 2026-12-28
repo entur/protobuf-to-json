@@ -2,11 +2,7 @@ package no.entur.protobuf.json.transcode;
 
 import com.google.protobuf.Any;
 import com.google.protobuf.BoolValue;
-import com.google.protobuf.ByteString;
 import com.google.protobuf.BytesValue;
-import com.google.protobuf.CodedInputStream;
-import com.google.protobuf.Descriptors.Descriptor;
-import com.google.protobuf.Descriptors.EnumValueDescriptor;
 import com.google.protobuf.Descriptors.FieldDescriptor;
 import com.google.protobuf.DoubleValue;
 import com.google.protobuf.Duration;
@@ -14,7 +10,6 @@ import com.google.protobuf.FieldMask;
 import com.google.protobuf.FloatValue;
 import com.google.protobuf.Int32Value;
 import com.google.protobuf.Int64Value;
-import com.google.protobuf.InvalidProtocolBufferException;
 import com.google.protobuf.ListValue;
 import com.google.protobuf.Message;
 import com.google.protobuf.MessageOrBuilder;
@@ -27,6 +22,9 @@ import com.google.protobuf.Value;
 import com.google.protobuf.WireFormat;
 import com.google.protobuf.util.FieldMaskUtil;
 import com.google.protobuf.util.JsonFormat;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.Map;
 import no.entur.protobuf.json.ProtobufJsonWriter;
 import no.entur.protobuf.json.UnresolvedAny;
 import no.entur.protobuf.json.filter.JsonFilter;
@@ -39,16 +37,10 @@ import no.entur.protobuf.json.plan.MessagePlan.FieldInfo;
 import no.entur.protobuf.json.plan.MessagePlan.Plans;
 import no.entur.protobuf.json.plan.ProtobufJsonWriterSupport;
 import no.entur.protobuf.json.plan.WellKnownType;
+import no.entur.protobuf.json.transcode.MessageFields.RepeatedFieldState;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.SerializableString;
 import tools.jackson.core.io.SerializedString;
-
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
 
 /**
  * {@linkplain TranscodingProtobufJsonWriter} with filtering, like json-log-filter:
@@ -66,31 +58,24 @@ import java.util.Set;
  * <br><br>
  * The methods return false when writing stopped because of max size.
  */
-
 public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> {
 
     private static final byte[] EMPTY = new byte[0];
 
-    // state of a repeated or map field
-    private static final int NOT_OPENED = 0;
-    private static final int OPENED = 1;
-    private static final int ANONYMIZED = 2; // opened, values are anonymized
-    private static final int PRUNED = 3;     // replaced as a whole; the remaining values are skipped
-
     private final Plans plans;
-    private final JsonFormat.TypeRegistry typeRegistry;
+    private final AnyTypeResolver anyTypeResolver;
     private final JsonFilter filter;
-    private final UnresolvedAny unresolvedAny;
 
-    public FilteringTranscodingProtobufJsonWriter(Plans plans, JsonFormat.TypeRegistry typeRegistry, JsonFilter filter) {
+    public FilteringTranscodingProtobufJsonWriter(
+            Plans plans, JsonFormat.TypeRegistry typeRegistry, JsonFilter filter) {
         this(plans, typeRegistry, filter, UnresolvedAny.FAIL);
     }
 
-    public FilteringTranscodingProtobufJsonWriter(Plans plans, JsonFormat.TypeRegistry typeRegistry, JsonFilter filter, UnresolvedAny unresolvedAny) {
+    public FilteringTranscodingProtobufJsonWriter(
+            Plans plans, JsonFormat.TypeRegistry typeRegistry, JsonFilter filter, UnresolvedAny unresolvedAny) {
         this.plans = plans;
-        this.typeRegistry = typeRegistry;
+        this.anyTypeResolver = new AnyTypeResolver(plans, typeRegistry, unresolvedAny);
         this.filter = filter;
-        this.unresolvedAny = Objects.requireNonNull(unresolvedAny, "unresolvedAny");
     }
 
     public JsonFilter getFilter() {
@@ -99,14 +84,8 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
 
     @Override
     public boolean write(MessageOrBuilder message, JsonGenerator generator) {
-        Message m;
-        if (message instanceof Message msg) {
-            m = msg;
-        } else {
-            m = ((Message.Builder) message).buildPartial();
-        }
         try {
-            return write(m, new FilteredJsonValues(filter, generator));
+            return write(ProtobufJsonWriterSupport.toMessage(message), new FilteredJsonValues(filter, generator));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -125,7 +104,6 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
      * @return true if the whole message was written, false if writing stopped because of the max size
      * @throws IOException if writing fails
      */
-
     public boolean write(Message message, FilteredJsonValues values) throws IOException {
         MessagePlan plan = plans.get(message.getDescriptorForType());
         if (plan.wellKnownType != null) {
@@ -145,8 +123,17 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
      * @param nameSize  size of the field name
      * @param anonymize whether to anonymize all values
      */
-
-    public boolean writeMessage(byte[] bytes, int offset, int length, MessagePlan plan, FilteredJsonValues values, String typeUrl, SerializableString name, int nameSize, boolean anonymize) throws IOException {
+    public boolean writeMessage(
+            byte[] bytes,
+            int offset,
+            int length,
+            MessagePlan plan,
+            FilteredJsonValues values,
+            String typeUrl,
+            SerializableString name,
+            int nameSize,
+            boolean anonymize)
+            throws IOException {
         if (!values.startObject(name, nameSize)) {
             return false;
         }
@@ -155,15 +142,14 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
             writing = writeTypeUrl(values, typeUrl, anonymize);
         }
         if (writing) {
-            CodedInputStream input = CodedInputStream.newInstance(bytes, offset, length);
-            writing = writeFields(input, bytes, offset, plan, values, anonymize);
+            writing = writeFields(new WireInput(bytes, offset, length), plan, values, anonymize);
         }
         values.endObject();
         return writing;
     }
 
     private static boolean writeTypeUrl(FilteredJsonValues values, String typeUrl, boolean anonymize) {
-        FilterType type = anonymize ? FilterType.ANON : values.match(FilteredJsonValues.TYPE_NAME);
+        FilterType type = values.match(FilteredJsonValues.TYPE_NAME, anonymize);
         int nameSize = values.getNameSize(FilteredJsonValues.TYPE_NAME);
         if (type != null) {
             return values.writeFiltered(FilteredJsonValues.TYPE_NAME, nameSize, type);
@@ -171,366 +157,411 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
         return values.writeString(FilteredJsonValues.TYPE_NAME, nameSize, typeUrl);
     }
 
+    // ---- fields ----
+
     /**
      * Write fields until the end of the input (or the current limit), or until an end group tag.
      *
-     * @param base offset of the input within the bytes
      * @return false if writing stopped
      */
-
-    private boolean writeFields(CodedInputStream input, byte[] bytes, int base, MessagePlan plan, FilteredJsonValues values, boolean anonymize) throws IOException {
-        FieldInfo open = null;   // current repeated or map field
-        int state = NOT_OPENED;  // state of the current repeated or map field
-        int last = 0;            // last field number
-        Set<String> keys = null; // keys of the current map field
-        while (true) {
-            int tag = input.readTag();
-            if (tag == 0) {
-                break;
-            }
-            int wireType = WireFormat.getTagWireType(tag);
-            if (wireType == WireFormat.WIRETYPE_END_GROUP) {
-                break;
-            }
-            int number = WireFormat.getTagFieldNumber(tag);
-
-            FieldInfo field;
-            if (open != null && open.number == number) {
-                field = open;
-            } else {
-                if (open != null) {
-                    close(values, open, state);
-                    open = null;
-                }
-                field = plan.getField(number);
-                if (field == null || number <= last) {
-                    // unknown field, extension or out of order
-                    input.skipField(tag);
-                    continue;
-                }
-                last = number;
-                if (field.repeated) {
-                    open = field;
-                    state = NOT_OPENED;
-                    if (field.map) {
-                        if (keys == null) {
-                            keys = new HashSet<>();
-                        } else {
-                            keys.clear();
-                        }
-                    }
-                }
-            }
-            if (!field.accepts(wireType)) {
-                input.skipField(tag);
-                continue;
-            }
-
-            if (field.repeated) {
-                if (state == PRUNED) {
-                    input.skipField(tag);
-                    continue;
-                }
-                if (field.map) {
-                    state = writeMapEntry(input, bytes, base, field, values, state, keys, anonymize);
-                } else if (field.packable && wireType == WireFormat.WIRETYPE_LENGTH_DELIMITED) {
-                    int limit = input.pushLimit(input.readRawVarint32());
-                    while (input.getBytesUntilLimit() > 0) {
-                        state = writeElement(input, bytes, base, field, values, state, anonymize, -1);
-                        if (state == PRUNED) {
-                            input.skipRawBytes(input.getBytesUntilLimit());
-                            break;
-                        }
-                        if (values.isStopped()) {
-                            break;
-                        }
-                    }
-                    input.popLimit(limit);
-                } else {
-                    state = writeElement(input, bytes, base, field, values, state, anonymize, tag);
-                }
-                if (values.isStopped()) {
-                    close(values, open, state);
-                    return false;
-                }
-            } else if (field.closedEnum) {
-                int value = (int) input.readRawVarint64();
-                if (isKnown(field, value)) {
-                    FilterType type = anonymize ? FilterType.ANON : values.match(field);
-                    int nameSize = values.getNameSize(field);
-                    boolean written = type != null ? values.writeFiltered(field.name, nameSize, type) : values.writeEnum(field.name, nameSize, field.enumNames, value);
-                    if (!written) {
-                        return false;
-                    }
-                }
-            } else {
-                FilterType type = anonymize ? FilterType.ANON : values.match(field);
-                int nameSize = values.getNameSize(field);
-                if (type == FilterType.PRUNE) {
-                    if (!values.writePruned(field.name, nameSize)) {
-                        return false;
-                    }
-                    input.skipField(tag);
-                } else if (!writeValue(input, bytes, base, field, values, field.name, nameSize, type == FilterType.ANON)) {
-                    return false;
-                }
+    private boolean writeFields(WireInput input, MessagePlan plan, FilteredJsonValues values, boolean anonymize)
+            throws IOException {
+        MessageFields fields = new MessageFields(plan);
+        for (int tag = input.readTag(); !WireInput.isEndOfFields(tag); tag = input.readTag()) {
+            FieldInfo field = selectField(fields, WireFormat.getTagFieldNumber(tag), values);
+            if (!writeField(input, tag, field, fields, values, anonymize)) {
+                endRepeatedField(fields, values);
+                return false;
             }
         }
-        if (open != null) {
-            close(values, open, state);
-        }
+        endRepeatedField(fields, values);
         return true;
     }
 
     /**
-     * Write an element of a repeated (not map) field.
-     *
-     * @param tag tag of a value which is not packed, or -1
-     * @return new state
+     * @return the field with the number, or null if it must be skipped
      */
-
-    private int writeElement(CodedInputStream input, byte[] bytes, int base, FieldInfo field, FilteredJsonValues values, int state, boolean anonymize, int tag) throws IOException {
-        if (field.closedEnum) {
-            int value = (int) input.readRawVarint64();
-            if (!isKnown(field, value)) {
-                return state;
-            }
-            state = open(values, field, state, anonymize);
-            if (state == OPENED) {
-                values.writeEnum(null, 0, field.enumNames, value);
-            } else if (state == ANONYMIZED) {
-                values.writeAnonymized(null, 0);
-            }
-            return state;
+    private static FieldInfo selectField(MessageFields fields, int number, FilteredJsonValues values) {
+        if (fields.isCurrentRepeatedField(number)) {
+            return fields.getRepeatedField();
         }
-        state = open(values, field, state, anonymize);
-        if (state == OPENED || state == ANONYMIZED) {
-            writeValue(input, bytes, base, field, values, null, 0, state == ANONYMIZED);
-        } else if (state == PRUNED && tag != -1) {
+        endRepeatedField(fields, values);
+        return fields.next(number);
+    }
+
+    private boolean writeField(
+            WireInput input,
+            int tag,
+            FieldInfo field,
+            MessageFields fields,
+            FilteredJsonValues values,
+            boolean anonymize)
+            throws IOException {
+        if (field == null || !field.accepts(WireFormat.getTagWireType(tag))) {
             input.skipField(tag);
+            return true;
         }
-        return state;
+        if (field.repeated) {
+            writeRepeatedField(input, tag, field, fields, values, anonymize);
+            return !values.isStopped();
+        }
+        if (field.closedEnum) {
+            return writeClosedEnumField(input, field, values, anonymize);
+        }
+        return writeSingularField(input, tag, field, values, anonymize);
     }
 
-    private static boolean isKnown(FieldInfo field, int value) {
-        return field.enumNames.getName(value) != null || field.enumNames.isNullValue();
-    }
-
-    /**
-     * Start a repeated or map field, when its first value is written.
-     *
-     * @return new state; not opened if writing stopped
-     */
-
-    private static int open(FilteredJsonValues values, FieldInfo field, int state, boolean anonymize) {
-        if (state != NOT_OPENED) {
-            return state;
-        }
-        FilterType type = anonymize ? FilterType.ANON : values.match(field);
+    private boolean writeSingularField(
+            WireInput input, int tag, FieldInfo field, FilteredJsonValues values, boolean anonymize)
+            throws IOException {
+        FilterType type = values.match(field, anonymize);
         int nameSize = values.getNameSize(field);
         if (type == FilterType.PRUNE) {
-            return values.writePruned(field.name, nameSize) ? PRUNED : NOT_OPENED;
+            input.skipField(tag);
+            return values.writePruned(field.name, nameSize);
         }
-        boolean started = field.map ? values.startObject(field.name, nameSize) : values.startArray(field.name, nameSize);
-        if (!started) {
-            return NOT_OPENED;
-        }
-        return type == FilterType.ANON ? ANONYMIZED : OPENED;
+        return writeValue(input, field, values, field.name, nameSize, type == FilterType.ANON);
     }
 
-    private static void close(FilteredJsonValues values, FieldInfo field, int state) {
-        if (state == OPENED || state == ANONYMIZED) {
-            if (field.map) {
-                values.endObject();
-            } else {
-                values.endArray();
+    private static boolean writeClosedEnumField(
+            WireInput input, FieldInfo field, FilteredJsonValues values, boolean anonymize) throws IOException {
+        int number = (int) input.readVarint();
+        if (!field.isKnownEnumNumber(number)) {
+            return true;
+        }
+        FilterType type = values.match(field, anonymize);
+        return writeFilteredEnum(field, number, values, field.name, values.getNameSize(field), type);
+    }
+
+    /**
+     * @param type how to filter the value, or null to write it as is
+     */
+    private static boolean writeFilteredEnum(
+            FieldInfo field,
+            int number,
+            FilteredJsonValues values,
+            SerializableString name,
+            int nameSize,
+            FilterType type) {
+        if (type != null) {
+            return values.writeFiltered(name, nameSize, type);
+        }
+        return values.writeEnum(name, nameSize, field.enumNames, number);
+    }
+
+    // ---- repeated and map fields ----
+
+    private void writeRepeatedField(
+            WireInput input,
+            int tag,
+            FieldInfo field,
+            MessageFields fields,
+            FilteredJsonValues values,
+            boolean anonymize)
+            throws IOException {
+        if (fields.isPruned()) {
+            input.skipField(tag);
+        } else if (field.map) {
+            writeMapEntry(input, field, fields, values, anonymize);
+        } else if (WireInput.isPacked(tag, field)) {
+            writePackedElements(input, field, fields, values, anonymize);
+        } else {
+            writeElement(input, field, fields, values, anonymize);
+            if (fields.isPruned() && !field.closedEnum) {
+                // the element which started the field; closed enum values are already read
+                input.skipField(tag);
             }
+        }
+    }
+
+    private void writePackedElements(
+            WireInput input, FieldInfo field, MessageFields fields, FilteredJsonValues values, boolean anonymize)
+            throws IOException {
+        int limit = input.pushLimit(input.readLength());
+        while (input.hasBytesUntilLimit() && !values.isStopped()) {
+            writeElement(input, field, fields, values, anonymize);
+            if (fields.isPruned()) {
+                input.skipToLimit();
+            }
+        }
+        input.popLimit(limit);
+    }
+
+    /**
+     * Write an element of a repeated field. Unless it is a closed enum value, the element is not read if the field is pruned.
+     */
+    private void writeElement(
+            WireInput input, FieldInfo field, MessageFields fields, FilteredJsonValues values, boolean anonymize)
+            throws IOException {
+        if (field.closedEnum) {
+            writeClosedEnumElement(input, field, fields, values, anonymize);
+            return;
+        }
+        startRepeatedField(field, fields, values, anonymize);
+        if (fields.isStarted()) {
+            writeValue(input, field, values, null, 0, fields.isAnonymized());
+        }
+    }
+
+    private static void writeClosedEnumElement(
+            WireInput input, FieldInfo field, MessageFields fields, FilteredJsonValues values, boolean anonymize)
+            throws IOException {
+        int number = (int) input.readVarint();
+        if (!field.isKnownEnumNumber(number)) {
+            return;
+        }
+        startRepeatedField(field, fields, values, anonymize);
+        if (fields.isAnonymized()) {
+            values.writeAnonymized(null, 0);
+        } else if (fields.isStarted()) {
+            values.writeEnum(null, 0, field.enumNames, number);
         }
     }
 
     /**
-     * Write a single (non-packed) value.
+     * Start the array or object of a repeated or map field when its first value is written, or replace it if it is pruned.
+     * It is not started if writing stopped.
      */
-
-    private boolean writeValue(CodedInputStream input, byte[] bytes, int base, FieldInfo field, FilteredJsonValues values, SerializableString name, int nameSize, boolean anonymize) throws IOException {
-        switch (field.type) {
-            case MESSAGE -> {
-                int length = input.readRawVarint32();
-                return writeMessageValue(input, bytes, base, field.getMessagePlan(), length, values, name, nameSize, anonymize);
+    private static void startRepeatedField(
+            FieldInfo field, MessageFields fields, FilteredJsonValues values, boolean anonymize) {
+        if (fields.state != RepeatedFieldState.NOT_STARTED) {
+            return;
+        }
+        FilterType type = values.match(field, anonymize);
+        int nameSize = values.getNameSize(field);
+        if (type == FilterType.PRUNE) {
+            if (values.writePruned(field.name, nameSize)) {
+                fields.state = RepeatedFieldState.PRUNED;
             }
-            case GROUP -> {
-                if (!values.startObject(name, nameSize)) {
-                    return false;
-                }
-                boolean writing = writeFields(input, bytes, base, field.getMessagePlan(), values, anonymize);
-                values.endObject();
-                return writing;
-            }
-            case STRING -> {
-                int length = input.readRawVarint32();
-                boolean written;
-                if (anonymize) {
-                    written = values.writeAnonymized(name, nameSize);
-                } else {
-                    written = values.writeUtf8(name, nameSize, field.validateUtf8, bytes, base + input.getTotalBytesRead(), length);
-                }
-                input.skipRawBytes(length);
-                return written;
-            }
-            case BYTES -> {
-                int length = input.readRawVarint32();
-                boolean written;
-                if (anonymize) {
-                    written = values.writeAnonymized(name, nameSize);
-                } else {
-                    written = values.writeBase64(name, nameSize, bytes, base + input.getTotalBytesRead(), length);
-                }
-                input.skipRawBytes(length);
-                return written;
-            }
-            case FIXED32, SFIXED32, FLOAT -> {
-                int raw = input.readRawLittleEndian32();
-                return anonymize ? values.writeAnonymized(name, nameSize) : values.writeFixed32(name, nameSize, field, raw);
-            }
-            case FIXED64, SFIXED64, DOUBLE -> {
-                long raw = input.readRawLittleEndian64();
-                return anonymize ? values.writeAnonymized(name, nameSize) : values.writeFixed64(name, nameSize, field, raw);
-            }
-            default -> {
-                long raw = input.readRawVarint64();
-                return anonymize ? values.writeAnonymized(name, nameSize) : values.writeVarint(name, nameSize, field, raw);
-            }
+            return;
+        }
+        if (!startArrayOrObject(field, values, nameSize)) {
+            return;
+        }
+        if (type == FilterType.ANON) {
+            fields.state = RepeatedFieldState.ANONYMIZED;
+        } else {
+            fields.state = RepeatedFieldState.STARTED;
         }
     }
 
-    private boolean writeMessageValue(CodedInputStream input, byte[] bytes, int base, MessagePlan plan, int length, FilteredJsonValues values, SerializableString name, int nameSize, boolean anonymize) throws IOException {
-        if (plan.wellKnownType != null) {
-            boolean written = writeWellKnown(plan.wellKnownType, bytes, base + input.getTotalBytesRead(), length, values, name, nameSize, anonymize);
-            input.skipRawBytes(length);
-            return written;
+    private static boolean startArrayOrObject(FieldInfo field, FilteredJsonValues values, int nameSize) {
+        if (field.map) {
+            return values.startObject(field.name, nameSize);
         }
-        if (!values.startObject(name, nameSize)) {
-            return false;
+        return values.startArray(field.name, nameSize);
+    }
+
+    /**
+     * End the array or object of the current repeated or map field, if there is one and it was started.
+     */
+    private static void endRepeatedField(MessageFields fields, FilteredJsonValues values) {
+        FieldInfo field = fields.getRepeatedField();
+        if (field == null || !fields.isStarted()) {
+            return;
         }
-        int limit = input.pushLimit(length);
-        boolean writing = writeFields(input, bytes, base, plan, values, anonymize);
-        input.popLimit(limit);
-        values.endObject();
-        return writing;
+        if (field.map) {
+            values.endObject();
+        } else {
+            values.endArray();
+        }
     }
 
     /**
      * Write a map entry. Entries with a key already written are skipped, so that no JSON key is written twice.
      * Map keys are matched like field names.
-     *
-     * @param keys keys already written for the map field
-     * @return new state
      */
-
-    private int writeMapEntry(CodedInputStream input, byte[] bytes, int base, FieldInfo field, FilteredJsonValues values, int state, Set<String> keys, boolean anonymize) throws IOException {
-        FieldInfo keyField = field.mapKey;
-        FieldInfo valueField = field.mapValue;
-
-        int limit = input.pushLimit(input.readRawVarint32());
-        String key = null;
-        boolean done = false;
-        while (true) {
-            int tag = input.readTag();
-            if (tag == 0) {
-                break;
-            }
-            int number = WireFormat.getTagFieldNumber(tag);
-            int wireType = WireFormat.getTagWireType(tag);
-            if (!done && number == 1 && keyField.accepts(wireType)) {
-                key = readKey(input, keyField, wireType);
-            } else if (!done && number == 2 && valueField.accepts(wireType)) {
-                done = true;
-                String name = key != null ? key : JsonValues.defaultKey(keyField);
-                if (valueField.closedEnum) {
-                    int value = (int) input.readRawVarint64();
-                    // protobuf keeps entries with unknown closed enum values as unknown fields
-                    if (isKnown(valueField, value) && keys.add(name)) {
-                        state = open(values, field, state, anonymize);
-                        if (state == OPENED || state == ANONYMIZED) {
-                            SerializableString keyName = new SerializedString(name);
-                            int nameSize = values.getNameSize(keyName);
-                            FilterType type = state == ANONYMIZED ? FilterType.ANON : values.match(name);
-                            if (type != null) {
-                                values.writeFiltered(keyName, nameSize, type);
-                            } else {
-                                values.writeEnum(keyName, nameSize, valueField.enumNames, value);
-                            }
-                        }
-                    }
-                } else if (keys.add(name)) {
-                    state = open(values, field, state, anonymize);
-                    if (state == OPENED || state == ANONYMIZED) {
-                        SerializableString keyName = new SerializedString(name);
-                        int nameSize = values.getNameSize(keyName);
-                        FilterType type = state == ANONYMIZED ? FilterType.ANON : values.match(name);
-                        if (type == FilterType.PRUNE) {
-                            values.writePruned(keyName, nameSize);
-                            input.skipField(tag);
-                        } else {
-                            writeValue(input, bytes, base, valueField, values, keyName, nameSize, type == FilterType.ANON);
-                        }
-                    } else {
-                        input.skipField(tag);
-                    }
-                } else {
-                    input.skipField(tag);
-                }
+    private void writeMapEntry(
+            WireInput input, FieldInfo field, MessageFields fields, FilteredJsonValues values, boolean anonymize)
+            throws IOException {
+        int limit = input.pushLimit(input.readLength());
+        String key = JsonValues.defaultKey(field.mapKey);
+        boolean valueRead = false;
+        for (int tag = input.readTag(); tag != 0; tag = input.readTag()) {
+            if (valueRead) {
+                input.skipField(tag);
+            } else if (WireInput.isMapKey(tag, field.mapKey)) {
+                key = input.readMapKey(tag, field.mapKey);
+            } else if (WireInput.isMapValue(tag, field.mapValue)) {
+                writeMapValue(input, tag, field, key, fields, values, anonymize);
+                valueRead = true;
                 if (values.isStopped()) {
+                    // the value may not have been read to its end, so no tag can be read after it
                     break;
                 }
             } else {
                 input.skipField(tag);
             }
         }
-        if (!done && !values.isStopped()) {
-            String name = key != null ? key : JsonValues.defaultKey(keyField);
-            if (keys.add(name)) {
-                state = open(values, field, state, anonymize);
-                if (state == OPENED || state == ANONYMIZED) {
-                    SerializableString keyName = new SerializedString(name);
-                    int nameSize = values.getNameSize(keyName);
-                    FilterType type = state == ANONYMIZED ? FilterType.ANON : values.match(name);
-                    if (type == FilterType.PRUNE) {
-                        values.writePruned(keyName, nameSize);
-                    } else {
-                        writeDefault(valueField, values, keyName, nameSize, type == FilterType.ANON);
-                    }
-                }
-            }
+        if (!valueRead && startMapEntry(field, key, fields, values, anonymize)) {
+            writeDefaultMapValue(field.mapValue, key, fields, values);
         }
         input.popLimit(limit);
-        return state;
     }
 
-    private static String readKey(CodedInputStream input, FieldInfo keyField, int wireType) throws IOException {
-        return switch (wireType) {
-            case WireFormat.WIRETYPE_VARINT -> JsonValues.varintKey(keyField, input.readRawVarint64());
-            case WireFormat.WIRETYPE_FIXED32 -> JsonValues.fixed32Key(keyField, input.readRawLittleEndian32());
-            case WireFormat.WIRETYPE_FIXED64 -> JsonValues.fixed64Key(keyField, input.readRawLittleEndian64());
-            default -> input.readString();
+    /**
+     * Start the map field, if this is its first entry.
+     *
+     * @return true if the entry should be written: its key is new, the map is not pruned, and max size is not reached
+     */
+    private static boolean startMapEntry(
+            FieldInfo field, String key, MessageFields fields, FilteredJsonValues values, boolean anonymize) {
+        if (!fields.addMapKey(key)) {
+            return false;
+        }
+        startRepeatedField(field, fields, values, anonymize);
+        return fields.isStarted();
+    }
+
+    private void writeMapValue(
+            WireInput input,
+            int tag,
+            FieldInfo field,
+            String key,
+            MessageFields fields,
+            FilteredJsonValues values,
+            boolean anonymize)
+            throws IOException {
+        FieldInfo valueField = field.mapValue;
+        if (valueField.closedEnum) {
+            int number = (int) input.readVarint();
+            // protobuf keeps entries with unknown closed enum values as unknown fields
+            if (valueField.isKnownEnumNumber(number) && startMapEntry(field, key, fields, values, anonymize)) {
+                SerializableString name = new SerializedString(key);
+                FilterType type = values.match(key, fields.isAnonymized());
+                writeFilteredEnum(valueField, number, values, name, values.getNameSize(name), type);
+            }
+            return;
+        }
+        if (!startMapEntry(field, key, fields, values, anonymize)) {
+            input.skipField(tag);
+            return;
+        }
+        SerializableString name = new SerializedString(key);
+        int nameSize = values.getNameSize(name);
+        FilterType type = values.match(key, fields.isAnonymized());
+        if (type == FilterType.PRUNE) {
+            values.writePruned(name, nameSize);
+            input.skipField(tag);
+        } else {
+            writeValue(input, valueField, values, name, nameSize, type == FilterType.ANON);
+        }
+    }
+
+    private void writeDefaultMapValue(FieldInfo valueField, String key, MessageFields fields, FilteredJsonValues values)
+            throws IOException {
+        SerializableString name = new SerializedString(key);
+        int nameSize = values.getNameSize(name);
+        FilterType type = values.match(key, fields.isAnonymized());
+        if (type == FilterType.PRUNE) {
+            values.writePruned(name, nameSize);
+        } else {
+            writeDefault(valueField, values, name, nameSize, type == FilterType.ANON);
+        }
+    }
+
+    // ---- values ----
+
+    /**
+     * Write a single (non-packed) value.
+     */
+    private boolean writeValue(
+            WireInput input,
+            FieldInfo field,
+            FilteredJsonValues values,
+            SerializableString name,
+            int nameSize,
+            boolean anonymize)
+            throws IOException {
+        if (field.type == FieldDescriptor.Type.MESSAGE) {
+            return writeMessageValue(input, field.getMessagePlan(), values, name, nameSize, anonymize);
+        }
+        if (field.type == FieldDescriptor.Type.GROUP) {
+            return writeGroupValue(input, field.getMessagePlan(), values, name, nameSize, anonymize);
+        }
+        if (anonymize) {
+            input.skipScalar(field);
+            return values.writeAnonymized(name, nameSize);
+        }
+        return writeScalarValue(input, field, values, name, nameSize);
+    }
+
+    private static boolean writeScalarValue(
+            WireInput input, FieldInfo field, FilteredJsonValues values, SerializableString name, int nameSize)
+            throws IOException {
+        return switch (field.type) {
+            case STRING -> {
+                int length = input.readLength();
+                boolean written =
+                        values.writeUtf8(name, nameSize, field.validateUtf8, input.bytes, input.position(), length);
+                input.skipBytes(length);
+                yield written;
+            }
+            case BYTES -> {
+                int length = input.readLength();
+                boolean written = values.writeBase64(name, nameSize, input.bytes, input.position(), length);
+                input.skipBytes(length);
+                yield written;
+            }
+            case FIXED32, SFIXED32, FLOAT -> values.writeFixed32(name, nameSize, field, input.readFixed32());
+            case FIXED64, SFIXED64, DOUBLE -> values.writeFixed64(name, nameSize, field, input.readFixed64());
+            default -> values.writeVarint(name, nameSize, field, input.readVarint());
         };
+    }
+
+    private boolean writeGroupValue(
+            WireInput input,
+            MessagePlan plan,
+            FilteredJsonValues values,
+            SerializableString name,
+            int nameSize,
+            boolean anonymize)
+            throws IOException {
+        if (!values.startObject(name, nameSize)) {
+            return false;
+        }
+        boolean writing = writeFields(input, plan, values, anonymize);
+        values.endObject();
+        return writing;
+    }
+
+    private boolean writeMessageValue(
+            WireInput input,
+            MessagePlan plan,
+            FilteredJsonValues values,
+            SerializableString name,
+            int nameSize,
+            boolean anonymize)
+            throws IOException {
+        int length = input.readLength();
+        if (plan.wellKnownType != null) {
+            boolean written = writeWellKnown(
+                    plan.wellKnownType, input.bytes, input.position(), length, values, name, nameSize, anonymize);
+            input.skipBytes(length);
+            return written;
+        }
+        if (!values.startObject(name, nameSize)) {
+            return false;
+        }
+        int limit = input.pushLimit(length);
+        boolean writing = writeFields(input, plan, values, anonymize);
+        input.popLimit(limit);
+        values.endObject();
+        return writing;
     }
 
     /**
      * Write the default value of a field, e.g. for map entries without value.
      */
-
-    public boolean writeDefault(FieldInfo field, FilteredJsonValues values, SerializableString name, int nameSize, boolean anonymize) throws IOException {
+    public boolean writeDefault(
+            FieldInfo field, FilteredJsonValues values, SerializableString name, int nameSize, boolean anonymize)
+            throws IOException {
         if (field.type == FieldDescriptor.Type.MESSAGE || field.type == FieldDescriptor.Type.GROUP) {
             MessagePlan plan = field.getMessagePlan();
             if (plan.wellKnownType != null) {
                 return writeWellKnown(plan.wellKnownType, EMPTY, 0, 0, values, name, nameSize, anonymize);
             }
-            if (!values.startObject(name, nameSize)) {
-                return false;
-            }
-            values.endObject();
-            return true;
+            return writeEmptyObject(values, name, nameSize);
         }
         if (anonymize) {
             return values.writeAnonymized(name, nameSize);
@@ -538,25 +569,44 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
         return switch (field.type) {
             case STRING, BYTES -> values.writeString(name, nameSize, "");
             case BOOL -> values.writeBoolean(name, nameSize, false);
-            case ENUM -> values.writeEnum(name, nameSize, field.enumNames, ((EnumValueDescriptor) field.descriptor.getDefaultValue()).getNumber());
+            case ENUM -> values.writeEnum(name, nameSize, field.enumNames, field.getDefaultEnumNumber());
             case INT64, UINT64, SINT64, FIXED64, SFIXED64 -> values.writeUntruncated(name, nameSize, "0");
             case FLOAT, DOUBLE -> values.writeDouble(name, nameSize, 0.0d);
             default -> values.writeNumber(name, nameSize, 0);
         };
     }
 
+    private static boolean writeEmptyObject(FilteredJsonValues values, SerializableString name, int nameSize) {
+        if (!values.startObject(name, nameSize)) {
+            return false;
+        }
+        values.endObject();
+        return true;
+    }
+
     // ---- well-known types ----
 
-    public boolean writeWellKnown(WellKnownType type, byte[] bytes, int offset, int length, FilteredJsonValues values, SerializableString name, int nameSize, boolean anonymize) throws IOException {
+    public boolean writeWellKnown(
+            WellKnownType type,
+            byte[] bytes,
+            int offset,
+            int length,
+            FilteredJsonValues values,
+            SerializableString name,
+            int nameSize,
+            boolean anonymize)
+            throws IOException {
         switch (type) {
             case ANY -> {
                 return writeAny(Any.parser().parseFrom(bytes, offset, length), values, name, nameSize, anonymize);
             }
             case TIMESTAMP -> {
-                return writeTimestamp(Timestamp.parser().parseFrom(bytes, offset, length), values, name, nameSize, anonymize);
+                return writeTimestamp(
+                        Timestamp.parser().parseFrom(bytes, offset, length), values, name, nameSize, anonymize);
             }
             case DURATION -> {
-                return writeDuration(Duration.parser().parseFrom(bytes, offset, length), values, name, nameSize, anonymize);
+                return writeDuration(
+                        Duration.parser().parseFrom(bytes, offset, length), values, name, nameSize, anonymize);
             }
             case STRUCT -> {
                 return writeStruct(Struct.parser().parseFrom(bytes, offset, length), values, name, nameSize, anonymize);
@@ -565,34 +615,105 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
                 return writeValue(Value.parser().parseFrom(bytes, offset, length), values, name, nameSize, anonymize);
             }
             case LIST_VALUE -> {
-                return writeListValue(ListValue.parser().parseFrom(bytes, offset, length), values, name, nameSize, anonymize);
+                return writeListValue(
+                        ListValue.parser().parseFrom(bytes, offset, length), values, name, nameSize, anonymize);
             }
             default -> {
-                // scalars
+                if (anonymize) {
+                    return values.writeAnonymized(name, nameSize);
+                }
+                return writeWellKnownScalar(type, bytes, offset, length, values, name, nameSize);
             }
         }
-        if (anonymize) {
-            return values.writeAnonymized(name, nameSize);
-        }
+    }
+
+    private static boolean writeWellKnownScalar(
+            WellKnownType type,
+            byte[] bytes,
+            int offset,
+            int length,
+            FilteredJsonValues values,
+            SerializableString name,
+            int nameSize)
+            throws IOException {
         return switch (type) {
-            case FIELD_MASK -> values.writeString(name, nameSize, FieldMaskUtil.toJsonString(FieldMask.parser().parseFrom(bytes, offset, length)));
-            case BOOL_VALUE -> values.writeBoolean(name, nameSize, BoolValue.parser().parseFrom(bytes, offset, length).getValue());
-            case INT32_VALUE -> values.writeNumber(name, nameSize, Int32Value.parser().parseFrom(bytes, offset, length).getValue());
-            case UINT32_VALUE -> values.writeNumber(name, nameSize, Integer.toUnsignedLong(UInt32Value.parser().parseFrom(bytes, offset, length).getValue()));
-            case INT64_VALUE -> values.writeUntruncated(name, nameSize, Long.toString(Int64Value.parser().parseFrom(bytes, offset, length).getValue()));
-            case UINT64_VALUE -> values.writeUntruncated(name, nameSize, Long.toUnsignedString(UInt64Value.parser().parseFrom(bytes, offset, length).getValue()));
-            case STRING_VALUE -> values.writeString(name, nameSize, StringValue.parser().parseFrom(bytes, offset, length).getValue());
+            case FIELD_MASK -> {
+                FieldMask value = FieldMask.parser().parseFrom(bytes, offset, length);
+                yield values.writeString(name, nameSize, FieldMaskUtil.toJsonString(value));
+            }
+            case BOOL_VALUE ->
+                values.writeBoolean(
+                        name,
+                        nameSize,
+                        BoolValue.parser().parseFrom(bytes, offset, length).getValue());
+            case STRING_VALUE ->
+                values.writeString(
+                        name,
+                        nameSize,
+                        StringValue.parser().parseFrom(bytes, offset, length).getValue());
             case BYTES_VALUE -> {
-                byte[] value = BytesValue.parser().parseFrom(bytes, offset, length).getValue().toByteArray();
+                byte[] value = BytesValue.parser()
+                        .parseFrom(bytes, offset, length)
+                        .getValue()
+                        .toByteArray();
                 yield values.writeBase64(name, nameSize, value, 0, value.length);
             }
-            case FLOAT_VALUE -> values.writeFloat(name, nameSize, FloatValue.parser().parseFrom(bytes, offset, length).getValue());
-            case DOUBLE_VALUE -> values.writeDouble(name, nameSize, DoubleValue.parser().parseFrom(bytes, offset, length).getValue());
+            default -> writeWellKnownNumber(type, bytes, offset, length, values, name, nameSize);
+        };
+    }
+
+    private static boolean writeWellKnownNumber(
+            WellKnownType type,
+            byte[] bytes,
+            int offset,
+            int length,
+            FilteredJsonValues values,
+            SerializableString name,
+            int nameSize)
+            throws IOException {
+        return switch (type) {
+            case INT32_VALUE ->
+                values.writeNumber(
+                        name,
+                        nameSize,
+                        Int32Value.parser().parseFrom(bytes, offset, length).getValue());
+            case UINT32_VALUE -> {
+                int value =
+                        UInt32Value.parser().parseFrom(bytes, offset, length).getValue();
+                yield values.writeNumber(name, nameSize, Integer.toUnsignedLong(value));
+            }
+            case INT64_VALUE -> {
+                long value =
+                        Int64Value.parser().parseFrom(bytes, offset, length).getValue();
+                yield values.writeUntruncated(name, nameSize, Long.toString(value));
+            }
+            case UINT64_VALUE -> {
+                long value =
+                        UInt64Value.parser().parseFrom(bytes, offset, length).getValue();
+                yield values.writeUntruncated(name, nameSize, Long.toUnsignedString(value));
+            }
+            case FLOAT_VALUE ->
+                values.writeFloat(
+                        name,
+                        nameSize,
+                        FloatValue.parser().parseFrom(bytes, offset, length).getValue());
+            case DOUBLE_VALUE ->
+                values.writeDouble(
+                        name,
+                        nameSize,
+                        DoubleValue.parser().parseFrom(bytes, offset, length).getValue());
             default -> throw new IllegalStateException("Unexpected well-known type " + type);
         };
     }
 
-    public boolean writeWellKnown(WellKnownType type, Message message, FilteredJsonValues values, SerializableString name, int nameSize, boolean anonymize) throws IOException {
+    public boolean writeWellKnown(
+            WellKnownType type,
+            Message message,
+            FilteredJsonValues values,
+            SerializableString name,
+            int nameSize,
+            boolean anonymize)
+            throws IOException {
         // use the generated classes directly if possible
         if (message instanceof Timestamp timestamp) {
             return writeTimestamp(timestamp, values, name, nameSize, anonymize);
@@ -611,13 +732,24 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
         return writeWellKnown(type, bytes, 0, bytes.length, values, name, nameSize, anonymize);
     }
 
-    private boolean writeTimestamp(Timestamp timestamp, FilteredJsonValues values, SerializableString name, int nameSize, boolean anonymize) throws IOException {
+    private boolean writeTimestamp(
+            Timestamp timestamp, FilteredJsonValues values, SerializableString name, int nameSize, boolean anonymize)
+            throws IOException {
         long seconds = timestamp.getSeconds();
         int nanos = timestamp.getNanos();
         if (!JsonTimes.isValidTimestamp(seconds, nanos)) {
             // out of range; write the fields rather than fail (JsonFormat fails)
             byte[] bytes = timestamp.toByteArray();
-            return writeMessage(bytes, 0, bytes.length, plans.get(Timestamp.getDescriptor()), values, null, name, nameSize, anonymize);
+            return writeMessage(
+                    bytes,
+                    0,
+                    bytes.length,
+                    plans.get(Timestamp.getDescriptor()),
+                    values,
+                    null,
+                    name,
+                    nameSize,
+                    anonymize);
         }
         if (anonymize) {
             return values.writeAnonymized(name, nameSize);
@@ -625,13 +757,24 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
         return values.writeUntruncated(name, nameSize, JsonTimes.formatTimestamp(seconds, nanos));
     }
 
-    private boolean writeDuration(Duration duration, FilteredJsonValues values, SerializableString name, int nameSize, boolean anonymize) throws IOException {
+    private boolean writeDuration(
+            Duration duration, FilteredJsonValues values, SerializableString name, int nameSize, boolean anonymize)
+            throws IOException {
         long seconds = duration.getSeconds();
         int nanos = duration.getNanos();
         if (!JsonTimes.isValidDuration(seconds, nanos)) {
             // out of range; write the fields rather than fail (JsonFormat fails)
             byte[] bytes = duration.toByteArray();
-            return writeMessage(bytes, 0, bytes.length, plans.get(Duration.getDescriptor()), values, null, name, nameSize, anonymize);
+            return writeMessage(
+                    bytes,
+                    0,
+                    bytes.length,
+                    plans.get(Duration.getDescriptor()),
+                    values,
+                    null,
+                    name,
+                    nameSize,
+                    anonymize);
         }
         if (anonymize) {
             return values.writeAnonymized(name, nameSize);
@@ -639,7 +782,8 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
         return values.writeUntruncated(name, nameSize, JsonTimes.formatDuration(seconds, nanos));
     }
 
-    private boolean writeStruct(Struct struct, FilteredJsonValues values, SerializableString name, int nameSize, boolean anonymize) {
+    private boolean writeStruct(
+            Struct struct, FilteredJsonValues values, SerializableString name, int nameSize, boolean anonymize) {
         if (!values.startObject(name, nameSize)) {
             return false;
         }
@@ -648,7 +792,7 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
             String key = entry.getKey();
             SerializableString keyName = new SerializedString(key);
             int keyNameSize = values.getNameSize(keyName);
-            FilterType type = anonymize ? FilterType.ANON : values.match(key);
+            FilterType type = values.match(key, anonymize);
             if (type == FilterType.PRUNE) {
                 writing = values.writePruned(keyName, keyNameSize);
             } else {
@@ -662,7 +806,8 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
         return writing;
     }
 
-    private boolean writeValue(Value value, FilteredJsonValues values, SerializableString name, int nameSize, boolean anonymize) {
+    private boolean writeValue(
+            Value value, FilteredJsonValues values, SerializableString name, int nameSize, boolean anonymize) {
         switch (value.getKindCase()) {
             case STRUCT_VALUE -> {
                 return writeStruct(value.getStructValue(), values, name, nameSize, anonymize);
@@ -686,7 +831,8 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
         };
     }
 
-    private boolean writeListValue(ListValue listValue, FilteredJsonValues values, SerializableString name, int nameSize, boolean anonymize) {
+    private boolean writeListValue(
+            ListValue listValue, FilteredJsonValues values, SerializableString name, int nameSize, boolean anonymize) {
         if (!values.startArray(name, nameSize)) {
             return false;
         }
@@ -701,58 +847,62 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
         return writing;
     }
 
-    private boolean writeAny(Any any, FilteredJsonValues values, SerializableString name, int nameSize, boolean anonymize) throws IOException {
-        String typeUrl = any.getTypeUrl();
-        ByteString value = any.getValue();
-        if (typeUrl.isEmpty() && value.isEmpty()) {
-            if (!values.startObject(name, nameSize)) {
-                return false;
-            }
-            values.endObject();
-            return true;
+    private boolean writeAny(
+            Any any, FilteredJsonValues values, SerializableString name, int nameSize, boolean anonymize)
+            throws IOException {
+        if (AnyTypeResolver.isEmpty(any)) {
+            return writeEmptyObject(values, name, nameSize);
         }
-        String typeName = TranscodingProtobufJsonWriter.getTypeName(typeUrl);
-        Descriptor descriptor = typeRegistry.find(typeName);
-        if (descriptor == null) {
-            if (unresolvedAny == UnresolvedAny.FAIL) {
-                throw new InvalidProtocolBufferException("Cannot find type for url: " + typeUrl);
-            }
-            // as the lite writer, which always knows the well-known types; JsonFormat fails if they are not registered
-            descriptor = WellKnownType.findDescriptor(typeName);
-        }
-        MessagePlan plan = descriptor != null ? plans.get(descriptor) : null;
+        MessagePlan plan = anyTypeResolver.resolve(any.getTypeUrl());
         if (plan != null && plan.wellKnownType == null) {
-            byte[] content = value.toByteArray();
-            return writeMessage(content, 0, content.length, plan, values, typeUrl, name, nameSize, anonymize);
+            byte[] content = any.getValue().toByteArray();
+            return writeMessage(content, 0, content.length, plan, values, any.getTypeUrl(), name, nameSize, anonymize);
         }
         // a well-known type, or an unresolved type: the type url and a value
         if (!values.startObject(name, nameSize)) {
             return false;
         }
-        // paths can not match within an unresolved payload, so it is filtered if one could
-        FilterType opaque = plan == null && !anonymize ? values.matchUnresolvedAny() : null;
-        boolean writing = writeTypeUrl(values, typeUrl, anonymize);
-        if (writing) {
-            SerializableString valueName = plan != null ? FilteredJsonValues.VALUE_NAME : FilteredJsonValues.UNRESOLVED_VALUE_NAME;
-            FilterType type = anonymize ? FilterType.ANON : values.match(valueName);
-            int valueNameSize = values.getNameSize(valueName);
-            if (plan == null) {
-                type = FilterType.strongest(type, opaque);
-                if (type != null) {
-                    writing = values.writeFiltered(valueName, valueNameSize, type);
-                } else {
-                    byte[] content = value.toByteArray();
-                    writing = values.writeBase64(valueName, valueNameSize, content, 0, content.length);
-                }
-            } else if (type == FilterType.PRUNE) {
-                writing = values.writePruned(valueName, valueNameSize);
-            } else {
-                // anonymized well-known values keep their structure
-                byte[] content = value.toByteArray();
-                writing = writeWellKnown(plan.wellKnownType, content, 0, content.length, values, valueName, valueNameSize, type == FilterType.ANON);
-            }
+        boolean writing;
+        if (plan != null) {
+            writing = writeTypeUrl(values, any.getTypeUrl(), anonymize)
+                    && writeWellKnownAnyValue(any, plan.wellKnownType, values, anonymize);
+        } else {
+            writing = writeUnresolvedAnyFields(any, values, anonymize);
         }
         values.endObject();
         return writing;
+    }
+
+    private boolean writeWellKnownAnyValue(
+            Any any, WellKnownType wellKnownType, FilteredJsonValues values, boolean anonymize) throws IOException {
+        SerializableString name = FilteredJsonValues.VALUE_NAME;
+        int nameSize = values.getNameSize(name);
+        FilterType type = values.match(name, anonymize);
+        if (type == FilterType.PRUNE) {
+            return values.writePruned(name, nameSize);
+        }
+        // anonymized well-known values keep their structure
+        byte[] content = any.getValue().toByteArray();
+        return writeWellKnown(
+                wellKnownType, content, 0, content.length, values, name, nameSize, type == FilterType.ANON);
+    }
+
+    private static boolean writeUnresolvedAnyFields(Any any, FilteredJsonValues values, boolean anonymize) {
+        // paths can not match within an unresolved payload, so it is filtered if one could
+        FilterType payloadType = null;
+        if (!anonymize) {
+            payloadType = values.matchUnresolvedAny();
+        }
+        if (!writeTypeUrl(values, any.getTypeUrl(), anonymize)) {
+            return false;
+        }
+        SerializableString name = FilteredJsonValues.UNRESOLVED_VALUE_NAME;
+        int nameSize = values.getNameSize(name);
+        FilterType type = FilterType.strongest(values.match(name, anonymize), payloadType);
+        if (type != null) {
+            return values.writeFiltered(name, nameSize, type);
+        }
+        byte[] content = any.getValue().toByteArray();
+        return values.writeBase64(name, nameSize, content, 0, content.length);
     }
 }

@@ -11,21 +11,6 @@ import com.google.protobuf.TypeProto;
 import com.google.protobuf.util.JsonFormat;
 import com.google.protobuf_test_messages.proto2.TestMessagesProto2;
 import com.google.protobuf_test_messages.proto3.TestMessagesProto3;
-import no.entur.protobuf.json.ProtobufJsonWriter;
-import no.entur.protobuf.json.accessor.AccessorProtobufJsonWriter;
-import no.entur.protobuf.json.jsonformat.JsonFormatProtobufJsonWriter;
-import no.entur.protobuf.json.stream.CodedOutputStreamProtobufJsonWriter;
-import no.entur.protobuf.json.test.BenchmarkPayloads;
-import no.entur.protobuf.json.test.ProtobufJacksonTestMessages;
-import no.entur.protobuf.json.test.RandomMessages;
-import no.entur.protobuf.json.test.protobufjackson.GithubApi;
-import no.entur.protobuf.json.test.protobufjackson.JsonTestProto;
-import no.entur.protobuf.json.transcode.TranscodingProtobufJsonWriter;
-import org.curioswitch.common.protobuf.json.MessageMarshaller;
-import tools.jackson.core.JsonGenerator;
-import tools.jackson.core.json.JsonFactory;
-import tools.jackson.databind.json.JsonMapper;
-
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -40,6 +25,19 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import no.entur.protobuf.json.ProtobufJsonWriter;
+import no.entur.protobuf.json.accessor.AccessorProtobufJsonWriter;
+import no.entur.protobuf.json.jsonformat.JsonFormatProtobufJsonWriter;
+import no.entur.protobuf.json.test.BenchmarkPayloads;
+import no.entur.protobuf.json.test.ProtobufJacksonTestMessages;
+import no.entur.protobuf.json.test.RandomMessages;
+import no.entur.protobuf.json.test.protobufjackson.GithubApi;
+import no.entur.protobuf.json.test.protobufjackson.JsonTestProto;
+import no.entur.protobuf.json.transcode.TranscodingProtobufJsonWriter;
+import org.curioswitch.common.protobuf.json.MessageMarshaller;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.core.json.JsonFactory;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Memory used by a writer, besides what it allocates per message (see {@code -prof gc} of the JMH benchmarks): the classes it
@@ -54,10 +52,10 @@ import java.util.Set;
  * type, API and struct files and of the test messages as {@linkplain FileDescriptorProto}s, which have many message types;
  * and {@code all}: those, the protobuf-jackson test messages, and random protobuf conformance test messages.
  */
-
 public class MemoryFootprint {
 
-    private static final List<String> WRITERS = List.of("none", "jsonFormat", "hubspot", "curioswitch", "transcode", "stream", "accessor", "accessorFiltering");
+    private static final List<String> WRITERS =
+            List.of("none", "jsonFormat", "hubspot", "curioswitch", "transcode", "accessor", "accessorFiltering");
     private static final List<String> MESSAGE_SETS = List.of("payloads", "descriptors", "all");
 
     private static final long WARMUP_NANOS = 5_000_000_000L;
@@ -79,16 +77,24 @@ public class MemoryFootprint {
             for (MemoryPoolMXBean pool : ManagementFactory.getMemoryPoolMXBeans()) {
                 if (pool.getName().equals("Metaspace")) {
                     metaspace += pool.getUsage().getUsed();
-                } else if (pool.getName().startsWith("CodeHeap") || pool.getName().equals("CodeCache")) {
+                } else if (pool.getName().startsWith("CodeHeap")
+                        || pool.getName().equals("CodeCache")) {
                     codeCache += pool.getUsage().getUsed();
                 }
             }
-            return new Snapshot(ManagementFactory.getClassLoadingMXBean().getLoadedClassCount(), metaspace, codeCache,
+            return new Snapshot(
+                    ManagementFactory.getClassLoadingMXBean().getLoadedClassCount(),
+                    metaspace,
+                    codeCache,
                     ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed());
         }
 
         Snapshot minus(Snapshot other) {
-            return new Snapshot(classes - other.classes, metaspace - other.metaspace, codeCache - other.codeCache, heap - other.heap);
+            return new Snapshot(
+                    classes - other.classes,
+                    metaspace - other.metaspace,
+                    codeCache - other.codeCache,
+                    heap - other.heap);
         }
     }
 
@@ -106,13 +112,13 @@ public class MemoryFootprint {
             System.out.println("unsupported");
             return;
         }
-        System.out.println(snapshot.classes() + " " + snapshot.metaspace() + " " + snapshot.codeCache() + " " + snapshot.heap());
+        System.out.println(
+                snapshot.classes() + " " + snapshot.metaspace() + " " + snapshot.codeCache() + " " + snapshot.heap());
     }
 
     /**
      * Measure every writer and message set in its own JVM, and print the results as tables, relative to the baseline.
      */
-
     private static void runAll() throws Exception {
         String java = ProcessHandle.current().info().command().orElse("java");
         for (String messageSet : MESSAGE_SETS) {
@@ -121,9 +127,13 @@ public class MemoryFootprint {
             Set<Class<?>> types = messageTypes(messages);
             int fields = 0;
             for (Class<?> type : types) {
-                fields += ((Message) type.getMethod("getDefaultInstance").invoke(null)).getDescriptorForType().getFields().size();
+                fields += ((Message) type.getMethod("getDefaultInstance").invoke(null))
+                        .getDescriptorForType()
+                        .getFields()
+                        .size();
             }
-            System.out.println("Messages: " + messageSet + ", " + types.size() + " message types with " + fields + " fields");
+            System.out.println(
+                    "Messages: " + messageSet + ", " + types.size() + " message types with " + fields + " fields");
             System.out.println();
             System.out.println("| Writer | Loaded classes | Metaspace (KB) | Code cache (KB) | Heap (KB) |");
             System.out.println("|---|---|---|---|---|");
@@ -139,16 +149,34 @@ public class MemoryFootprint {
                     continue;
                 }
                 Snapshot delta = snapshot.minus(baseline);
-                System.out.printf(Locale.ROOT, "| %s | %d | %.0f | %.0f | %.0f |%n", writer, delta.classes(), delta.metaspace() / 1024.0, delta.codeCache() / 1024.0, delta.heap() / 1024.0);
+                System.out.printf(
+                        Locale.ROOT,
+                        "| %s | %d | %.0f | %.0f | %.0f |%n",
+                        writer,
+                        delta.classes(),
+                        delta.metaspace() / 1024.0,
+                        delta.codeCache() / 1024.0,
+                        delta.heap() / 1024.0);
             }
         }
     }
 
     private static Snapshot run(String java, String writer, String messageSet) throws Exception {
-        List<String> command = List.of(java, "-XX:+UseSerialGC", "-Xmx1g", "-cp", System.getProperty("java.class.path"), MemoryFootprint.class.getName(), writer, messageSet);
-        Process process = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+        List<String> command = List.of(
+                java,
+                "-XX:+UseSerialGC",
+                "-Xmx1g",
+                "-cp",
+                System.getProperty("java.class.path"),
+                MemoryFootprint.class.getName(),
+                writer,
+                messageSet);
+        Process process = new ProcessBuilder(command)
+                .redirectError(ProcessBuilder.Redirect.INHERIT)
+                .start();
         String line;
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+        try (BufferedReader reader =
+                new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
             line = reader.readLine();
         }
         if (process.waitFor() != 0 || line == null) {
@@ -158,7 +186,11 @@ public class MemoryFootprint {
             return null;
         }
         String[] values = line.split(" ");
-        return new Snapshot(Long.parseLong(values[0]), Long.parseLong(values[1]), Long.parseLong(values[2]), Long.parseLong(values[3]));
+        return new Snapshot(
+                Long.parseLong(values[0]),
+                Long.parseLong(values[1]),
+                Long.parseLong(values[2]),
+                Long.parseLong(values[3]));
     }
 
     private static Snapshot measure(String writer, String messageSet) throws Exception {
@@ -186,14 +218,50 @@ public class MemoryFootprint {
         }
 
         Snapshot before = Snapshot.take();
-        Write write = switch (writer) {
-            case "none" -> message -> {
-            };
+        Write write = createWrite(writer, messageSet, typeRegistry, factory, output);
+        long end = System.nanoTime() + WARMUP_NANOS;
+        while (System.nanoTime() < end) {
+            for (Message message : messages) {
+                write.write(message);
+            }
+        }
+        Snapshot after = Snapshot.take();
+        // keep the writer
+        write.write(messages.get(0));
+        return after.minus(before);
+    }
+
+    private static Write createWrite(
+            String writer,
+            String messageSet,
+            JsonFormat.TypeRegistry typeRegistry,
+            JsonFactory factory,
+            ByteArrayOutputStream output) {
+        return switch (writer) {
+            case "none" -> message -> {};
             case "jsonFormat" -> generator(JsonFormatProtobufJsonWriter.create(typeRegistry), factory, output);
-            case "transcode" -> generator(TranscodingProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry).build(), factory, output);
-            case "stream" -> generator(CodedOutputStreamProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry).build(), factory, output);
-            case "accessor" -> generator(AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry).build(), factory, output);
-            case "accessorFiltering" -> generator(AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(typeRegistry).withMaxSize(Integer.MAX_VALUE).build(), factory, output);
+            case "transcode" ->
+                generator(
+                        TranscodingProtobufJsonWriter.newBuilder()
+                                .withTypeRegistry(typeRegistry)
+                                .build(),
+                        factory,
+                        output);
+            case "accessor" ->
+                generator(
+                        AccessorProtobufJsonWriter.newBuilder()
+                                .withTypeRegistry(typeRegistry)
+                                .build(),
+                        factory,
+                        output);
+            case "accessorFiltering" ->
+                generator(
+                        AccessorProtobufJsonWriter.newBuilder()
+                                .withTypeRegistry(typeRegistry)
+                                .withMaxSize(Integer.MAX_VALUE)
+                                .build(),
+                        factory,
+                        output);
             case "hubspot" -> {
                 JsonMapper mapper = HubSpotJacksonDatatypeProtobuf.createMapper();
                 yield message -> {
@@ -214,19 +282,12 @@ public class MemoryFootprint {
             }
             default -> throw new IllegalArgumentException(writer);
         };
-        long end = System.nanoTime() + WARMUP_NANOS;
-        while (System.nanoTime() < end) {
-            for (Message message : messages) {
-                write.write(message);
-            }
-        }
-        Snapshot after = Snapshot.take();
-        // keep the writer
-        write.write(messages.get(0));
-        return after.minus(before);
     }
 
-    private static Write generator(ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer, JsonFactory factory, ByteArrayOutputStream output) {
+    private static Write generator(
+            ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer,
+            JsonFactory factory,
+            ByteArrayOutputStream output) {
         return message -> {
             output.reset();
             try (JsonGenerator generator = factory.createGenerator(output)) {
@@ -244,8 +305,15 @@ public class MemoryFootprint {
                 }
             }
             case "descriptors" -> {
-                for (var file : List.of(DescriptorProtos.getDescriptor(), TypeProto.getDescriptor(), ApiProto.getDescriptor(), StructProto.getDescriptor(),
-                        TestMessagesProto2.getDescriptor(), TestMessagesProto3.getDescriptor(), GithubApi.getDescriptor(), JsonTestProto.getDescriptor())) {
+                for (var file : List.of(
+                        DescriptorProtos.getDescriptor(),
+                        TypeProto.getDescriptor(),
+                        ApiProto.getDescriptor(),
+                        StructProto.getDescriptor(),
+                        TestMessagesProto2.getDescriptor(),
+                        TestMessagesProto3.getDescriptor(),
+                        GithubApi.getDescriptor(),
+                        JsonTestProto.getDescriptor())) {
                     messages.add(file.toProto());
                 }
             }
@@ -266,7 +334,6 @@ public class MemoryFootprint {
     /**
      * @return the message types of the messages and of the messages in their fields
      */
-
     static Set<Class<?>> messageTypes(Collection<Message> messages) {
         Set<Class<?>> types = new LinkedHashSet<>();
         for (Message message : messages) {

@@ -5,7 +5,6 @@ package no.entur.protobuf.json.path;
  * <br><br>
  * Ported from json-log-filter (Apache-2.0).
  */
-
 public enum FilterType {
     /** Keep the structure, but replace every scalar value. */
     ANON,
@@ -20,7 +19,6 @@ public enum FilterType {
      * @param b filter type, or null
      * @return the strongest filter type, or null if both are null
      */
-
     public static FilterType strongest(FilterType a, FilterType b) {
         if (a == null) {
             return b;
@@ -28,6 +26,9 @@ public enum FilterType {
         if (b == null) {
             return a;
         }
-        return a == PRUNE || b == PRUNE ? PRUNE : ANON;
+        if (a == PRUNE || b == PRUNE) {
+            return PRUNE;
+        }
+        return ANON;
     }
 }

@@ -4,7 +4,6 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
 import no.entur.protobuf.json.path.FilterType;
 
 /**
@@ -12,7 +11,6 @@ import no.entur.protobuf.json.path.FilterType;
  * <br><br>
  * Ported from json-log-filter (Apache-2.0).
  */
-
 public class AnyPathFilters {
 
     public static AnyPathFilters create(AnyPathFilter... any) {
@@ -46,7 +44,6 @@ public class AnyPathFilters {
      *
      * @return the strongest filter type, or null if there are no field names
      */
-
     public FilterType getStrongestType() {
         return strongestType;
     }
@@ -57,7 +54,6 @@ public class AnyPathFilters {
      * @param key field name
      * @return filter type, or null if not matched
      */
-
     public FilterType matchPath(String key) {
         return names.get(key);
     }

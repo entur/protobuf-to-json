@@ -5,7 +5,6 @@ package no.entur.protobuf.json;
  * A type URL without a {@code /} (other than trailing slashes) is invalid and always fails the write, as does JsonFormat.
  * An empty Any (type URL and value both empty) is written as <code>{}</code> either way.
  */
-
 public enum UnresolvedAny {
 
     /**

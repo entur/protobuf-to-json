@@ -1,9 +1,10 @@
 package no.entur.protobuf.json.benchmark.lite;
 
+import static com.google.common.truth.Truth.assertThat;
+
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonToken;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.Duration;
 import com.google.protobuf.MessageLite;
@@ -12,11 +13,8 @@ import com.google.protobuf.Timestamp;
 import com.google.protobuf.Value;
 import com.google.protobuf_test_messages.proto3.TestMessagesProto3.TestAllTypesProto3;
 import com.google.protobuf_test_messages.proto3.TestMessagesProto3.TestAllTypesProto3.NestedEnum;
-import org.junit.jupiter.api.Test;
-
 import java.io.StringWriter;
-
-import static com.google.common.truth.Truth.assertThat;
+import org.junit.jupiter.api.Test;
 
 public class MessageLiteToJsonTest {
 
@@ -33,7 +31,7 @@ public class MessageLiteToJsonTest {
     @Test
     public void writesAllPayloads() throws Exception {
         // the medium payload has empty map and Struct keys
-        for (String name : new String[]{"small", "medium", "large"}) {
+        for (String name : new String[] {"small", "medium", "large"}) {
             String json = write(LitePayloads.load(name));
             try (JsonParser parser = FACTORY.createParser(json)) {
                 while (parser.nextToken() != null) {
@@ -65,7 +63,9 @@ public class MessageLiteToJsonTest {
 
     @Test
     public void writesEnumMapsOnce() throws Exception {
-        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder().putMapStringNestedEnum("a", NestedEnum.BAR).build();
+        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder()
+                .putMapStringNestedEnum("a", NestedEnum.BAR)
+                .build();
 
         String json = write(message);
 
@@ -114,7 +114,8 @@ public class MessageLiteToJsonTest {
         assertThat(json).contains("\"optionalDuration\":{\"nanos\":-1,\"seconds\":1}");
 
         TestAllTypesProto3 valid = TestAllTypesProto3.newBuilder()
-                .setOptionalTimestamp(Timestamp.newBuilder().setSeconds(1700000000).setNanos(1000))
+                .setOptionalTimestamp(
+                        Timestamp.newBuilder().setSeconds(1700000000).setNanos(1000))
                 .setOptionalDuration(Duration.newBuilder().setSeconds(-1).setNanos(-500000000))
                 .build();
         assertThat(write(valid)).contains("\"optionalTimestamp\":\"2023-11-14T22:13:20.000001Z\"");
@@ -123,14 +124,17 @@ public class MessageLiteToJsonTest {
 
     @Test
     public void writesBytesAsBase64() throws Exception {
-        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder().setOptionalBytes(ByteString.copyFrom(new byte[]{0, 1, 2, (byte) 0xff})).build();
+        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder()
+                .setOptionalBytes(ByteString.copyFrom(new byte[] {0, 1, 2, (byte) 0xff}))
+                .build();
 
         assertThat(write(message)).contains("\"optionalBytes\":\"AAEC/w==\"");
     }
 
     @Test
     public void writesFieldNamesInLowerCamelCase() throws Exception {
-        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder().setOptionalString("x").build();
+        TestAllTypesProto3 message =
+                TestAllTypesProto3.newBuilder().setOptionalString("x").build();
 
         assertThat(write(message)).contains("\"optionalString\":\"x\"");
     }

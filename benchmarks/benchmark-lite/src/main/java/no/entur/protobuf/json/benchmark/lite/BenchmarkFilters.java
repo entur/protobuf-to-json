@@ -1,9 +1,8 @@
 package no.entur.protobuf.json.benchmark.lite;
 
-import no.entur.protobuf.json.AbstractProtobufJsonWriterBuilder;
-
 import java.util.List;
 import java.util.Map;
+import no.entur.protobuf.json.AbstractProtobufJsonWriterBuilder;
 
 /**
  * The filters of the filtered benchmarks, like in the benchmarks of json-log-filter, with paths of fields in each payload:
@@ -17,7 +16,6 @@ import java.util.Map;
  * </ul>
  * The same as for the full protobuf benchmarks.
  */
-
 public final class BenchmarkFilters {
 
     public static final int MAX_STRING_LENGTH = 32;
@@ -43,8 +41,7 @@ public final class BenchmarkFilters {
             "xlarge", List.of("$.items.cloneUrl", "$.items.*.avatarUrl", "$..htmlUrl"),
             "xxlarge", List.of("$.items.cloneUrl", "$.items.*.avatarUrl", "$..htmlUrl"));
 
-    private BenchmarkFilters() {
-    }
+    private BenchmarkFilters() {}
 
     /**
      * @param builder        writer builder
@@ -53,8 +50,8 @@ public final class BenchmarkFilters {
      * @param unfilteredSize size of the unfiltered output
      * @return the builder
      */
-
-    public static <B extends AbstractProtobufJsonWriterBuilder<B>> B configure(B builder, String filter, String payload, int unfilteredSize) {
+    public static <B extends AbstractProtobufJsonWriterBuilder<B>> B configure(
+            B builder, String filter, String payload, int unfilteredSize) {
         boolean all = filter.equals("all");
         if (all || filter.equals("maxStringLength")) {
             builder.withMaxStringLength(MAX_STRING_LENGTH);

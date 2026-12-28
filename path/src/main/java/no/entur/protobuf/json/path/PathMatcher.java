@@ -8,7 +8,6 @@ import no.entur.protobuf.json.path.any.AnyPathFilters;
  * <br><br>
  * Levels count JSON objects only, from 1 for the root object. Arrays are transparent.
  */
-
 public final class PathMatcher {
 
     private final AnyPathFilters anyPathFilters;
@@ -27,7 +26,6 @@ public final class PathMatcher {
      * @param name  field name
      * @return {@linkplain FilterType#PRUNE}, {@linkplain FilterType#ANON}, or null if no path matched
      */
-
     public FilterType matchName(int level, String name) {
         FilterType type = null;
         if (pathItem != null) {
@@ -55,7 +53,6 @@ public final class PathMatcher {
      * @return {@linkplain FilterType#PRUNE} if such a path prunes, otherwise {@linkplain FilterType#ANON} if such a path
      * anonymizes, or null if no path could reach into the value
      */
-
     public FilterType matchOpaque(int level, String... fieldNames) {
         FilterType type = null;
         if (pathItem != null) {

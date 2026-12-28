@@ -20,7 +20,6 @@ import java.io.UncheckedIOException;
  * @param <M> message type
  * @param <G> JSON generator type
  */
-
 public interface ProtobufJsonWriter<M, G> {
 
     /**
@@ -32,7 +31,6 @@ public interface ProtobufJsonWriter<M, G> {
      * then truncated, but still valid JSON)
      * @throws UncheckedIOException if the message could not be written, see above
      */
-
     boolean write(M message, G generator);
 
     /**
@@ -42,6 +40,5 @@ public interface ProtobufJsonWriter<M, G> {
      * @return JSON
      * @throws UncheckedIOException if the message could not be written, see above
      */
-
     String writeAsString(M message);
 }

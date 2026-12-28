@@ -6,7 +6,9 @@ import tools.jackson.core.JsonGenerator;
 
 public class AccessorProtobufJsonWriterTest extends AbstractProtobufJsonWriterTest {
 
-    private final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer = AccessorProtobufJsonWriter.newBuilder().withTypeRegistry(TestSupport.TYPE_REGISTRY).build();
+    private final ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer = AccessorProtobufJsonWriter.newBuilder()
+            .withTypeRegistry(TestSupport.TYPE_REGISTRY)
+            .build();
 
     @Override
     protected ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer() {

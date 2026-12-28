@@ -1,10 +1,18 @@
 package no.entur.protobuf.json;
 
+import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
 import com.google.protobuf.DynamicMessage;
 import com.google.protobuf.InvalidProtocolBufferException;
 import com.google.protobuf.Message;
 import com.google.protobuf.MessageOrBuilder;
 import com.google.protobuf.util.JsonFormat;
+import java.io.ByteArrayOutputStream;
+import java.io.StringWriter;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import no.entur.protobuf.json.jsonformat.JsonFormatComparison;
 import no.entur.protobuf.json.test.RandomMessages;
 import org.junit.jupiter.api.function.Executable;
@@ -13,19 +21,9 @@ import tools.jackson.core.StreamReadFeature;
 import tools.jackson.core.StreamWriteFeature;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.io.ByteArrayOutputStream;
-import java.io.StringWriter;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-
-import static com.google.common.truth.Truth.assertThat;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.fail;
-
 /**
  * Shared by the tests of the full protobuf writers.
  */
-
 public final class TestSupport {
 
     // fail on duplicate keys
@@ -36,8 +34,7 @@ public final class TestSupport {
 
     public static final JsonFormat.TypeRegistry TYPE_REGISTRY = RandomMessages.createTypeRegistry();
 
-    private TestSupport() {
-    }
+    private TestSupport() {}
 
     /**
      * Assert that a write fails because of the content of a message, for example an unresolved google.protobuf.Any: the
@@ -45,7 +42,6 @@ public final class TestSupport {
      *
      * @return the cause
      */
-
     public static InvalidProtocolBufferException assertInvalidProtocolBuffer(Executable write) {
         UncheckedIOException e = assertThrows(UncheckedIOException.class, write);
         assertThat(e).hasCauseThat().isInstanceOf(InvalidProtocolBufferException.class);
@@ -55,19 +51,18 @@ public final class TestSupport {
     /**
      * The output of a write, and whether the whole message was written.
      */
-
-    public record Written(String json, boolean complete) {
-    }
+    public record Written(String json, boolean complete) {}
 
     /**
      * Write to a byte-based (UTF-8) generator.
      */
-
-    public static String writeBytes(ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer, MessageOrBuilder message) throws Exception {
+    public static String writeBytes(
+            ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer, MessageOrBuilder message) throws Exception {
         return writtenBytes(writer, message).json();
     }
 
-    public static Written writtenBytes(ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer, MessageOrBuilder message) throws Exception {
+    public static Written writtenBytes(
+            ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer, MessageOrBuilder message) throws Exception {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         boolean complete;
         try (JsonGenerator generator = MAPPER.createGenerator(output)) {
@@ -79,12 +74,13 @@ public final class TestSupport {
     /**
      * Write to a char-based generator.
      */
-
-    public static String writeChars(ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer, MessageOrBuilder message) throws Exception {
+    public static String writeChars(
+            ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer, MessageOrBuilder message) throws Exception {
         return writtenChars(writer, message).json();
     }
 
-    public static Written writtenChars(ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer, MessageOrBuilder message) throws Exception {
+    public static Written writtenChars(
+            ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer, MessageOrBuilder message) throws Exception {
         StringWriter output = new StringWriter();
         boolean complete;
         try (JsonGenerator generator = MAPPER.createGenerator(output)) {
@@ -94,21 +90,27 @@ public final class TestSupport {
     }
 
     public static JsonFormatComparison comparison(ProtobufJsonWriter<MessageOrBuilder, JsonGenerator> writer) {
-        return JsonFormatComparison.newBuilder().withTypeRegistry(TYPE_REGISTRY).withWriter(writer).build();
+        return JsonFormatComparison.newBuilder()
+                .withTypeRegistry(TYPE_REGISTRY)
+                .withWriter(writer)
+                .build();
     }
 
     /**
      * Compare a message, also as dynamic message and builder.
      */
-
-    public static void assertSameAsJsonFormat(JsonFormatComparison comparison, MessageOrBuilder message, String description) {
+    public static void assertSameAsJsonFormat(
+            JsonFormatComparison comparison, MessageOrBuilder message, String description) {
         assertSame(comparison, message, description);
-        if (message instanceof Message m && !(m instanceof DynamicMessage)) {
+        if (message instanceof Message original && !(original instanceof DynamicMessage)) {
             try {
-                assertSame(comparison, DynamicMessage.parseFrom(m.getDescriptorForType(), m.toByteString()), description + " (DynamicMessage)");
-                // not toBuilder(): the code generated by older protobuf versions (4.27 and 4.28, for example) fails to copy unknown values
-                // of open enum fields with presence
-                assertSame(comparison, m.newBuilderForType().mergeFrom(m.toByteString()), description + " (builder)");
+                DynamicMessage dynamicMessage =
+                        DynamicMessage.parseFrom(original.getDescriptorForType(), original.toByteString());
+                assertSame(comparison, dynamicMessage, description + " (DynamicMessage)");
+                // not toBuilder(): the code generated by older protobuf versions (4.27 and 4.28, for example) fails to
+                // copy unknown values of open enum fields with presence
+                Message.Builder builder = original.newBuilderForType().mergeFrom(original.toByteString());
+                assertSame(comparison, builder, description + " (builder)");
             } catch (InvalidProtocolBufferException e) {
                 throw new IllegalStateException(e);
             }
@@ -117,8 +119,6 @@ public final class TestSupport {
 
     private static void assertSame(JsonFormatComparison comparison, MessageOrBuilder message, String description) {
         JsonFormatComparison.Result result = comparison.compare(message);
-        if (!result.isSame()) {
-            fail(description + ": " + result);
-        }
+        assertWithMessage("%s: %s", description, result).that(result.isSame()).isTrue();
     }
 }
