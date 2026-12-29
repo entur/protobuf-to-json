@@ -179,10 +179,11 @@ public abstract class AbstractProtobufJsonWriterBuilder<B extends AbstractProtob
     /**
      * Text between the start of a truncated string and the number of removed characters.
      *
-     * @param message message, i.e. {@code "... + "}
+     * @param message message, i.e. {@code "... + "}, without unpaired surrogates
      * @return this builder
      */
     public B withTruncateMessage(String message) {
+        JsonFilter.checkTruncateMessage(message);
         this.truncateMessage = message;
         return self();
     }

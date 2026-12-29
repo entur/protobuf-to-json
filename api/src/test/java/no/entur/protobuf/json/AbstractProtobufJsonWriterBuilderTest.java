@@ -97,5 +97,8 @@ public class AbstractProtobufJsonWriterBuilderTest {
                 IllegalArgumentException.class,
                 () -> new Builder().withPrunePaths("$.a[0]").build());
         assertThrows(IllegalArgumentException.class, () -> new Builder().withUnresolvedAny(null));
+        // half of a surrogate pair
+        assertThrows(IllegalArgumentException.class, () -> new Builder().withTruncateMessage("\ud83d..."));
+        assertThrows(IllegalArgumentException.class, () -> new Builder().withTruncateMessage("...\ude00"));
     }
 }

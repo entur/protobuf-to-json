@@ -50,7 +50,7 @@ public final class JsonFilter {
      * @param prunes                prune path expressions
      * @param anonymizeRawJsonValue raw JSON value for anonymized values
      * @param pruneRawJsonValue     raw JSON value for pruned values
-     * @param truncateMessage       truncate message (not escaped)
+     * @param truncateMessage       truncate message (not escaped), without unpaired surrogates
      */
     public JsonFilter(
             int maxStringLength,
@@ -92,6 +92,7 @@ public final class JsonFilter {
         this.pruneCharSize = JsonOutputSize.getRawSize(pruneRawJsonValue, false);
         this.pruneUtf8Size = JsonOutputSize.getRawSize(pruneRawJsonValue, true);
 
+        checkTruncateMessage(truncateMessage);
         this.truncateMessage = truncateMessage;
         this.truncateMessageChars = truncateMessage.toCharArray();
         this.truncateMessageUtf8 = truncateMessage.getBytes(StandardCharsets.UTF_8);
@@ -115,6 +116,20 @@ public final class JsonFilter {
         if (maxSize != -1 && maxSize < MIN_MAX_SIZE) {
             throw new IllegalArgumentException(
                     "Expected -1 or a max size of at least " + MIN_MAX_SIZE + ", got " + maxSize);
+        }
+    }
+
+    /**
+     * Check a truncate message. Half of a surrogate pair can not be encoded as UTF-8, so it would be written as a question mark
+     * or escaped, depending on how the truncated string is written.
+     *
+     * @param message truncate message (not escaped)
+     * @throws IllegalArgumentException if the message has a surrogate which is not part of a pair
+     */
+    public static void checkTruncateMessage(String message) {
+        if (!StandardCharsets.UTF_8.newEncoder().canEncode(message)) {
+            throw new IllegalArgumentException(
+                    "Expected a truncate message without unpaired surrogates, got " + message);
         }
     }
 

@@ -24,18 +24,6 @@ public final class JsonStrings {
         return builder.toString();
     }
 
-    /**
-     * Escape a string.
-     *
-     * @param value string
-     * @return JSON string contents, without quotes
-     */
-    public static String escape(String value) {
-        StringBuilder builder = new StringBuilder(value.length());
-        escape(value, builder);
-        return builder.toString();
-    }
-
     private static void escape(String value, StringBuilder builder) {
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
