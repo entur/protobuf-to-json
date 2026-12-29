@@ -42,7 +42,8 @@ public abstract class AbstractProtobufJsonWriterBuilder<B extends AbstractProtob
 
     /**
      * Truncate string values longer than this. Field names and map keys, and strings which are not text (64-bit integers,
-     * enum names, timestamps, durations, and NaN and infinity), are never truncated.
+     * enum names, timestamps, durations, and NaN and infinity), are never truncated. A string is only truncated if that
+     * makes it shorter, in bytes when writing to an output stream, otherwise in characters.
      *
      * @param maxStringLength max length in UTF-16 characters, or -1 for no limit
      * @return this builder
@@ -63,13 +64,11 @@ public abstract class AbstractProtobufJsonWriterBuilder<B extends AbstractProtob
      * The output is cut at the first value which does not fit, and the open objects and arrays are closed;
      * {@linkplain ProtobufJsonWriter#write(Object, Object)} then returns false.
      *
-     * @param maxSize max size, or -1 for no limit
+     * @param maxSize max size, at least 2 (the size of an empty object or array), or -1 for no limit
      * @return this builder
      */
     public B withMaxSize(int maxSize) {
-        if (maxSize < -1) {
-            throw new IllegalArgumentException("Expected -1 or a non-negative max size, got " + maxSize);
-        }
+        JsonFilter.checkMaxSize(maxSize);
         this.maxSize = maxSize;
         return self();
     }
@@ -180,10 +179,11 @@ public abstract class AbstractProtobufJsonWriterBuilder<B extends AbstractProtob
     /**
      * Text between the start of a truncated string and the number of removed characters.
      *
-     * @param message message, i.e. {@code "... + "}
+     * @param message message, i.e. {@code "... + "}, without unpaired surrogates
      * @return this builder
      */
     public B withTruncateMessage(String message) {
+        JsonFilter.checkTruncateMessage(message);
         this.truncateMessage = message;
         return self();
     }

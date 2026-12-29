@@ -144,8 +144,8 @@ public final class TokenReplay {
     }
 
     private boolean writeString(String name, String text) {
-        int keep = MaxStringLength.getTruncatedLength(
-                text, filter.getMaxStringLength(), filter.getTruncateMessageLength());
+        int keep =
+                MaxStringLength.getTruncatedLength(text, filter.getMaxStringLength(), context.getTruncateMessageSize());
         if (keep != -1) {
             return writeTruncated(name, text, keep);
         }

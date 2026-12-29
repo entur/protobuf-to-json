@@ -224,7 +224,8 @@ It does not apply to field names and map keys, or to strings
 which are not text: 64-bit integers, enum names, timestamps, durations, and NaN and infinity. 
 
 Lengths are counted in UTF-16
-characters, a surrogate pair is never split, and a string is only truncated if that makes it shorter.
+characters, a surrogate pair is never split, and a string is only truncated if that makes it shorter
+(in bytes when writing UTF-8, otherwise in characters).
 
 ### Max (output) size
 Max size counts the JSON as written by a Jackson generator with default settings and no pretty printer: bytes for
@@ -241,8 +242,8 @@ boolean complete = writer.write(message, generator);
 
 Only the max size makes `write(..)` return `false`; shortened strings (max string length), and pruned or anonymized values, do not.
 
-A root value which is not an object or array (e.g. a `google.protobuf.Timestamp`) is always written, as is the root
-object or array.
+The max size must be at least 2, the size of an empty object or array. A root value which is not an object or array
+(e.g. a `google.protobuf.Timestamp`) is always written, as is the root object or array.
 
 ### Unresolved Any
 With `withUnresolvedAny(UnresolvedAny.VALUE)`, a `google.protobuf.Any` whose type is not registered is written as

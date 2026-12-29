@@ -23,7 +23,7 @@ public class FilterContextConformanceTest {
 
     private static final JsonFactory FACTORY = new JsonFactory();
 
-    private static final String[] KEYS = {"a", "b", "c", "name", "password", "æøå", "x/y", "@type", "k\"ey"};
+    private static final String[] KEYS = {"a", "b", "c", "name", "password", "æøå", "x/y", "@type", "k\"ey", "\ud83dx"};
 
     // some of these are matched by OverlappingPaths
     private static final String[] OVERLAPPING_KEYS = {
@@ -50,6 +50,8 @@ public class FilterContextConformanceTest {
         "$.*",
         "$.k\"ey"
     };
+
+    private static final String[] TRUNCATE_MESSAGES = {JsonFilter.DEFAULT_TRUNCATE_MESSAGE, "", "…", "✂️😀", "\"\n"};
 
     private static final int[] MAX_STRING_LENGTHS = {-1, -1, 0, 1, 2, 5, 10};
 
@@ -107,8 +109,33 @@ public class FilterContextConformanceTest {
             String json, List<String> anonymizes, List<String> prunes, int maxStringLength, int maxSize) {
         String description = json + " anonymize " + anonymizes + " prune " + prunes + " max string length "
                 + maxStringLength + " max size " + maxSize;
+        for (String truncateMessage : TRUNCATE_MESSAGES) {
+            assertSameAsReferenceFilter(
+                    json, anonymizes, prunes, maxStringLength, maxSize, truncateMessage, description);
+            if (maxStringLength == -1) {
+                // the message is not used
+                return;
+            }
+        }
+    }
 
-        ReferenceFilter expectedFilter = new ReferenceFilter(anonymizes, prunes, maxStringLength, maxSize);
+    private static void assertSameAsReferenceFilter(
+            String json,
+            List<String> anonymizes,
+            List<String> prunes,
+            int maxStringLength,
+            int maxSize,
+            String truncateMessage,
+            String description) {
+
+        ReferenceFilter expectedFilter = new ReferenceFilter(
+                anonymizes,
+                prunes,
+                maxStringLength,
+                maxSize,
+                JsonFilter.DEFAULT_ANONYMIZE_RAW_JSON_VALUE,
+                JsonFilter.DEFAULT_PRUNE_RAW_JSON_VALUE,
+                truncateMessage);
         JsonFilter filter = new JsonFilter(
                 maxStringLength,
                 maxSize,
@@ -116,7 +143,7 @@ public class FilterContextConformanceTest {
                 prunes,
                 JsonFilter.DEFAULT_ANONYMIZE_RAW_JSON_VALUE,
                 JsonFilter.DEFAULT_PRUNE_RAW_JSON_VALUE,
-                JsonFilter.DEFAULT_TRUNCATE_MESSAGE);
+                truncateMessage);
 
         String expectedChars = expectedFilter.process(json, ReferenceFilter.CHARS);
         assertWithMessage(description).that(TokenReplay.toChars(json, filter)).isEqualTo(expectedChars);
@@ -194,7 +221,8 @@ public class FilterContextConformanceTest {
         switch (kind) {
             case 0 -> writeObject(random, generator, names, depth);
             case 1 -> writeArray(random, generator, names, depth);
-            case 2, 3 -> generator.writeString(RandomStrings.randomString(random, random.nextInt(25)));
+            case 2, 3 ->
+                generator.writeString(RandomStrings.randomStringWithUnpairedSurrogates(random, random.nextInt(25)));
             case 4 -> generator.writeNumber(random.nextInt(2000) - 1000);
             case 5 -> generator.writeNumber(random.nextDouble() * 1000);
             case 6 -> generator.writeBoolean(random.nextBoolean());

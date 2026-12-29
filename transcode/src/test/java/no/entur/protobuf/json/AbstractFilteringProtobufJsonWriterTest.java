@@ -900,6 +900,83 @@ public abstract class AbstractFilteringProtobufJsonWriterTest {
                 .isEqualTo("{\"optionalInt32\":1,\"optionalString\":\"[removed]\"}");
     }
 
+    /**
+     * Surrogates which are not part of a pair can not be encoded as UTF-8, so the generators escape them.
+     */
+    @Test
+    public void unpairedSurrogates() throws Exception {
+        String high = "\ud83d";
+        String low = "\ude00";
+        Struct message = Struct.newBuilder()
+                .putFields("key", text(low + "a".repeat(20)))
+                .putFields("pair", text(high + low + high + low + "b".repeat(20)))
+                .putFields(
+                        "list",
+                        Value.newBuilder()
+                                .setListValue(ListValue.newBuilder().addValues(text(high + "." + high + "." + low)))
+                                .build())
+                .build();
+        for (int maxStringLength = -1; maxStringLength < 10; maxStringLength++) {
+            write(message, Filter.maxStringLength(maxStringLength).withMaxSize(1000));
+            write(message, Filter.anonymize("$.pair").withMaxSize(1000));
+        }
+        for (int maxSize = 2; maxSize < 200; maxSize++) {
+            write(message, Filter.maxSize(maxSize));
+        }
+        assertThat(write(message, Filter.maxStringLength(0))).contains("\"key\":\"... + 21\"");
+    }
+
+    private static Value text(String value) {
+        return Value.newBuilder().setStringValue(value).build();
+    }
+
+    /**
+     * A truncate message with characters of several bytes makes a string shorter in characters, but not in bytes.
+     */
+    @Test
+    public void truncateMessageWithSeveralBytes() throws Exception {
+        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder()
+                .setOptionalString("abcde")
+                .setOptionalBytes(ByteString.copyFrom(new byte[9]))
+                .putMapStringString("k", "abcdefghijklmnopqrstuvwxyz")
+                .build();
+        for (String truncateMessage : List.of("…", "😀", "✂✂✂")) {
+            for (int maxStringLength = 0; maxStringLength < 15; maxStringLength++) {
+                for (int maxSize : new int[] {-1, 23, 24, 40, 60, 80}) {
+                    write(
+                            message,
+                            new Filter(List.of(), List.of(), maxStringLength, maxSize)
+                                    .withMessages("*", "[removed]", truncateMessage));
+                }
+            }
+        }
+    }
+
+    /**
+     * The JSON is not compared with the reference filter, as Jackson does not parse names with such surrogates.
+     */
+    @Test
+    public void unpairedSurrogatesInMapKeys() throws Exception {
+        TestAllTypesProto3 map = TestAllTypesProto3.newBuilder()
+                .putMapStringString("a\ud83db", "value")
+                .build();
+        Struct struct = Struct.newBuilder().putFields("a\ud83db", text("value")).build();
+        for (Message message : List.of(map, struct)) {
+            String json = TestSupport.writeBytes(unfiltered(), message);
+            int size = json.getBytes(StandardCharsets.UTF_8).length;
+
+            assertThat(TestSupport.writeBytes(filtered(Filter.maxSize(size)), message))
+                    .isEqualTo(json);
+            assertThat(TestSupport.writeBytes(filtered(Filter.maxSize(size - 1)), message))
+                    .doesNotContain("value");
+            assertThat(TestSupport.writeBytes(filtered(Filter.anonymize("$..x")), message))
+                    .isEqualTo(json);
+            assertThat(TestSupport.writeBytes(filtered(Filter.anonymize("$.*")), message))
+                    .isEqualTo(json.replace("value", "*"));
+        }
+        assertThat(TestSupport.writeBytes(unfiltered(), struct)).isEqualTo("{\"a\\uD83Db\":\"value\"}");
+    }
+
     private static Filter randomFilter(Random random, List<String> paths, int size) {
         List<String> shuffled = new ArrayList<>(paths);
         Collections.shuffle(shuffled, random);

@@ -51,8 +51,21 @@ public class MaxStringLengthTest {
     }
 
     @Test
+    public void truncatesAtSurrogatesWhichAreNotPartOfAPair() {
+        String low = "\ude00";
+        String high = "\ud83d";
+        assertThat(truncate(low + "a".repeat(20), 0)).isEqualTo("... + 21");
+        assertThat(truncate("abc" + low + "a".repeat(20), 3)).isEqualTo("abc... + 21");
+        assertThat(truncate("ab" + high + "a".repeat(20), 3)).isEqualTo("ab" + high + "... + 20");
+        assertThat(truncate("ab" + low + low + "a".repeat(20), 3)).isEqualTo("ab" + low + "... + 21");
+    }
+
+    @Test
     public void onlyTruncatesIfShorter() {
         assertThat(truncate("value", 3)).isEqualTo("value");
+        // three removed characters, and a message of one character, or three bytes
+        assertThat(MaxStringLength.getTruncatedLength("abcde", 2, 1)).isEqualTo(2);
+        assertThat(MaxStringLength.getTruncatedLength("abcde", 2, 3)).isEqualTo(-1);
     }
 
     @Test

@@ -11,12 +11,14 @@ import com.google.protobuf.Any;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.Duration;
 import com.google.protobuf.Int64Value;
+import com.google.protobuf.ListValue;
 import com.google.protobuf.MessageLite;
 import com.google.protobuf.MessageLiteOrBuilder;
 import com.google.protobuf.StringValue;
 import com.google.protobuf.Struct;
 import com.google.protobuf.Timestamp;
 import com.google.protobuf.Type;
+import com.google.protobuf.Value;
 import com.google.protobuf_test_messages.proto2.TestMessagesProto2.TestAllTypesProto2;
 import com.google.protobuf_test_messages.proto3.TestMessagesProto3.TestAllTypesProto3;
 import com.google.protobuf_test_messages.proto3.TestMessagesProto3.TestAllTypesProto3.NestedEnum;
@@ -552,6 +554,75 @@ public class FilteringLiteProtobufJsonWriterTest {
                 .isEqualTo("\"2023-11-14T22:13:20Z\"");
         // a root scalar value is always written
         assertThat(write(timestamp, Filter.maxSize(3))).isEqualTo("\"2023-11-14T22:13:20Z\"");
+    }
+
+    /**
+     * Surrogates which are not part of a pair can not be encoded as UTF-8, so the generators escape them.
+     */
+    @Test
+    public void unpairedSurrogates() throws Exception {
+        String high = "\ud83d";
+        String low = "\ude00";
+        Struct message = Struct.newBuilder()
+                .putFields("key", text(low + "a".repeat(20)))
+                .putFields("pair", text(high + low + high + low + "b".repeat(20)))
+                .putFields(
+                        "list",
+                        Value.newBuilder()
+                                .setListValue(ListValue.newBuilder().addValues(text(high + "." + high + "." + low)))
+                                .build())
+                .build();
+        for (int maxStringLength = -1; maxStringLength < 10; maxStringLength++) {
+            write(message, Filter.maxStringLength(maxStringLength).withMaxSize(1000));
+            write(message, Filter.anonymize("$.pair").withMaxSize(1000));
+        }
+        for (int maxSize = 2; maxSize < 200; maxSize++) {
+            write(message, Filter.maxSize(maxSize));
+        }
+        assertThat(write(message, Filter.maxStringLength(0))).contains("\"key\":\"... + 21\"");
+    }
+
+    private static Value text(String value) {
+        return Value.newBuilder().setStringValue(value).build();
+    }
+
+    /**
+     * The truncate message is counted as it is written: Jackson 2 escapes surrogate pairs in UTF-8 by default.
+     */
+    @Test
+    public void truncateMessageWithSurrogatePairs() throws Exception {
+        TestAllTypesProto3 message = TestAllTypesProto3.newBuilder()
+                .setOptionalString("a".repeat(100))
+                .setOptionalBytes(ByteString.copyFrom(new byte[90]))
+                .build();
+        String json = LiteTestSupport.writeChars(unfiltered, message);
+        String truncateMessage = "😀😀";
+        for (int maxStringLength = 90; maxStringLength < 120; maxStringLength++) {
+            for (int maxSize = 100; maxSize < 300; maxSize++) {
+                ProtobufJsonWriter<MessageLiteOrBuilder, JsonGenerator> writer = LiteTestSupport.newBuilder()
+                        .withMaxStringLength(maxStringLength)
+                        .withMaxSize(maxSize)
+                        .withTruncateMessage(truncateMessage)
+                        .build();
+                ReferenceFilter referenceFilter = new ReferenceFilter(
+                        List.of(), List.of(), maxStringLength, maxSize, "\"*\"", "\"[removed]\"", truncateMessage);
+                String description = maxStringLength + " " + maxSize;
+                assertSame(
+                        description,
+                        LiteTestSupport.writtenBytes(writer, message, false),
+                        json,
+                        LiteTestSupport.UTF8_ESCAPED_SURROGATES,
+                        referenceFilter,
+                        Set.of());
+                assertSame(
+                        description,
+                        LiteTestSupport.writtenBytes(writer, message, true),
+                        json,
+                        LiteTestSupport.UTF8,
+                        referenceFilter,
+                        Set.of());
+            }
+        }
     }
 
     private static Filter randomFilter(Random random, List<String> paths, int size) {

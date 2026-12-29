@@ -23,7 +23,7 @@ public class JsonOutputSizeTest {
 
     @Test
     public void strings() throws Exception {
-        for (String value : randomStrings()) {
+        for (String value : allRandomStrings()) {
             char[] chars = value.toCharArray();
 
             assertSize(value, JsonOutputSize.getQuotedSize(value, true), jackson3Bytes(g -> g.writeString(value)));
@@ -31,8 +31,8 @@ public class JsonOutputSizeTest {
             assertSize(value, JsonOutputSize.getQuotedSize(value, false), jackson2Chars(g -> g.writeString(value)));
             assertSize(
                     value,
-                    JsonOutputSize.getQuotedSize(chars, 0, chars.length, true),
-                    jackson3Bytes(g -> g.writeString(value)));
+                    JsonOutputSize.getQuotedSize(value, true),
+                    jackson3Bytes(g -> g.writeString(chars, 0, chars.length)));
         }
     }
 
@@ -41,7 +41,7 @@ public class JsonOutputSizeTest {
      */
     @Test
     public void stringsWithEscapedSurrogates() throws Exception {
-        for (String value : randomStrings()) {
+        for (String value : allRandomStrings()) {
             assertSize(
                     value, JsonOutputSize.getQuotedSize(value, true, true), jackson2Bytes(g -> g.writeString(value)));
             assertSize(
@@ -68,7 +68,7 @@ public class JsonOutputSizeTest {
     public void names() throws Exception {
         // the brackets and the value
         int otherSize = "{1}".length();
-        for (String name : randomStrings()) {
+        for (String name : allRandomStrings()) {
             Jackson3Write jackson3Object = g -> {
                 g.writeStartObject();
                 g.writeName(name);
@@ -143,6 +143,19 @@ public class JsonOutputSizeTest {
         List<String> values = new ArrayList<>();
         for (int i = 0; i < 5000; i++) {
             values.add(RandomStrings.randomString(random, random.nextInt(20)));
+        }
+        return values;
+    }
+
+    /** also with surrogates which are not part of a pair, and strings which are longer than the buffers of the generators */
+    private static List<String> allRandomStrings() {
+        Random random = new Random(2);
+        List<String> values = randomStrings();
+        for (int i = 0; i < 5000; i++) {
+            values.add(RandomStrings.randomStringWithUnpairedSurrogates(random, random.nextInt(20)));
+        }
+        for (int i = 0; i < 100; i++) {
+            values.add(RandomStrings.randomStringWithUnpairedSurrogates(random, 10000 + random.nextInt(10000)));
         }
         return values;
     }

@@ -13,6 +13,7 @@ import no.entur.protobuf.json.plan.MessagePlan.EnumNames;
 import no.entur.protobuf.json.plan.MessagePlan.FieldInfo;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.SerializableString;
+import tools.jackson.core.io.SerializedString;
 
 /**
  * Writes JSON values for a single filtered write. Every token is checked with the {@linkplain FilterContext} before it is written,
@@ -49,7 +50,7 @@ public final class FilteredJsonValues {
     private final boolean sizing;
     private final boolean paths;
     private final int maxStringLength;
-    private final int truncateMessageLength;
+    private final int truncateMessageSize;
 
     private final String anonymizeRawJsonValue;
     private final String pruneRawJsonValue;
@@ -68,7 +69,7 @@ public final class FilteredJsonValues {
         this.sizing = context.isSizing();
         this.paths = context.hasPaths();
         this.maxStringLength = filter.getMaxStringLength();
-        this.truncateMessageLength = filter.getTruncateMessageLength();
+        this.truncateMessageSize = context.getTruncateMessageSize();
 
         this.anonymizeRawJsonValue = filter.getAnonymizeRawJsonValue();
         this.pruneRawJsonValue = filter.getPruneRawJsonValue();
@@ -169,8 +170,33 @@ public final class FilteredJsonValues {
         return context.matchOpaque(UNRESOLVED_ANY_NAMES);
     }
 
+    /**
+     * Get the name of a map entry or Struct field, as a parameter for the other methods.
+     *
+     * @param key key
+     * @return name
+     */
+    public static SerializableString toName(String key) {
+        return new KeyName(key);
+    }
+
+    /**
+     * A name which is written once, so there is no use in encoding it up front. That would also fail for a surrogate which is
+     * not part of a pair, which the generators escape.
+     */
+    private static final class KeyName extends SerializedString {
+
+        private static final long serialVersionUID = 1L;
+
+        KeyName(String key) {
+            super(key);
+        }
+    }
+
     private void writeName(SerializableString name) {
-        if (name != null) {
+        if (name instanceof KeyName) {
+            generator.writeName(name.getValue());
+        } else if (name != null) {
             generator.writeName(name);
         }
     }
@@ -250,7 +276,7 @@ public final class FilteredJsonValues {
      */
     public boolean writeString(SerializableString name, int nameSize, String value) {
         if (value.length() > maxStringLength) {
-            int keep = MaxStringLength.getTruncatedLength(value, maxStringLength, truncateMessageLength);
+            int keep = MaxStringLength.getTruncatedLength(value, maxStringLength, truncateMessageSize);
             if (keep != -1) {
                 return writeTruncatedString(name, nameSize, value, keep);
             }
@@ -340,7 +366,7 @@ public final class FilteredJsonValues {
         }
         if (length > maxStringLength) {
             long truncated =
-                    MaxStringLength.getTruncatedUtf8(bytes, offset, length, maxStringLength, truncateMessageLength);
+                    MaxStringLength.getTruncatedUtf8(bytes, offset, length, maxStringLength, truncateMessageSize);
             if (truncated != -1) {
                 return writeTruncatedUtf8(name, nameSize, bytes, offset, truncated);
             }
@@ -385,7 +411,7 @@ public final class FilteredJsonValues {
         // base64 is ASCII, so the string never needs escaping, and there are no surrogates
         if (filter.hasMaxStringLength() && base64Length > maxStringLength) {
             long removed = base64Length - maxStringLength;
-            if (MaxStringLength.isTruncated(removed, truncateMessageLength)) {
+            if (MaxStringLength.isTruncated(removed, truncateMessageSize)) {
                 return writeTruncatedBase64(name, nameSize, bytes, offset, length, removed);
             }
         }
@@ -400,7 +426,7 @@ public final class FilteredJsonValues {
     private boolean writeTruncatedBase64(
             SerializableString name, int nameSize, byte[] bytes, int offset, int length, long removed) {
         int keep = maxStringLength;
-        int size = keep + QUOTES_SIZE + filter.getTruncateMessageSize(utf8) + MaxStringLength.lengthToDigits(removed);
+        int size = keep + QUOTES_SIZE + truncateMessageSize + MaxStringLength.lengthToDigits(removed);
         if (!context.scalar(nameSize, size)) {
             return false;
         }
