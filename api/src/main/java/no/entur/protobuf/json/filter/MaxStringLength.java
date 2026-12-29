@@ -4,7 +4,8 @@ package no.entur.protobuf.json.filter;
  * Truncation of long string values, as in json-log-filter: a string is cut after {@code maxStringLength} UTF-16 characters
  * (one less if that would split a surrogate pair), and the truncate message and the number of removed characters are appended,
  * e.g. {@code "abc... + 17"}. Strings are only truncated if that makes them shorter, i.e. if the number of removed characters
- * is larger than the length of the truncate message plus the number of digits.
+ * is larger than the size of the truncate message plus the number of digits. The size of the message is in bytes when writing
+ * bytes. As a removed character is at least one byte, a truncated string is then never larger than the original.
  */
 public final class MaxStringLength {
 
@@ -15,51 +16,28 @@ public final class MaxStringLength {
      *
      * @param value                 string value
      * @param maxStringLength       max string length
-     * @param truncateMessageLength length of the (escaped) truncate message
+     * @param truncateMessageSize   size of the (escaped) truncate message in the output
      * @return number of characters to keep, or -1 if the string is not truncated
      */
-    public static int getTruncatedLength(CharSequence value, int maxStringLength, int truncateMessageLength) {
+    public static int getTruncatedLength(CharSequence value, int maxStringLength, int truncateMessageSize) {
         int length = value.length();
         if (length <= maxStringLength) {
             return -1;
         }
         int keepLength;
-        if (Character.isLowSurrogate(value.charAt(maxStringLength))) {
+        if (isWithinSurrogatePair(value, maxStringLength)) {
             keepLength = maxStringLength - 1;
         } else {
             keepLength = maxStringLength;
         }
-        if (isTruncated(length - keepLength, truncateMessageLength)) {
+        if (isTruncated(length - keepLength, truncateMessageSize)) {
             return keepLength;
         }
         return -1;
     }
 
-    /**
-     * Number of characters to keep.
-     *
-     * @param chars                 characters
-     * @param offset                offset
-     * @param length                number of characters
-     * @param maxStringLength       max string length
-     * @param truncateMessageLength length of the (escaped) truncate message
-     * @return number of characters to keep, or -1 if the string is not truncated
-     */
-    public static int getTruncatedLength(
-            char[] chars, int offset, int length, int maxStringLength, int truncateMessageLength) {
-        if (length <= maxStringLength) {
-            return -1;
-        }
-        int keepLength;
-        if (Character.isLowSurrogate(chars[offset + maxStringLength])) {
-            keepLength = maxStringLength - 1;
-        } else {
-            keepLength = maxStringLength;
-        }
-        if (isTruncated(length - keepLength, truncateMessageLength)) {
-            return keepLength;
-        }
-        return -1;
+    private static boolean isWithinSurrogatePair(CharSequence value, int index) {
+        return index > 0 && Character.isSurrogatePair(value.charAt(index - 1), value.charAt(index));
     }
 
     /**
@@ -69,12 +47,12 @@ public final class MaxStringLength {
      * @param offset                offset
      * @param length                number of bytes
      * @param maxStringLength       max string length
-     * @param truncateMessageLength length of the (escaped) truncate message
+     * @param truncateMessageSize   size of the (escaped) truncate message in the output
      * @return -1 if the string is not truncated, otherwise the number of bytes to keep and the number of removed UTF-16 characters,
      * see {@linkplain #getKeepBytes(long)} and {@linkplain #getRemovedCharacters(long)}
      */
     public static long getTruncatedUtf8(
-            byte[] bytes, int offset, int length, int maxStringLength, int truncateMessageLength) {
+            byte[] bytes, int offset, int length, int maxStringLength, int truncateMessageSize) {
         if (length <= maxStringLength) {
             // at least one byte per character
             return -1;
@@ -111,7 +89,7 @@ public final class MaxStringLength {
             return -1;
         }
         int removed = getUtf16Length(bytes, i, end - i);
-        if (!isTruncated(removed, truncateMessageLength)) {
+        if (!isTruncated(removed, truncateMessageSize)) {
             return -1;
         }
         return ((long) (i - offset) << 32) | removed;
@@ -159,9 +137,9 @@ public final class MaxStringLength {
         return (length + 2L) / 3 * 4;
     }
 
-    public static boolean isTruncated(long removed, int truncateMessageLength) {
+    public static boolean isTruncated(long removed, int truncateMessageSize) {
         // if truncate message + digits is smaller than the removed characters
-        return removed - truncateMessageLength - lengthToDigits(removed) > 0;
+        return removed - truncateMessageSize - lengthToDigits(removed) > 0;
     }
 
     /**

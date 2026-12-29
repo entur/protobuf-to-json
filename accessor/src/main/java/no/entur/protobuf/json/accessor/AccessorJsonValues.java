@@ -28,7 +28,6 @@ import no.entur.protobuf.json.plan.MessagePlan.FieldInfo;
 import no.entur.protobuf.json.plan.WellKnownType;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.SerializableString;
-import tools.jackson.core.io.SerializedString;
 
 /**
  * Writes values read with the accessors of generated messages; called by the generated writers, through
@@ -335,7 +334,7 @@ final class AccessorJsonValues {
     }
 
     public static SerializableString keyName(String key) {
-        return new SerializedString(key);
+        return FilteredJsonValues.toName(key);
     }
 
     // ---- filtered scalars ----

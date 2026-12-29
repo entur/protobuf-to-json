@@ -287,6 +287,15 @@ public final class FilterContext {
     }
 
     /**
+     * Size of the escaped truncate message. A string is only truncated if more is removed than this and the number of digits.
+     *
+     * @return size
+     */
+    public int getTruncateMessageSize() {
+        return filter.getTruncateMessageSize(utf8, escapeSurrogates);
+    }
+
+    /**
      * Size of a truncated string.
      *
      * @param value   string
@@ -296,7 +305,7 @@ public final class FilterContext {
      */
     public int getTruncatedSize(CharSequence value, int keep, int removed) {
         return JsonOutputSize.getQuotedSize(value, 0, keep, utf8, escapeSurrogates)
-                + filter.getTruncateMessageSize(utf8)
+                + getTruncateMessageSize()
                 + MaxStringLength.lengthToDigits(removed);
     }
 
@@ -311,7 +320,7 @@ public final class FilterContext {
      */
     public int getTruncatedUtf8Size(byte[] bytes, int offset, int keepBytes, int removed) {
         return JsonOutputSize.getQuotedUtf8Size(bytes, offset, keepBytes, utf8)
-                + filter.getTruncateMessageSize(utf8)
+                + getTruncateMessageSize()
                 + MaxStringLength.lengthToDigits(removed);
     }
 }

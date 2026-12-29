@@ -52,9 +52,19 @@ public class AbstractProtobufJsonWriterBuilderTest {
         assertThat(filter.getAnonymizeRawJsonValue()).isEqualTo("\"x\\\"y\"");
         assertThat(filter.getPruneRawJsonValue()).isEqualTo("\"gone\\n\"");
         assertThat(filter.getTruncateMessage()).isEqualTo("..\"");
-        assertThat(filter.getTruncateMessageLength()).isEqualTo(4);
+        assertThat(filter.newContext(false).getTruncateMessageSize()).isEqualTo(4);
         assertThat(filter.getAnonymizeSize(false)).isEqualTo(6);
         assertThat(filter.getPruneSize(true)).isEqualTo(8);
+    }
+
+    @Test
+    public void truncateMessageSize() {
+        JsonFilter filter =
+                new Builder().withMaxStringLength(10).withTruncateMessage("…😀").build();
+
+        assertThat(filter.newContext(false).getTruncateMessageSize()).isEqualTo(3);
+        assertThat(filter.newContext(true).getTruncateMessageSize()).isEqualTo(3 + 4);
+        assertThat(filter.newContext(true, true).getTruncateMessageSize()).isEqualTo(3 + 12);
     }
 
     @Test
@@ -77,6 +87,9 @@ public class AbstractProtobufJsonWriterBuilderTest {
     public void invalidOptions() {
         assertThrows(IllegalArgumentException.class, () -> new Builder().withMaxStringLength(-2));
         assertThrows(IllegalArgumentException.class, () -> new Builder().withMaxSize(-2));
+        // no room for an empty object
+        assertThrows(IllegalArgumentException.class, () -> new Builder().withMaxSize(0));
+        assertThrows(IllegalArgumentException.class, () -> new Builder().withMaxSize(1));
         assertThrows(
                 IllegalArgumentException.class,
                 () -> new Builder().withAnonymizePaths("a.b").build());

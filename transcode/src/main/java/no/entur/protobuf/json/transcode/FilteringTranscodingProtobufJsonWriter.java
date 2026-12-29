@@ -40,7 +40,6 @@ import no.entur.protobuf.json.plan.WellKnownType;
 import no.entur.protobuf.json.transcode.MessageFields.RepeatedFieldState;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.SerializableString;
-import tools.jackson.core.io.SerializedString;
 
 /**
  * {@linkplain TranscodingProtobufJsonWriter} with filtering, like json-log-filter:
@@ -430,7 +429,7 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
             int number = (int) input.readVarint();
             // protobuf keeps entries with unknown closed enum values as unknown fields
             if (valueField.isKnownEnumNumber(number) && startMapEntry(field, key, fields, values, anonymize)) {
-                SerializableString name = new SerializedString(key);
+                SerializableString name = FilteredJsonValues.toName(key);
                 FilterType type = values.match(key, fields.isAnonymized());
                 writeFilteredEnum(valueField, number, values, name, values.getNameSize(name), type);
             }
@@ -440,7 +439,7 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
             input.skipField(tag);
             return;
         }
-        SerializableString name = new SerializedString(key);
+        SerializableString name = FilteredJsonValues.toName(key);
         int nameSize = values.getNameSize(name);
         FilterType type = values.match(key, fields.isAnonymized());
         if (type == FilterType.PRUNE) {
@@ -453,7 +452,7 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
 
     private void writeDefaultMapValue(FieldInfo valueField, String key, MessageFields fields, FilteredJsonValues values)
             throws IOException {
-        SerializableString name = new SerializedString(key);
+        SerializableString name = FilteredJsonValues.toName(key);
         int nameSize = values.getNameSize(name);
         FilterType type = values.match(key, fields.isAnonymized());
         if (type == FilterType.PRUNE) {
@@ -802,7 +801,7 @@ public class FilteringTranscodingProtobufJsonWriter implements ProtobufJsonWrite
         boolean writing = true;
         for (Map.Entry<String, Value> entry : struct.getFieldsMap().entrySet()) {
             String key = entry.getKey();
-            SerializableString keyName = new SerializedString(key);
+            SerializableString keyName = FilteredJsonValues.toName(key);
             int keyNameSize = values.getNameSize(keyName);
             FilterType type = values.match(key, anonymize);
             if (type == FilterType.PRUNE) {

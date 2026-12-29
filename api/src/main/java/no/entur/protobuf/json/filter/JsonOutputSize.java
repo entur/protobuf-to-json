@@ -6,6 +6,7 @@ package no.entur.protobuf.json.filter;
  * <br><br>
  * Jackson 2 generators which write UTF-8 escape each half of a surrogate pair as <code>&#92;uXXXX</code> when writing strings
  * (unless {@code JsonWriteFeature.COMBINE_UNICODE_SURROGATES_IN_UTF8} is enabled), Jackson 3 generators write the 4 byte UTF-8 sequence.
+ * All of them escape a surrogate which is not part of a pair when writing UTF-8.
  * <br><br>
  * Ported from json-log-filter (Apache-2.0).
  */
@@ -14,6 +15,9 @@ public final class JsonOutputSize {
     public static final int TRUE = 4;
     public static final int FALSE = 5;
     public static final int NULL = 4;
+
+    /** backslash, u and four hex digits, instead of one character */
+    private static final int ESCAPED_EXTRA_SIZE = 5;
 
     private JsonOutputSize() {}
 
@@ -64,39 +68,49 @@ public final class JsonOutputSize {
     public static int getQuotedSize(CharSequence value, int start, int end, boolean utf8, boolean escapeSurrogates) {
         int size = end - start + 2;
         if (value instanceof String) {
+            // the same, but faster: the calls are not made through the interface
             String string = (String) value;
             for (int i = start; i < end; i++) {
                 char c = string.charAt(i);
                 if (c < 0x80) {
                     size += ASCII_EXTRA_SIZES[c];
-                } else {
-                    size += getExtraSize(c, utf8, escapeSurrogates);
+                } else if (utf8) {
+                    size += getUtf8ExtraSize(string, i, start, end, escapeSurrogates);
                 }
             }
         } else {
             for (int i = start; i < end; i++) {
-                size += getExtraSize(value.charAt(i), utf8, escapeSurrogates);
+                char c = value.charAt(i);
+                if (c < 0x80) {
+                    size += ASCII_EXTRA_SIZES[c];
+                } else if (utf8) {
+                    size += getUtf8ExtraSize(value, i, start, end, escapeSurrogates);
+                }
             }
         }
         return size;
     }
 
-    public static int getQuotedSize(char[] chars, int offset, int length, boolean utf8) {
-        return getQuotedSize(chars, offset, length, utf8, false);
+    /**
+     * Extra size of a character which is not ASCII, within the given part of a string. A surrogate which is not part of a pair
+     * is always escaped, as it can not be encoded as UTF-8.
+     */
+    private static int getUtf8ExtraSize(CharSequence value, int index, int start, int end, boolean escapeSurrogates) {
+        char c = value.charAt(index);
+        if (!Character.isSurrogate(c)) {
+            return getUtf8ExtraSize(c);
+        }
+        if (escapeSurrogates || !isInSurrogatePair(value, index, start, end)) {
+            return ESCAPED_EXTRA_SIZE;
+        }
+        return getUtf8ExtraSize(c);
     }
 
-    public static int getQuotedSize(char[] chars, int offset, int length, boolean utf8, boolean escapeSurrogates) {
-        int size = length + 2;
-        int end = offset + length;
-        for (int i = offset; i < end; i++) {
-            char c = chars[i];
-            if (c < 0x80) {
-                size += ASCII_EXTRA_SIZES[c];
-            } else {
-                size += getExtraSize(c, utf8, escapeSurrogates);
-            }
+    private static boolean isInSurrogatePair(CharSequence value, int index, int start, int end) {
+        if (Character.isHighSurrogate(value.charAt(index))) {
+            return index + 1 < end && Character.isLowSurrogate(value.charAt(index + 1));
         }
-        return size;
+        return index > start && Character.isHighSurrogate(value.charAt(index - 1));
     }
 
     /**
@@ -177,22 +191,16 @@ public final class JsonOutputSize {
 
     static {
         for (char c = 0; c < 0x80; c++) {
-            ASCII_EXTRA_SIZES[c] = (byte) getExtraSize(c, false, false);
+            ASCII_EXTRA_SIZES[c] = (byte) getAsciiExtraSize(c);
         }
     }
 
-    private static int getExtraSize(char c, boolean utf8, boolean escapeSurrogates) {
+    private static int getAsciiExtraSize(char c) {
         if (c < 0x20) {
             return getControlCharacterExtraSize(c);
         }
         if (c == '"' || c == '\\') {
             return 1;
-        }
-        if (utf8 && c >= 0x80) {
-            if (escapeSurrogates && Character.isSurrogate(c)) {
-                return 5; // i.e. backslash, u and four hex digits
-            }
-            return getUtf8ExtraSize(c);
         }
         return 0;
     }
@@ -206,7 +214,7 @@ public final class JsonOutputSize {
             case '\r':
                 return 1; // i.e. backslash and letter
             default:
-                return 5; // i.e. backslash, u and four hex digits
+                return ESCAPED_EXTRA_SIZE;
         }
     }
 

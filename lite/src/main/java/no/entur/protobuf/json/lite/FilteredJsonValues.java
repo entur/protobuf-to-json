@@ -4,7 +4,6 @@ import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.SerializableString;
 import com.google.protobuf.ByteString;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import no.entur.protobuf.json.filter.FilterContext;
 import no.entur.protobuf.json.filter.JsonFilter;
 import no.entur.protobuf.json.filter.JsonOutputSize;
@@ -41,7 +40,7 @@ final class FilteredJsonValues {
     private final boolean sizing;
     private final boolean paths;
     private final int maxStringLength;
-    private final int truncateMessageLength;
+    private final int truncateMessageSize;
 
     private final String anonymizeRawJsonValue;
     private final String pruneRawJsonValue;
@@ -49,7 +48,6 @@ final class FilteredJsonValues {
     private final int pruneSize;
 
     private char[] charBuffer;
-    private byte[] byteBuffer;
 
     FilteredJsonValues(JsonFilter filter, JsonGenerator generator) {
         this.generator = generator;
@@ -60,7 +58,7 @@ final class FilteredJsonValues {
         this.sizing = context.isSizing();
         this.paths = context.hasPaths();
         this.maxStringLength = filter.getMaxStringLength();
-        this.truncateMessageLength = filter.getTruncateMessageLength();
+        this.truncateMessageSize = context.getTruncateMessageSize();
 
         this.anonymizeRawJsonValue = filter.getAnonymizeRawJsonValue();
         this.pruneRawJsonValue = filter.getPruneRawJsonValue();
@@ -206,7 +204,7 @@ final class FilteredJsonValues {
 
     boolean writeString(Object name, int nameSize, String value) throws IOException {
         if (value.length() > maxStringLength) {
-            int keep = MaxStringLength.getTruncatedLength(value, maxStringLength, truncateMessageLength);
+            int keep = MaxStringLength.getTruncatedLength(value, maxStringLength, truncateMessageSize);
             if (keep != -1) {
                 return writeTruncatedString(name, nameSize, value, keep);
             }
@@ -273,7 +271,7 @@ final class FilteredJsonValues {
         // base64 is ASCII, so the string never needs escaping, and there are no surrogates
         if (filter.hasMaxStringLength() && base64Length > maxStringLength) {
             long removed = base64Length - maxStringLength;
-            if (MaxStringLength.isTruncated(removed, truncateMessageLength)) {
+            if (MaxStringLength.isTruncated(removed, truncateMessageSize)) {
                 return writeTruncatedBase64(name, nameSize, value, removed);
             }
         }
@@ -295,21 +293,13 @@ final class FilteredJsonValues {
         // each three bytes are encoded as four characters
         int encodeLength = Math.min(value.size(), ((keep + 3) / 4) * 3);
         String encoded = LiteJsonValues.encodeBase64(value.substring(0, encodeLength));
-        if (utf8) {
-            byte[] message = filter.getTruncateMessageUtf8();
-            byte[] buffer = getByteBuffer(keep + message.length + MAX_DIGITS);
-            byte[] encodedBytes = encoded.getBytes(StandardCharsets.ISO_8859_1);
-            int bufferLength = MaxStringLength.fill(encodedBytes, 0, keep, message, removed, buffer);
-            generator.writeUTF8String(buffer, 0, bufferLength);
-        } else {
-            writeKept(encoded, keep, removed);
-        }
+        writeKept(encoded, keep, removed);
         return true;
     }
 
     private int getTruncatedBase64Size(int keep, long removed) {
         int quotes = 2;
-        return keep + quotes + filter.getTruncateMessageSize(utf8) + MaxStringLength.lengthToDigits(removed);
+        return keep + quotes + truncateMessageSize + MaxStringLength.lengthToDigits(removed);
     }
 
     // ---- numbers, booleans and null ----
@@ -403,15 +393,6 @@ final class FilteredJsonValues {
         if (buffer == null || buffer.length < length) {
             buffer = new char[Math.max(length, 64)];
             charBuffer = buffer;
-        }
-        return buffer;
-    }
-
-    private byte[] getByteBuffer(int length) {
-        byte[] buffer = byteBuffer;
-        if (buffer == null || buffer.length < length) {
-            buffer = new byte[Math.max(length, 64)];
-            byteBuffer = buffer;
         }
         return buffer;
     }

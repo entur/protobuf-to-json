@@ -14,6 +14,9 @@ public final class JsonFilter {
     public static final String DEFAULT_PRUNE_RAW_JSON_VALUE = "\"[removed]\"";
     public static final String DEFAULT_TRUNCATE_MESSAGE = "... + ";
 
+    /** The size of an empty object or array */
+    public static final int MIN_MAX_SIZE = 2;
+
     /** Make room for quotes, without overflow */
     public static final int MAX_STRING_LENGTH = Integer.MAX_VALUE - 2;
 
@@ -34,15 +37,15 @@ public final class JsonFilter {
     private final String truncateMessage;
     private final char[] truncateMessageChars;
     private final byte[] truncateMessageUtf8;
-    private final int truncateMessageLength;
     private final int truncateCharSize;
     private final int truncateUtf8Size;
+    private final int truncateEscapedSurrogatesUtf8Size;
 
     /**
      * Constructor.
      *
      * @param maxStringLength       max string length, or -1 for no limit
-     * @param maxSize               max size, or -1 for no limit
+     * @param maxSize               max size, at least 2, or -1 for no limit
      * @param anonymizes            anonymize path expressions
      * @param prunes                prune path expressions
      * @param anonymizeRawJsonValue raw JSON value for anonymized values
@@ -61,9 +64,7 @@ public final class JsonFilter {
             throw new IllegalArgumentException(
                     "Expected -1 or a max string length from 0 to " + MAX_STRING_LENGTH + ", got " + maxStringLength);
         }
-        if (maxSize < -1) {
-            throw new IllegalArgumentException("Expected -1 or a non-negative max size, got " + maxSize);
-        }
+        checkMaxSize(maxSize);
         if (maxStringLength == -1) {
             this.maxStringLength = MAX_STRING_LENGTH;
         } else {
@@ -94,10 +95,27 @@ public final class JsonFilter {
         this.truncateMessage = truncateMessage;
         this.truncateMessageChars = truncateMessage.toCharArray();
         this.truncateMessageUtf8 = truncateMessage.getBytes(StandardCharsets.UTF_8);
-        String escaped = JsonStrings.escape(truncateMessage);
-        this.truncateMessageLength = escaped.length();
-        this.truncateCharSize = JsonOutputSize.getRawSize(escaped, false);
-        this.truncateUtf8Size = JsonOutputSize.getRawSize(escaped, true);
+        this.truncateCharSize = getEscapedSize(truncateMessage, false, false);
+        this.truncateUtf8Size = getEscapedSize(truncateMessage, true, false);
+        this.truncateEscapedSurrogatesUtf8Size = getEscapedSize(truncateMessage, true, true);
+    }
+
+    private static int getEscapedSize(String message, boolean utf8, boolean escapeSurrogates) {
+        int quotes = 2;
+        return JsonOutputSize.getQuotedSize(message, utf8, escapeSurrogates) - quotes;
+    }
+
+    /**
+     * Check a max size.
+     *
+     * @param maxSize max size, or -1 for no limit
+     * @throws IllegalArgumentException if there is no room for an empty object or array
+     */
+    public static void checkMaxSize(int maxSize) {
+        if (maxSize != -1 && maxSize < MIN_MAX_SIZE) {
+            throw new IllegalArgumentException(
+                    "Expected -1 or a max size of at least " + MIN_MAX_SIZE + ", got " + maxSize);
+        }
     }
 
     private static boolean hasExpressions(List<String> expressions) {
@@ -199,21 +217,16 @@ public final class JsonFilter {
     }
 
     /**
-     * Length of the escaped truncate message, which a string must be longer than to be truncated.
-     *
-     * @return length in characters
-     */
-    public int getTruncateMessageLength() {
-        return truncateMessageLength;
-    }
-
-    /**
      * Size of the escaped truncate message in the output.
      *
-     * @param utf8 true if writing UTF-8 bytes, false if characters
+     * @param utf8             true if writing UTF-8 bytes, false if characters
+     * @param escapeSurrogates true if surrogates are escaped in UTF-8 output
      * @return size
      */
-    public int getTruncateMessageSize(boolean utf8) {
+    int getTruncateMessageSize(boolean utf8, boolean escapeSurrogates) {
+        if (utf8 && escapeSurrogates) {
+            return truncateEscapedSurrogatesUtf8Size;
+        }
         if (utf8) {
             return truncateUtf8Size;
         }

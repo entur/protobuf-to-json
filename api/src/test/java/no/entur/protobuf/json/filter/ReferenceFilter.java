@@ -34,8 +34,8 @@ import tools.jackson.core.json.JsonFactory;
  *     <li>Anonymize replaces every scalar within the value, keeping objects and arrays. Prune replaces the whole value.</li>
  *     <li>Max string length: strings (not field names) longer than the max length, counted in UTF-16 characters, keep that
  *     many characters (one less rather than splitting a surrogate pair), followed by the truncate message and the number of
- *     removed characters. Only if the string gets shorter, i.e. if more characters are removed than the length of the
- *     escaped truncate message plus the number of digits. Strings which are not text (64-bit integers, enum names, timestamps,
+ *     removed characters. Only if the string gets shorter, i.e. if more characters are removed than the size of the
+ *     escaped truncate message (in the unit of max size) plus the number of digits. Strings which are not text (64-bit integers, enum names, timestamps,
  *     durations, and NaN and infinity) are never truncated; the JSON does not tell them apart, so their locations are given
  *     (lists of field names, map keys and array indexes, from the root).</li>
  *     <li>Unresolved google.protobuf.Any values, <code>{"@type": url, "@value": base64}</code>: paths can not match within
@@ -162,9 +162,6 @@ public final class ReferenceFilter {
         PRUNE
     }
 
-    // characters which are escaped as a backslash and a character, other control characters are escaped as 6 characters
-    private static final String SHORT_ESCAPES = "\"\\\b\f\n\r\t";
-
     private static final String TYPE = "@type";
     private static final String UNRESOLVED_VALUE = "@value";
     // a field name which only a wildcard matches
@@ -289,7 +286,7 @@ public final class ReferenceFilter {
      * @return the tokens of the filtered document
      */
     public List<Token> filter(String json, Output output, Set<List<Object>> untruncated, Set<List<Object>> unresolved) {
-        List<Token> tokens = tokens(json, untruncated, unresolved);
+        List<Token> tokens = tokens(json, output, untruncated, unresolved);
         if (maxSize == -1) {
             return tokens;
         }
@@ -321,17 +318,18 @@ public final class ReferenceFilter {
         if (maxSize == -1) {
             return false;
         }
-        List<Token> tokens = tokens(json, untruncated, unresolved);
+        List<Token> tokens = tokens(json, output, untruncated, unresolved);
         return new SizeLimiter(maxSize, output).limit(tokens).size() < tokens.size();
     }
 
-    private List<Token> tokens(String json, Set<List<Object>> untruncated, Set<List<Object>> unresolved) {
+    private List<Token> tokens(
+            String json, Output output, Set<List<Object>> untruncated, Set<List<Object>> unresolved) {
         Object tree;
         try (JsonParser parser = FACTORY.createParser(ObjectReadContext.empty(), json)) {
             tree = parse(parser, parser.nextToken());
         }
         List<Token> tokens = new ArrayList<>();
-        Object filtered = filter(tree, new ArrayList<>(), new ArrayList<>(), untruncated, unresolved);
+        Object filtered = filter(tree, new ArrayList<>(), new ArrayList<>(), output, untruncated, unresolved);
         addTokens(null, filtered, tokens);
         return tokens;
     }
@@ -374,21 +372,23 @@ public final class ReferenceFilter {
             Object value,
             List<String> path,
             List<Object> location,
+            Output output,
             Set<List<Object>> untruncated,
             Set<List<Object>> unresolved) {
         if (value instanceof ObjectValue object) {
-            return filterObject(object, path, location, untruncated, unresolved);
+            return filterObject(object, path, location, output, untruncated, unresolved);
         }
         if (value instanceof ArrayValue array) {
             List<Object> elements = new ArrayList<>();
             for (int i = 0; i < array.elements().size(); i++) {
                 // arrays are transparent for paths
-                elements.add(filter(array.elements().get(i), path, append(location, i), untruncated, unresolved));
+                elements.add(
+                        filter(array.elements().get(i), path, append(location, i), output, untruncated, unresolved));
             }
             return new ArrayValue(elements);
         }
         if (value instanceof String string && !untruncated.contains(location)) {
-            return truncate(string);
+            return truncate(string, output);
         }
         return value;
     }
@@ -397,6 +397,7 @@ public final class ReferenceFilter {
             ObjectValue object,
             List<String> path,
             List<Object> location,
+            Output output,
             Set<List<Object>> untruncated,
             Set<List<Object>> unresolved) {
         // the payload of an unresolved Any is filtered if a path could have matched within it
@@ -420,7 +421,8 @@ public final class ReferenceFilter {
             } else if (type == Type.ANONYMIZE) {
                 filtered = anonymize(field.value());
             } else {
-                filtered = filter(field.value(), fieldPath, append(location, field.name()), untruncated, unresolved);
+                filtered = filter(
+                        field.value(), fieldPath, append(location, field.name()), output, untruncated, unresolved);
             }
             fields.add(new Field(field.name(), filtered));
         }
@@ -553,7 +555,12 @@ public final class ReferenceFilter {
         return new RawValue(anonymizeRawJsonValue);
     }
 
-    private String truncate(String value) {
+    private int getMessageSize(Output output) {
+        int quotes = 2;
+        return output.size(output.write(List.of(new Token(Kind.STRING, null, truncateMessage)))) - quotes;
+    }
+
+    private String truncate(String value, Output output) {
         if (maxStringLength == -1 || value.length() <= maxStringLength) {
             return value;
         }
@@ -564,7 +571,7 @@ public final class ReferenceFilter {
         }
         int removed = value.length() - keep;
         String digits = Integer.toString(removed);
-        if (removed <= escapedLength(truncateMessage) + digits.length()) {
+        if (removed <= getMessageSize(output) + digits.length()) {
             // would not get shorter
             return value;
         }
@@ -573,21 +580,6 @@ public final class ReferenceFilter {
 
     private static boolean isWithinSurrogatePair(String value, int index) {
         return index > 0 && Character.isSurrogatePair(value.charAt(index - 1), value.charAt(index));
-    }
-
-    private static int escapedLength(String value) {
-        int length = 0;
-        for (int i = 0; i < value.length(); i++) {
-            char c = value.charAt(i);
-            if (SHORT_ESCAPES.indexOf(c) != -1) {
-                length += 2;
-            } else if (c < 0x20) {
-                length += 6;
-            } else {
-                length++;
-            }
-        }
-        return length;
     }
 
     private static void addTokens(String name, Object value, List<Token> tokens) {
